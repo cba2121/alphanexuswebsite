@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alpha Nexus - Crypto Opportunities</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Cryptocurrency Price Widgets -->
+    <script src="https://widgets.coingecko.com/coingecko-coin-price-marquee-widget.js"></script>
+</head>
+<body>
+    <!-- Crypto Price Ticker -->
+    <coingecko-coin-price-marquee-widget coin-ids="bitcoin,ethereum,solana" currency="usd" background-color="#1e293b" locale="en"></coingecko-coin-price-marquee-widget>
+    
+    <header>
+        <div class="logo-container">
+            <a href="/">
+                <img src="logo.png" alt="Alpha Nexus Logo" class="logo">
+            </a>
+        </div>
+        <div class="header-content">
+            <h1>Alpha Nexus</h1>
+            <p>Discover the Best Crypto Opportunities!</p>
+            <nav>
+                <a href="#about">About</a>
+                <a href="#opportunities">Opportunities</a>
+                <a href="#newsletter">Newsletter</a>
+            </nav>
+            <div class="theme-toggle">
+                <button id="themeToggle" class="theme-btn">
+                    <span class="light-icon">🌞</span>
+                    <span class="dark-icon">🌙</span>
+                </button>
+            </div>      
+        </div>
+    </header>
+
+    <main>
+        <section id="about">
+            <h2>About Us</h2>
+            <p>Stay ahead in the crypto world with Alpha Nexus. We bring you the latest airdrops, testnet opportunities, and other opportunities in crypto ecosystem!</p>
+        </section>
+
+<section id="opportunities">
+    <h2>Latest Opportunities</h2>
+    <div class="twitter-feed-container">
+        <iframe 
+            src="https://rss.app/embed/v1/wall/0uWoMik58Ov1oLOf" 
+            width="100%" 
+            height="600" 
+            frameborder="0">
+        </iframe>
+    </div>
+</section>
+
+
+        <section id="newsletter">
+            <h2>Stay Updated</h2>
+            <div class="newsletter-container">
+                <p>Subscribe to our newsletter for the latest crypto opportunities!</p>
+                <form id="newsletterForm">
+                    <div class="form-group">
+                        <input type="email" id="emailInput" placeholder="Enter your email" required>
+                        <button type="submit">Subscribe</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="social-links">
+            <a href="https://t.me/alphanexuscrypto" target="_blank">Telegram</a>
+            <a href="https://x.com/alphanexus21" target="_blank">Twitter</a>
+            <a href="https://discord.gg/ShEhe3Fe" target="_blank">Discord</a>
+        </div>
+        <div class="footer-content">
+            <p>© Alpha Nexus - Your Gateway to Crypto Opportunities</p>
+            <small>Disclaimer: Not financial advice. DYOR.</small>
+        </div>
+    </footer>
+
+    <!-- JavaScript dosyasını en sonda yükleyelim -->
+    <script src="script.js"></script>
+</body>
+</html>
