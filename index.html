@@ -1,15 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline';">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <!-- Mevcut meta etiketlerine eklenecek -->
+    <meta name="description" content="Stay ahead in the crypto world with Alpha Nexus. Latest airdrops, testnet opportunities, and crypto news.">
+    <meta name="keywords" content="crypto, airdrop, testnet, blockchain, cryptocurrency, alpha">
+    
+    <!-- Open Graph / Twitter Cards -->
+    <meta property="og:title" content="Alpha Nexus - Crypto Opportunities">
+    <meta property="og:description" content="Your gateway to the best crypto opportunities.">
+    <meta property="og:image" content="https://www.nexusalphas.com/og-image.png">
+    <meta property="og:url" content="https://www.nexusalphas.com">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta name="twitter:creator" content="@alphanexus21">
     <title>Alpha Nexus - Crypto Opportunities</title>
     <link rel="stylesheet" href="style.css">
-    <link rel="icon" type="image/x-icon" href="favicon.ico">
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Cryptocurrency Price Widgets -->
     <script src="https://widgets.coingecko.com/coingecko-coin-price-marquee-widget.js"></script>
+    <!-- TradingView Widget JavaScript -->
+<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
 </head>
 <body>
     <!-- Crypto Price Ticker -->
@@ -25,8 +40,9 @@
             <h1>Alpha Nexus</h1>
             <p>Discover the Best Crypto Opportunities!</p>
             <nav>
-                <a href="#about">About</a>
-                <a href="#opportunities">Opportunities</a>
+                <a href="#about">About Us</a>
+                <a href="#market-data">Market Overview</a>
+                <a href="#opportunities">Latest Opportunities</a>
                 <a href="#newsletter">Newsletter</a>
             </nav>
             <div class="theme-toggle">
@@ -43,7 +59,23 @@
             <h2>About Us</h2>
             <p>Stay ahead in the crypto world with Alpha Nexus. We bring you the latest airdrops, testnet opportunities, and other opportunities in crypto ecosystem!</p>
         </section>
-
+<section id="market-data">
+    <h2>Market Overview</h2>
+    <div class="market-widgets">
+        <!-- TradingView Widget -->
+        <div class="tradingview-widget-container">
+            <div id="tradingview_crypto"></div>
+            <!-- TradingView Advanced Chart -->
+            <div class="tradingview-widget-container">
+                <div id="tradingview-advanced"></div>
+            </div>
+            <!-- Crypto Fear & Greed Index -->
+            <div class="fear-greed-container">
+                <div class="fear-greed-widget"></div>
+            </div>
+        </div>
+    </div>
+</section>
 <section id="opportunities">
     <h2>Latest Opportunities</h2>
     <div class="twitter-feed-container">
@@ -55,8 +87,6 @@
         </iframe>
     </div>
 </section>
-
-
         <section id="newsletter">
             <h2>Stay Updated</h2>
             <div class="newsletter-container">
@@ -80,6 +110,7 @@
         <div class="footer-content">
             <p>© Alpha Nexus - Your Gateway to Crypto Opportunities</p>
             <small>Disclaimer: Not financial advice. DYOR.</small>
+            <button id="scrollToTop" class="scroll-top">↑</button>
         </div>
     </footer>
 
