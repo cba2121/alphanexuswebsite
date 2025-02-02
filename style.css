@@ -1,3 +1,14 @@
+/* Input Reset */
+input {
+    outline: none !important;
+}
+
+input:focus,
+input:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
 /* Variables */
 :root {
     --primary-color: #2563eb;
@@ -412,4 +423,529 @@ footer {
     .market-widgets {
         grid-template-columns: repeat(2, 1fr);
     }
+}
+/* Portfolio Styles */
+.portfolio-container {
+    padding: 2rem;
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+}
+
+.portfolio-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.summary-card {
+    padding: 1.5rem;
+    border-radius: var(--border-radius);
+    background: var(--background-light);
+    text-align: center;
+}
+
+.summary-card h3 {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--text-dark);
+}
+
+.summary-card .value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0.5rem 0;
+}
+
+.summary-card .change {
+    font-size: 0.9rem;
+}
+
+.portfolio-actions {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+}
+
+.action-btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: var(--border-radius);
+    background: var(--primary-color);
+    color: white;
+    cursor: pointer;
+    transition: var(--hover-transition);
+}
+
+.action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--card-shadow);
+}
+
+.asset-table-container {
+    overflow-x: auto;
+    margin-bottom: 2rem;
+}
+
+.asset-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.asset-table th,
+.asset-table td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--background-light);
+}
+
+.asset-table th {
+    background: var(--background-light);
+    font-weight: 600;
+}
+
+.asset-table tr:hover {
+    background: var(--background-light);
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 1000;
+}
+
+.modal-content {
+    position: relative;
+    background: white;
+    margin: 10% auto;
+    padding: 2rem;
+    width: 90%;
+    max-width: 500px;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+}
+
+.close-modal {
+    position: absolute;
+    right: 1rem;
+    top: 1rem;
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+}
+
+.search-results {
+    position: absolute;
+    width: 100%;
+    max-height: 200px;
+    overflow-y: auto;
+    background: white;
+    border: 1px solid var(--background-light);
+    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    box-shadow: var(--card-shadow);
+    z-index: 1;
+}
+
+.search-result-item {
+    padding: 0.75rem;
+    cursor: pointer;
+    transition: var(--hover-transition);
+}
+
+.search-result-item:hover {
+    background: var(--background-light);
+}
+
+.portfolio-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-bottom: 2rem;
+}
+
+.chart-container {
+    background: white;
+    padding: 1rem;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+}
+
+.transaction-history {
+    background: white;
+    padding: 1.5rem;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+}
+
+.transaction-list {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.transaction-item {
+    padding: 1rem;
+    border-bottom: 1px solid var(--background-light);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Dark theme adjustments */
+[data-theme="dark"] .portfolio-container,
+[data-theme="dark"] .modal-content,
+[data-theme="dark"] .search-results,
+[data-theme="dark"] .chart-container,
+[data-theme="dark"] .transaction-history {
+    background: var(--background-dark);
+    color: var(--text-light);
+}
+
+[data-theme="dark"] .summary-card,
+[data-theme="dark"] .asset-table th {
+    background: var(--background-light);
+    color: var(--text-light);
+}
+
+[data-theme="dark"] .asset-table tr:hover {
+    background: var(--background-light);
+}
+
+.asset-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.search-results {
+    position: absolute;
+    width: 100%;
+    max-height: 200px;
+    overflow-y: auto;
+    background: var(--background-light);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--border-radius);
+    margin-top: 0.5rem;
+    z-index: 10;
+}
+
+.search-result-item {
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: background-color 0.2s;
+}
+
+.search-result-item:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.search-result-item img {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+}
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1000;
+}
+
+.modal-content {
+    position: relative;
+    background: var(--background-dark);
+    margin: 5% auto;
+    padding: 2rem;
+    width: 90%;
+    max-width: 500px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header {
+    margin-bottom: 1.5rem;
+}
+
+.close-modal {
+    position: absolute;
+    right: 1.5rem;
+    top: 1.5rem;
+    font-size: 1.5rem;
+    color: var(--text-light);
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.close-modal:hover {
+    opacity: 1;
+}
+
+.asset-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.form-group {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: var(--text-light);
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 0.75rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: var(--text-light);
+    font-size: 1rem;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+}
+
+.submit-btn {
+    width: 100%;
+    padding: 0.75rem;
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.submit-btn:hover {
+    background: var(--primary-color);
+    transform: translateY(-1px);
+}
+/* Yeni Modal Stili */
+.simple-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1000;
+}
+
+.simple-modal .modal-content {
+    position: relative;
+    background: var(--background-dark);
+    margin: 5% auto;
+    padding: 20px;
+    width: 90%;
+    max-width: 500px;
+    border-radius: 12px;
+}
+
+.simple-modal .form-input-group {
+    margin-bottom: 15px;
+}
+
+.simple-modal label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-light);
+}
+
+.simple-modal input {
+    width: 100%;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    color: var(--text-light);
+    outline: none;
+}
+
+.simple-modal input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+}
+
+.simple-modal .submit-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 20px;
+}
+
+/* Diğer tüm modal stillerini geçersiz kıl */
+.simple-modal *::before,
+.simple-modal *::after {
+    display: none !important;
+}
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1000;
+}
+
+.modal-content {
+    position: relative;
+    background: var(--background-dark);
+    margin: 5% auto;
+    padding: 2rem;
+    width: 90%;
+    max-width: 500px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.close-modal {
+    position: absolute;
+    right: 1.5rem;
+    top: 1.5rem;
+    font-size: 1.5rem;
+    color: var(--text-light);
+    cursor: pointer;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.close-modal:hover {
+    opacity: 1;
+}
+
+.form-input-group {
+    margin-bottom: 15px;
+}
+
+.form-input-group label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-light);
+}
+
+.form-input-group input {
+    width: 100%;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    color: var(--text-light);
+    outline: none; /* Varsayılan outline'ı kaldır */
+}
+
+.submit-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-top: 20px;
+}
+
+.submit-btn:hover {
+    background: var(--primary-color);
+    transform: translateY(-1px);
+}
+.simple-modal input {
+    width: 100%;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    color: var(--text-light);
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    outline: none !important;
+}
+
+.simple-modal input:focus,
+.simple-modal input:focus-visible {
+    outline: none !important;
+    border-color: var(--primary-color);
+    box-shadow: none !important;
+}
+
+.simple-modal input::selection {
+    background-color: var(--primary-color);
+    color: white;
+}
+
+.simple-modal input:-webkit-autofill,
+.simple-modal input:-webkit-autofill:hover,
+.simple-modal input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 30px var(--background-dark) inset !important;
+    -webkit-text-fill-color: var(--text-light) !important;
+    border-color: var(--primary-color) !important;
+}
+
+/* Form Input Group özelleştirmeleri */
+.form-input-group {
+    position: relative;
+    margin-bottom: 15px;
+}
+
+.form-input-group input {
+    width: 100%;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    color: var(--text-light);
+    outline: none !important;
+    transition: all 0.3s ease;
+}
+
+.form-input-group input:focus,
+.form-input-group input:focus-visible {
+    outline: none !important;
+    border-color: var(--primary-color);
+    box-shadow: none !important;
 }
