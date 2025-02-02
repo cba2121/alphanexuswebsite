@@ -25,6 +25,8 @@
     <script src="https://widgets.coingecko.com/coingecko-coin-price-marquee-widget.js"></script>
     <!-- TradingView Widget JavaScript -->
 <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+        <!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
     <!-- Crypto Price Ticker -->
@@ -43,6 +45,7 @@
                 <a href="#about">About Us</a>
                 <a href="#market-data">Market Overview</a>
                 <a href="#opportunities">Latest Opportunities</a>
+                <a href="#portfolio">Portfolio</a>
             </nav>
             <div class="theme-toggle">
                 <button id="themeToggle" class="theme-btn">
@@ -85,6 +88,92 @@
             frameborder="0">
         </iframe>
     </div>
+</section>
+<section id="portfolio">
+    <h2>Portfolio Tracker</h2>
+    <div class="portfolio-container">
+        <!-- Portfolio Summary -->
+        <div class="portfolio-summary">
+            <div class="summary-card total-value">
+                <h3>Total Portfolio Value</h3>
+                <p class="value">$<span id="totalPortfolioValue">0.00</span></p>
+                <p class="change"><span id="totalChange">0.00</span>% (24h)</p>
+            </div>
+            <div class="summary-card best-performer">
+                <h3>Best Performer</h3>
+                <p id="bestPerformer">-</p>
+            </div>
+            <div class="summary-card worst-performer">
+                <h3>Worst Performer</h3>
+                <p id="worstPerformer">-</p>
+            </div>
+        </div>
+
+        <!-- Portfolio Actions -->
+        <div class="portfolio-actions">
+            <button id="addAssetBtn" class="action-btn">Add Asset</button>
+            <button id="exportBtn" class="action-btn">Export CSV</button>
+        </div>
+
+        <!-- Asset Table -->
+        <div class="asset-table-container">
+            <table class="asset-table">
+                <thead>
+                    <tr>
+                        <th>Asset</th>
+                        <th>Price</th>
+                        <th>Holdings</th>
+                        <th>Value</th>
+                        <th>24h Change</th>
+                        <th>7d Change</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="assetTableBody">
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="portfolio-charts">
+            <div class="chart-container">
+                <canvas id="portfolioDistribution"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="performanceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Transaction History -->
+        <div class="transaction-history">
+            <h3>Transaction History</h3>
+            <div class="transaction-list" id="transactionList">
+            </div>
+        </div>
+    </div>
+    
+<!-- Add Asset Modal -->
+<div id="addAssetModal" class="modal simple-modal">
+    <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <form id="addAssetForm" class="asset-form">
+            <div class="form-input-group">
+                <label for="coinSearch">Search Coin:</label>
+                <input type="text" id="coinSearch" placeholder="Type to search..." required>
+                <div id="searchResults" class="search-results"></div>
+            </div>
+            <div class="form-input-group">
+                <label for="assetAmount">Amount:</label>
+                <input type="number" id="assetAmount" step="any" required>
+            </div>
+            <div class="form-input-group">
+                <label for="purchasePrice">Purchase Price (USD):</label>
+                <input type="number" id="purchasePrice" step="any">
+            </div>
+            <button type="submit" class="submit-btn">Add to Portfolio</button>
+        </form>
+    </div>
+</div>
 </section>
     </main>
 
