@@ -301,7 +301,11 @@ constructor() {
 async refreshPrices() {
     try {
         const coins = Object.keys(this.portfolio);
-        if (coins.length === 0) return;
+        if (coins.length === 0) {
+            this.prices = {};
+            this.updateUI();
+            return;
+        }
 
         console.log('Fiyatlar güncelleniyor...', new Date().toLocaleTimeString());
 
@@ -310,6 +314,10 @@ async refreshPrices() {
             fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${coins.join(',')}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=7d`)
         ]);
 
+        if (!currentResponse.ok || !weeklyResponse.ok) {
+            throw new Error('API response was not ok');
+        }
+
         const currentData = await currentResponse.json();
         const weeklyData = await weeklyResponse.json();
 
@@ -317,12 +325,14 @@ async refreshPrices() {
         this.prices = {};
         coins.forEach(coinId => {
             const weeklyInfo = weeklyData.find(coin => coin.id === coinId);
-            this.prices[coinId] = {
-                usd: currentData[coinId]?.usd || 0,
-                usd_24h_change: currentData[coinId]?.usd_24h_change || 0,
-                usd_7d_change: weeklyInfo?.price_change_percentage_7d_in_currency || 0,
-                last_updated: new Date().toISOString()
-            };
+            if (currentData[coinId]) {
+                this.prices[coinId] = {
+                    usd: currentData[coinId].usd,
+                    usd_24h_change: currentData[coinId].usd_24h_change,
+                    usd_7d_change: weeklyInfo?.price_change_percentage_7d_in_currency || 0,
+                    last_updated: new Date().toISOString()
+                };
+            }
         });
 
         // Fiyatları localStorage'a kaydet
@@ -330,7 +340,6 @@ async refreshPrices() {
 
         // UI'ı güncelle
         this.updateUI();
-        this.updateCharts();
 
         console.log('Fiyatlar güncellendi:', this.prices);
     } catch (error) {
@@ -341,7 +350,6 @@ async refreshPrices() {
         if (cachedPrices) {
             this.prices = JSON.parse(cachedPrices);
             this.updateUI();
-            this.updateCharts();
         }
     }
 }
@@ -359,6 +367,33 @@ updateUI() {
         totalValueElement.textContent = totalValue.toFixed(2);
     }
 
+    // Best ve Worst Performer'ı hesapla
+    let bestPerformer = { change: -Infinity };
+    let worstPerformer = { change: Infinity };
+    
+    Object.entries(this.portfolio).forEach(([coinId, amount]) => {
+        const price = this.prices[coinId]?.usd || 0;
+        const change24h = this.prices[coinId]?.usd_24h_change || 0;
+        
+        if (change24h > bestPerformer.change && amount > 0) {
+            bestPerformer = { coinId, change: change24h };
+        }
+        if (change24h < worstPerformer.change && amount > 0) {
+            worstPerformer = { coinId, change: change24h };
+        }
+    });
+
+    // Best/Worst Performer'ları güncelle
+    const bestPerformerElement = document.getElementById('bestPerformer');
+    const worstPerformerElement = document.getElementById('worstPerformer');
+    
+    if (bestPerformerElement && bestPerformer.coinId) {
+        bestPerformerElement.textContent = `${bestPerformer.coinId} (${bestPerformer.change.toFixed(2)}%)`;
+    }
+    if (worstPerformerElement && worstPerformer.coinId) {
+        worstPerformerElement.textContent = `${worstPerformer.coinId} (${worstPerformer.change.toFixed(2)}%)`;
+    }
+
     const tableBody = document.getElementById('assetTableBody');
     if (tableBody) {
         tableBody.innerHTML = '';
@@ -368,35 +403,37 @@ updateUI() {
             return;
         }
 
-            Object.entries(this.portfolio).forEach(([coinId, amount]) => {
-                const price = this.prices[coinId]?.usd || 0;
-                const value = price * amount;
-                const change24h = this.prices[coinId]?.usd_24h_change || 0;
-                const change7d = this.prices[coinId]?.usd_7d_change || 0;
+        Object.entries(this.portfolio).forEach(([coinId, amount]) => {
+            if (amount <= 0) return; // Skip if amount is 0 or negative
 
-const row = document.createElement('tr');
-row.innerHTML = `
-    <td>${coinId}</td>
-    <td>$${price.toFixed(2)}</td>
-    <td>${amount}</td>
-    <td>$${value.toFixed(2)}</td>
-    <td class="${change24h >= 0 ? 'positive' : 'negative'}">${change24h.toFixed(2)}%</td>
-    <td class="${change7d >= 0 ? 'positive' : 'negative'}">${change7d.toFixed(2)}%</td>
-    <td>
-        <button onclick="portfolioManager.addMoreToAsset('${coinId}')" class="action-btn">Add Asset</button>
-        <button onclick="portfolioManager.deleteAsset('${coinId}')" class="action-btn">Remove Asset</button>
-    </td>
-`;
-                tableBody.appendChild(row);
-            });
-        }
+            const price = this.prices[coinId]?.usd || 0;
+            const value = price * amount;
+            const change24h = this.prices[coinId]?.usd_24h_change || 0;
+            const change7d = this.prices[coinId]?.usd_7d_change || 0;
 
-        this.updateTransactionHistory();
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${coinId}</td>
+                <td>$${price.toFixed(2)}</td>
+                <td>${amount}</td>
+                <td>$${value.toFixed(2)}</td>
+                <td class="${change24h >= 0 ? 'positive' : 'negative'}">${change24h.toFixed(2)}%</td>
+                <td class="${change7d >= 0 ? 'positive' : 'negative'}">${change7d.toFixed(2)}%</td>
+                <td>
+                    <button onclick="portfolioManager.addMoreToAsset('${coinId}')" class="action-btn">Add Asset</button>
+                    <button onclick="portfolioManager.deleteAsset('${coinId}')" class="action-btn">Remove Asset</button>
+                </td>
+            `;
+            tableBody.appendChild(row);
+        });
     }
 
-updateCharts() {
-    if (!this.charts.distribution || !this.charts.performance) return;
+    this.updateTransactionHistory();
+    this.updateCharts();
+}
 
+    updateCharts() {
+    if (!this.charts.distribution || !this.charts.performance) return;
     // Distribution Chart
     const distributionData = Object.entries(this.portfolio).map(([coinId, amount]) => ({
         coinId,
