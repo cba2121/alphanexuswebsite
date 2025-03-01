@@ -30,7 +30,8 @@
 </head>
 <body>
     <!-- Crypto Price Ticker -->
-    <coingecko-coin-price-marquee-widget coin-ids="bitcoin,ethereum,solana" currency="usd" background-color="#1e293b" locale="en"></coingecko-coin-price-marquee-widget>
+   <script type="text/javascript" src="https://files.coinmarketcap.com/static/widget/coinMarquee.js"></script>
+<div id="coinmarketcap-widget-marquee" coins="1,1027,5426" currency="USD" theme="dark" transparent="true" show-symbol-logo="true"></div>
     
     <header>
         <div class="logo-container">
@@ -61,19 +62,120 @@
             <h2>About Us</h2>
             <p>Stay ahead in the crypto world with Alpha Nexus. We bring you the latest airdrops, testnet opportunities, and other opportunities in crypto ecosystem!</p>
         </section>
+<!-- Updated Market Overview Section -->
 <section id="market-data">
     <h2>Market Overview</h2>
-    <div class="market-widgets">
-        <!-- TradingView Widget -->
-        <div class="tradingview-widget-container">
-            <div id="tradingview_crypto"></div>
-            <!-- TradingView Advanced Chart -->
-            <div class="tradingview-widget-container">
-                <div id="tradingview-advanced"></div>
+    
+    <!-- Market Stats Summary Cards -->
+    <div class="market-summary">
+        <div class="market-card">
+            <div class="market-card-title">BTC Dominance</div>
+            <div class="market-card-value" id="btc-dominance">---%</div>
+        </div>
+        <div class="market-card">
+            <div class="market-card-title">Global Market Cap</div>
+            <div class="market-card-value" id="global-mcap">$---B</div>
+        </div>
+        <div class="market-card">
+            <div class="market-card-title">24h Volume</div>
+            <div class="market-card-value" id="global-volume">$---B</div>
+        </div>
+        <div class="market-card fear-greed-score">
+            <div class="market-card-title">Fear & Greed</div>
+            <div class="market-card-value" id="fear-greed-value">---</div>
+            <div class="fear-greed-label" id="fear-greed-label">---</div>
+        </div>
+    </div>
+    
+    <!-- Market View Options -->
+    <div class="market-view-options">
+        <button class="view-option active" data-view="overview">Overview</button>
+    </div>
+    
+    <!-- Main Market Data Container -->
+    <div class="market-data-container">
+        <!-- Chart View Container -->
+        <div class="market-panel chart-panel">
+            <div class="panel-header">
+                <h3>Price Chart</h3>
+                <div class="chart-controls">
+                    <select id="chart-pair-select">
+                        <option value="BINANCE:BTCUSDT">BTC/USDT</option>
+                        <option value="BINANCE:ETHUSDT">ETH/USDT</option>
+                        <option value="BINANCE:SOLUSDT">SOL/USDT</option>
+                        <option value="BINANCE:BNBUSDT">BNB/USDT</option>
+                        <option value="BINANCE:XRPUSDT">XRP/USDT</option>
+                    </select>
+                    <div class="timeframe-selector">
+                        <button class="timeframe-btn" data-timeframe="15">15m</button>
+                        <button class="timeframe-btn" data-timeframe="60">1h</button>
+                        <button class="timeframe-btn active" data-timeframe="D">1d</button>
+                        <button class="timeframe-btn" data-timeframe="W">1w</button>
+                    </div>
+                </div>
             </div>
-            <!-- Crypto Fear & Greed Index -->
-            <div class="fear-greed-container">
-                <div class="fear-greed-widget"></div>
+            <div class="panel-body">
+                <div id="tradingview-chart"></div>
+            </div>
+        </div>
+        
+        <!-- Market Table Container -->
+        <div class="market-panel table-panel">
+            <div class="panel-header">
+                <h3 id="market-table-title">Top Cryptocurrencies</h3>
+                <div class="table-controls">
+                    <input type="text" id="market-search" placeholder="Search..." class="market-search">
+                    <select id="market-sort">
+                        <option value="market_cap_desc">Market Cap ↓</option>
+                        <option value="market_cap_asc">Market Cap ↑</option>
+                    </select>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div class="market-table-container">
+                    <table class="market-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Coin</th>
+                                <th>Price</th>
+                                <th>24h Change</th>
+                                <th>Market Cap</th>
+                                <th>Chart</th>
+                                <th>Add</th>
+                            </tr>
+                        </thead>
+                        <tbody id="market-table-body">
+                            <!-- This content will be generated by JavaScript -->
+                            <tr>
+                                <td colspan="7" class="text-center">
+                                    <p>Loading cryptocurrency data...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="market-table-loading" id="market-loading">
+                    <div class="loading-spinner"></div>
+                    <p>Loading market data...</p>
+                </div>
+                <div class="market-table-pagination">
+                    <button id="prev-page" disabled>Previous</button>
+                    <span id="page-info">Page 1 of 5</span>
+                    <button id="next-page">Next</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Fear & Greed Chart -->
+    <div class="market-secondary-row">
+        <div class="market-panel fear-greed-panel">
+            <div class="panel-header">
+                <h3>Fear & Greed Index History</h3>
+            </div>
+            <div class="panel-body">
+                <canvas id="fear-greed-chart"></canvas>
             </div>
         </div>
     </div>
