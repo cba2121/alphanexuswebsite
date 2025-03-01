@@ -32,30 +32,32 @@ Array.from(closeModalBtns).forEach(btn => {
 
 // Theme management
 function initTheme() {
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    document.documentElement.setAttribute('data-theme', savedTheme);
+    // Her zaman karanlık tema kullan
+    document.documentElement.setAttribute('data-theme', 'dark');
+    localStorage.setItem('theme', 'dark'); // Tema tercihini kaydet
 
     const twitterTimeline = document.querySelector('.twitter-timeline');
     if (twitterTimeline) {
-        twitterTimeline.setAttribute('data-theme', savedTheme);
+        twitterTimeline.setAttribute('data-theme', 'dark');
     }
     
+    // Tema seçici butonunu gizle (varsa)
     const themeToggle = document.getElementById('themeToggle');
     if (themeToggle) {
-        themeToggle.addEventListener('click', () => {
-            const currentTheme = document.documentElement.getAttribute('data-theme');
-            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
-            
-            document.documentElement.setAttribute('data-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-
-            if (twitterTimeline) {
-                twitterTimeline.setAttribute('data-theme', newTheme);
-            }
-            
-            updateCoinGeckoWidget(newTheme);
-            initTradingViewWidget();
-        });
+        themeToggle.style.display = 'none';
+    }
+    
+    // Coingecko widget için karanlık tema ayarı
+    updateCoinGeckoWidget('dark');
+    
+    // TradingView için karanlık tema
+    if (window.tradingViewWidget) {
+        initTradingViewWidget();
+    }
+    
+    // Market Overview için karanlık tema
+    if (window.marketOverview) {
+        window.marketOverview.initializeTradingViewWidget();
     }
 }
 
@@ -63,7 +65,7 @@ function initTheme() {
 function updateCoinGeckoWidget(theme) {
     const widget = document.querySelector('coingecko-coin-price-marquee-widget');
     if (widget) {
-        widget.setAttribute('background-color', theme === 'dark' ? '#0f172a' : '#1e293b');
+        widget.setAttribute('background-color', '#0f172a'); // Karanlık tema için arkaplan rengi
     }
 }
 
@@ -78,7 +80,6 @@ if (newsletterForm) {
     });
 }
 
-// TradingView Widget initialization
 function initTradingViewWidget() {
     const container = document.getElementById("tradingview-advanced");
     if (container) {
@@ -88,10 +89,10 @@ function initTradingViewWidget() {
             "symbol": "BINANCE:BTCUSDT",
             "interval": "D",
             "timezone": "Etc/UTC",
-            "theme": document.documentElement.getAttribute('data-theme') === 'dark' ? "dark" : "light",
+            "theme": "dark", // Her zaman karanlık tema kullan
             "style": "1",
             "locale": "en",
-            "toolbar_bg": "#f1f3f6",
+            "toolbar_bg": "#1e293b", // Karanlık tema için uygun renk
             "enable_publishing": false,
             "allow_symbol_change": true,
             "container_id": "tradingview-advanced"
@@ -159,34 +160,873 @@ if (document.getElementById('scrollToTop')) {
     });
 }
 
+// Market Overview Class
+class MarketOverview {
+    constructor() {
+        // Configuration
+        this.config = {
+            apiBase: '/api/crypto/coinmarketcap', // Bu satırı değiştirin
+            perPage: 15,
+            currentPage: 1,
+            totalPages: 5,
+            currentView: 'overview',
+            currentTimeframe: 'D',
+            currentPair: 'BINANCE:BTCUSDT',
+            fearGreedHistoryDays: 30
+        };
+        
+        // State variables
+        this.marketData = [];
+        this.trendingCoins = [];
+        this.fearGreedHistory = [];
+        this.tradingViewWidget = null;
+        this.fearGreedChart = null;
+        
+        // Initialize everything
+        this.initializeElements();
+        this.initializeEventListeners();
+        this.initializeTradingViewWidget();
+        this.loadGlobalMarketData();
+        this.loadMarketData();
+        this.loadFearGreedIndex();
+        this.loadFearGreedHistory();
+        this.generateMarketInsights();
+    }
+    
+    initializeElements() {
+        // Elements for global market data
+        this.btcDominanceEl = document.getElementById('btc-dominance');
+        this.globalMcapEl = document.getElementById('global-mcap');
+        this.globalVolumeEl = document.getElementById('global-volume');
+        this.fearGreedValueEl = document.getElementById('fear-greed-value');
+        this.fearGreedLabelEl = document.getElementById('fear-greed-label');
+        
+        // View option buttons
+        this.viewOptions = document.querySelectorAll('.view-option');
+        
+        // Chart controls
+        this.chartPairSelect = document.getElementById('chart-pair-select');
+        this.timeframeButtons = document.querySelectorAll('.timeframe-btn');
+        
+        // Market table elements
+        this.marketTableBody = document.getElementById('market-table-body');
+        this.marketTableTitle = document.getElementById('market-table-title');
+        this.marketSearchInput = document.getElementById('market-search');
+        this.marketSortSelect = document.getElementById('market-sort');
+        this.marketLoading = document.getElementById('market-loading');
+        
+        // Pagination elements
+        this.prevPageBtn = document.getElementById('prev-page');
+        this.nextPageBtn = document.getElementById('next-page');
+        this.pageInfoEl = document.getElementById('page-info');
+        
+        // Market insights container
+        this.marketInsightsContainer = document.getElementById('market-insights');
+    }
+    
+    initializeEventListeners() {
+        // View option buttons
+        this.viewOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                this.handleViewChange(option.dataset.view);
+            });
+        });
+        
+        // Chart pair selection
+        if (this.chartPairSelect) {
+            this.chartPairSelect.addEventListener('change', () => {
+                this.handleChartPairChange();
+            });
+        }
+        
+        // Timeframe buttons
+        this.timeframeButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                this.handleTimeframeChange(button.dataset.timeframe);
+            });
+        });
+        
+        // Market search
+        if (this.marketSearchInput) {
+            this.marketSearchInput.addEventListener('input', this.debounce(() => {
+                this.handleMarketSearch();
+            }, 300));
+        }
+        
+        // Market sort
+        if (this.marketSortSelect) {
+            this.marketSortSelect.addEventListener('change', () => {
+                this.handleMarketSort();
+            });
+        }
+        
+        // Pagination buttons
+        if (this.prevPageBtn) {
+            this.prevPageBtn.addEventListener('click', () => {
+                this.handlePageChange(this.config.currentPage - 1);
+            });
+        }
+        
+        if (this.nextPageBtn) {
+            this.nextPageBtn.addEventListener('click', () => {
+                this.handlePageChange(this.config.currentPage + 1);
+            });
+        }
+    }
+    
+initializeTradingViewWidget() {
+    // Destroy previous instance if exists
+    if (this.tradingViewWidget) {
+        this.tradingViewWidget.remove();
+        this.tradingViewWidget = null;
+    }
+    
+    const tradingviewChartEl = document.getElementById('tradingview-chart');
+    if (!tradingviewChartEl) return;
+    
+    // Create new widget with updated options
+    this.tradingViewWidget = new TradingView.widget({
+        "width": "100%",
+        "height": "100%",
+        "symbol": this.config.currentPair,
+        "interval": this.config.currentTimeframe,
+        "timezone": "Etc/UTC",
+        "theme": "dark", // Her zaman karanlık tema kullan
+        "style": "1",
+        "locale": "en",
+        "toolbar_bg": "#1e293b", // Karanlık tema için uygun renk
+        "enable_publishing": false,
+        "hide_top_toolbar": false, // Üst araç çubuğunu göster
+        "hide_side_toolbar": false, // Yan araç çubuğunu göster
+        "allow_symbol_change": true, // Sembol değişimine izin ver
+        "show_popup_button": true, // Özellikler popup butonunu göster
+        "withdateranges": true, // Tarih aralıklarını göster
+        "save_image": true, // Resim kaydetme özelliğini etkinleştir
+        "container_id": "tradingview-chart"
+    });
+}
+    
+    initializeFearGreedChart() {
+        // Get the canvas element
+        const canvasEl = document.getElementById('fear-greed-chart');
+        if (!canvasEl) return;
+        
+        const ctx = canvasEl.getContext('2d');
+        
+        // Prepare data
+        const labels = this.fearGreedHistory.map(item => item.date);
+        const values = this.fearGreedHistory.map(item => item.value);
+        const colors = values.map(value => this.getFearGreedColor(value, 0.8));
+        
+        // Destroy previous chart if exists
+        if (this.fearGreedChart) {
+            this.fearGreedChart.destroy();
+        }
+        
+        // Create the chart
+        this.fearGreedChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Fear & Greed Index',
+                    data: values,
+                    backgroundColor: colors,
+                    borderColor: this.getFearGreedColor(values[0], 1),
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: false,
+                    pointBackgroundColor: colors,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: {
+                            stepSize: 25
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: function(tooltipItems) {
+                                return tooltipItems[0].label;
+                            },
+                            label: function(context) {
+                                const value = context.raw;
+                                let classification = '';
+                                
+                                if (value >= 80) classification = 'Extreme Greed';
+                                else if (value >= 60) classification = 'Greed';
+                                else if (value >= 40) classification = 'Neutral';
+                                else if (value >= 20) classification = 'Fear';
+                                else classification = 'Extreme Fear';
+                                
+                                return `Value: ${value} (${classification})`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+async loadGlobalMarketData() {
+    try {
+        const response = await fetch(`${this.config.apiBase}?endpoint=global-metrics/quotes/latest`);
+        if (!response.ok) {
+            throw new Error('Failed to fetch global market data');
+        }
+        
+        const data = await response.json();
+        
+        // CoinMarketCap veri yapısı farklı olduğu için erişim şeklimizi değiştiriyoruz
+        const globalData = data.data;
+        
+        // Update DOM elements
+        if (this.btcDominanceEl) {
+            this.btcDominanceEl.textContent = globalData.btc_dominance.toFixed(1) + '%';
+        }
+        
+        // Format market cap in billions or trillions
+        const mcapInUsd = globalData.quote.USD.total_market_cap;
+        if (this.globalMcapEl) {
+            this.globalMcapEl.textContent = this.formatLargeNumber(mcapInUsd);
+        }
+        
+        // Format volume in billions
+        const volumeInUsd = globalData.quote.USD.total_volume_24h;
+        if (this.globalVolumeEl) {
+            this.globalVolumeEl.textContent = this.formatLargeNumber(volumeInUsd);
+        }
+        
+    } catch (error) {
+        console.error('Error loading global market data:', error);
+        // Set fallback values
+        if (this.btcDominanceEl) this.btcDominanceEl.textContent = '---%';
+        if (this.globalMcapEl) this.globalMcapEl.textContent = '$---B';
+        if (this.globalVolumeEl) this.globalVolumeEl.textContent = '$---B';
+    }
+}
+    
+async loadMarketData() {
+    if (!this.marketTableBody || !this.marketLoading) return;
+    
+    try {
+        // Show loading state
+        this.showLoading(true);
+        
+        // CoinMarketCap'in endpoint'i için parametreleri düzenleyelim
+        let endpoint = 'cryptocurrency/listings/latest';
+        let params = {
+            start: (this.config.currentPage - 1) * this.config.perPage + 1,
+            limit: this.config.perPage,
+            convert: 'USD'
+        };
+        
+        // Sıralama parametrelerini ayarla
+        if (this.marketSortSelect?.value) {
+            // sort_dir parametresini doğru şekilde ayarla
+            const sortValue = this.marketSortSelect.value;
+            if (sortValue.includes('desc')) {
+                params.sort = sortValue.replace('_desc', '');
+                params.sort_dir = 'desc';
+            } else if (sortValue.includes('asc')) {
+                params.sort = sortValue.replace('_asc', '');
+                params.sort_dir = 'asc';
+            } else {
+                params.sort = 'market_cap';
+                params.sort_dir = 'desc';
+            }
+        } else {
+            params.sort = 'market_cap';
+            params.sort_dir = 'desc';
+        }
+        
+        // Arama parametresi - BURASI ÖNEMLİ
+        const searchTerm = this.marketSearchInput?.value.trim();
+        
+        if (searchTerm) {
+            // CoinMarketCap'te doğrudan arama parametresi yok, bu yüzden daha fazla 
+            // veri çekip istemci tarafında filtreleme yapacağız
+            params.limit = 100; // Daha fazla sonuç çek
+            
+            // API çağrısını yap
+            const queryString = Object.entries(params)
+                .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+                .join('&');
+                
+            const response = await fetch(`${this.config.apiBase}?endpoint=${endpoint}&${queryString}`);
+            
+            if (!response.ok) {
+                throw new Error(`Failed to fetch market data: ${response.status} ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            
+            if (!result.data) {
+                throw new Error('API response does not contain data');
+            }
+            
+            // İstemci tarafında arama filtresi uygula
+            let data = Array.isArray(result.data) ? result.data : Object.values(result.data);
+            
+            // Arama terimini kullanarak filtreleme yap
+            const filteredData = data.filter(coin => 
+                coin.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                coin.symbol.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+            
+            // Sayfalama bilgisini güncelle
+            this.config.totalPages = Math.ceil(filteredData.length / this.config.perPage);
+            
+            // Mevcut sayfa için sonuçları al
+            const start = (this.config.currentPage - 1) * this.config.perPage;
+            const end = start + this.config.perPage;
+            const paginatedData = filteredData.slice(start, end);
+            
+            // CoinMarketCap verisini uygulama formatına dönüştür
+            this.marketData = paginatedData.map(coin => ({
+                id: coin.slug || coin.id.toString(),
+                name: coin.name,
+                symbol: coin.symbol,
+                current_price: coin.quote?.USD?.price || 0,
+                price_change_percentage_24h: coin.quote?.USD?.percent_change_24h || 0,
+                market_cap: coin.quote?.USD?.market_cap || 0,
+                image: `https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png`,
+                sparkline_in_7d: {
+                    price: []  // CoinMarketCap'te varsayılan olarak sparkline verisi yok
+                }
+            }));
+        } else {
+            // Normal listeyi getir (arama yoksa)
+            const queryString = Object.entries(params)
+                .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+                .join('&');
+                
+            const response = await fetch(`${this.config.apiBase}?endpoint=${endpoint}&${queryString}`);
+            
+            if (!response.ok) {
+                throw new Error(`Failed to fetch market data: ${response.status} ${response.statusText}`);
+            }
+            
+            const result = await response.json();
+            
+            if (!result.data) {
+                throw new Error('API response does not contain data');
+            }
+            
+            let data = Array.isArray(result.data) ? result.data : Object.values(result.data);
+            
+            // CoinMarketCap verisini uygulama formatına dönüştür
+            this.marketData = data.map(coin => ({
+                id: coin.slug || coin.id.toString(),
+                name: coin.name,
+                symbol: coin.symbol,
+                current_price: coin.quote?.USD?.price || 0,
+                price_change_percentage_24h: coin.quote?.USD?.percent_change_24h || 0,
+                market_cap: coin.quote?.USD?.market_cap || 0,
+                image: `https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png`,
+                sparkline_in_7d: {
+                    price: []
+                }
+            }));
+            
+            // Sayfalama bilgisini güncelle
+            if (result.status && result.status.total_count) {
+                this.config.totalPages = Math.ceil(result.status.total_count / this.config.perPage);
+            }
+        }
+        
+        // Update the UI
+        this.renderMarketTable();
+        this.updatePagination();
+        
+        // Hide loading state
+        this.showLoading(false);
+        
+    } catch (error) {
+        console.error('Error loading market data:', error);
+        this.showLoading(false);
+        
+        if (this.marketTableBody) {
+            this.marketTableBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center">
+                        <p>Error loading market data. Please try again later.</p>
+                        <p>Details: ${error.message}</p>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+} 
+    async loadFearGreedIndex() {
+        if (!this.fearGreedValueEl || !this.fearGreedLabelEl) return;
+        
+        try {
+            const response = await fetch('https://api.alternative.me/fng/');
+            if (!response.ok) {
+                throw new Error('Failed to fetch fear and greed data');
+            }
+            
+            const data = await response.json();
+            
+            if (data && data.data && data.data.length > 0) {
+                const fearGreedData = data.data[0];
+                const value = parseInt(fearGreedData.value);
+                const classification = fearGreedData.value_classification;
+                
+                // Update UI elements
+                this.fearGreedValueEl.textContent = value;
+                this.fearGreedLabelEl.textContent = classification;
+                
+                // Set appropriate color based on value
+                this.fearGreedValueEl.style.color = this.getFearGreedTextColor(value);
+                this.fearGreedLabelEl.style.color = this.getFearGreedTextColor(value);
+            }
+        } catch (error) {
+            console.error('Error loading Fear & Greed Index:', error);
+            this.fearGreedValueEl.textContent = '---';
+            this.fearGreedLabelEl.textContent = 'Unavailable';
+        }
+    }
+    
+async loadFearGreedHistory() {
+    try {
+        // Alternatif API'yi 30 günlük veri için sorgula
+        const response = await fetch('https://api.alternative.me/fng/?limit=30');
+        if (!response.ok) {
+            throw new Error('Fear & Greed history data could not be fetched');
+        }
+        
+        const data = await response.json();
+        
+        // API veri yapısını düzenle
+        this.fearGreedHistory = data.data.map(item => ({
+            date: new Date(item.timestamp * 1000).toISOString().split('T')[0],
+            value: parseInt(item.value)
+        })).reverse(); // en eski tarih en başta olacak şekilde sırala
+        
+        // Grafiği oluştur
+        this.initializeFearGreedChart();
+    } catch (error) {
+        console.error('Error loading Fear & Greed history:', error);
+        // Hata durumunda simüle edilmiş veri kullan
+        const mockData = this.generateMockFearGreedHistory(this.config.fearGreedHistoryDays);
+        this.fearGreedHistory = mockData;
+        this.initializeFearGreedChart();
+    }
+}
+    
+    // UI Rendering Methods
+    renderMarketTable() {
+        if (!this.marketTableBody) return;
+        
+        // Clear existing content
+        this.marketTableBody.innerHTML = '';
+        
+        // Update title based on current view
+        if (this.marketTableTitle) {
+            switch (this.config.currentView) {
+                case 'trending':
+                    this.marketTableTitle.textContent = 'Trending Cryptocurrencies';
+                    break;
+                case 'defi':
+                    this.marketTableTitle.textContent = 'Top DeFi Tokens';
+                    break;
+                case 'top-coins':
+                    this.marketTableTitle.textContent = 'Top Cryptocurrencies';
+                    break;
+                default:
+                    this.marketTableTitle.textContent = 'Top Cryptocurrencies';
+            }
+        }
+        
+        // Show message if no data
+        if (!this.marketData || this.marketData.length === 0) {
+            this.marketTableBody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center">
+                        <p>No data available for this view.</p>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        // Render each row
+        this.marketData.forEach((coin, index) => {
+            const row = document.createElement('tr');
+            
+            // Calculate row number based on pagination
+            const rowNum = (this.config.currentPage - 1) * this.config.perPage + index + 1;
+            
+            // Format price change
+            const priceChange24h = coin.price_change_percentage_24h;
+            const priceChangeClass = priceChange24h >= 0 ? 'positive-change' : 'negative-change';
+            const priceChangeSymbol = priceChange24h >= 0 ? '+' : '';
+            
+            // Create sparkline mini chart using SVG
+            const sparklineData = coin.sparkline_in_7d?.price || [];
+            const miniChartHtml = this.createMiniChartSvg(sparklineData, priceChange24h >= 0);
+            
+            row.innerHTML = `
+                <td>${rowNum}</td>
+                <td>
+                    <div class="coin-cell">
+                        <img src="${coin.image}" alt="${coin.name}" class="coin-logo">
+                        <div>
+                            <span class="coin-name">${coin.name}</span>
+                            <span class="coin-symbol">${coin.symbol.toUpperCase()}</span>
+                        </div>
+                    </div>
+                </td>
+                <td>$${this.formatNumber(coin.current_price)}</td>
+                <td class="${priceChangeClass}">
+                    ${priceChangeSymbol}${priceChange24h ? priceChange24h.toFixed(2) : '0.00'}%
+                </td>
+                <td>${this.formatLargeNumber(coin.market_cap)}</td>
+                <td>${miniChartHtml}</td>
+                <td>
+                    <button class="add-to-portfolio" data-coin-id="${coin.id}">+ Add</button>
+                </td>
+            `;
+            
+            this.marketTableBody.appendChild(row);
+        });
+        
+        // Add event listeners to the "Add" buttons
+        const addButtons = this.marketTableBody.querySelectorAll('.add-to-portfolio');
+        addButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const coinId = button.dataset.coinId;
+                this.handleAddToPortfolio(coinId);
+            });
+        });
+    }
+    
+    updatePagination() {
+        if (!this.pageInfoEl || !this.prevPageBtn || !this.nextPageBtn) return;
+        
+        // Update page info text
+        this.pageInfoEl.textContent = `Page ${this.config.currentPage} of ${this.config.totalPages}`;
+        
+        // Update button states
+        this.prevPageBtn.disabled = this.config.currentPage <= 1;
+        this.nextPageBtn.disabled = this.config.currentPage >= this.config.totalPages;
+    }
+    
+    showLoading(isLoading) {
+        if (!this.marketLoading || !this.marketTableBody) return;
+        
+        if (isLoading) {
+            this.marketLoading.style.display = 'flex';
+            this.marketTableBody.style.display = 'none';
+        } else {
+            this.marketLoading.style.display = 'none';
+            this.marketTableBody.style.display = 'table-row-group';
+        }
+    }
+    
+    generateMarketInsights() {
+        if (!this.marketInsightsContainer) return;
+        
+        // This would ideally be generated based on real market data analysis
+        // For now, we'll use static demo insights
+        const insights = [
+            {
+                icon: '📈',
+                title: 'BTC Dominance Rising',
+                detail: 'Bitcoin dominance has increased by 2.3% in the last week, indicating potential altcoin weakness.'
+            },
+            {
+                icon: '🔍',
+                title: 'High Exchange Outflows',
+                detail: 'Major exchanges recorded significant BTC outflows in the last 24 hours, suggesting accumulation.'
+            },
+            {
+                icon: '🌊',
+                title: 'DeFi TVL Growth',
+                detail: 'Total Value Locked (TVL) in DeFi protocols has grown 5.7% this week, with Ethereum leading the recovery.'
+            },
+            {
+                icon: '🚀',
+                title: 'Layer 2 Volume Surge',
+                detail: 'Arbitrum and Optimism have seen a 35% increase in transaction volume as Ethereum gas fees rise.'
+            }
+        ];
+        
+        // Clear existing content
+        this.marketInsightsContainer.innerHTML = '';
+        
+        // Add insights to the container
+        insights.forEach(insight => {
+            const insightEl = document.createElement('div');
+            insightEl.className = 'market-insight-item';
+            
+            insightEl.innerHTML = `
+                <div class="insight-icon">${insight.icon}</div>
+                <div class="insight-content">
+                    <div class="insight-title">${insight.title}</div>
+                    <div class="insight-detail">${insight.detail}</div>
+                </div>
+            `;
+            
+            this.marketInsightsContainer.appendChild(insightEl);
+        });
+    }
+    
+    // Event Handlers
+    handleViewChange(view) {
+        // Update active state in UI
+        this.viewOptions.forEach(option => {
+            if (option.dataset.view === view) {
+                option.classList.add('active');
+            } else {
+                option.classList.remove('active');
+            }
+        });
+        
+        // Update current view
+        this.config.currentView = view;
+        
+        // Reset to page 1
+        this.config.currentPage = 1;
+        
+        // Reload market data for this view
+        this.loadMarketData();
+    }
+    
+    handleChartPairChange() {
+        this.config.currentPair = this.chartPairSelect.value;
+        this.initializeTradingViewWidget();
+    }
+    
+    handleTimeframeChange(timeframe) {
+        // Update active state in UI
+        this.timeframeButtons.forEach(button => {
+            if (button.dataset.timeframe === timeframe) {
+                button.classList.add('active');
+            } else {
+                button.classList.remove('active');
+            }
+        });
+        
+        // Update current timeframe
+        this.config.currentTimeframe = timeframe;
+        
+        // Reinitialize widget
+        this.initializeTradingViewWidget();
+    }
+    
+    handleMarketSearch() {
+        // Reset to page 1 when searching
+        this.config.currentPage = 1;
+        
+        // Reload data with search filter
+        this.loadMarketData();
+    }
+    
+    handleMarketSort() {
+        // Reload data with new sort order
+        this.loadMarketData();
+    }
+    
+    handlePageChange(page) {
+        this.config.currentPage = page;
+        this.loadMarketData();
+    }
+    
+    handleAddToPortfolio(coinId) {
+        // Find the coin data
+        const coin = this.marketData.find(c => c.id === coinId);
+        
+        if (coin) {
+            // Check if portfolioManager exists (from your original code)
+            if (window.portfolioManager) {
+                // Show add asset modal and pre-fill data
+                const modal = document.getElementById('addAssetModal');
+                const coinSearchInput = document.getElementById('coinSearch');
+                
+                if (modal && coinSearchInput) {
+                    // Pre-fill search field
+                    coinSearchInput.value = `${coin.name} (${coin.symbol.toUpperCase()})`;
+                    
+                    // Set selectedCoin (as in your original portfolioManager)
+                    const selectedCoin = {
+                        id: coin.id,
+                        name: coin.name,
+                        symbol: coin.symbol
+                    };
+                    
+                    // We need to make the selectedCoin globally available 
+                    // This should connect with your existing portfolio code
+                    window.portfolioManager.selectedCoin = selectedCoin;
+                    
+                    // Show the modal
+                    modal.style.display = 'block';
+                }
+            } else {
+                alert(`Add ${coin.name} to your portfolio - Integration with portfolio manager coming soon!`);
+            }
+        }
+    }
+    
+    // Utility Methods
+    formatNumber(num) {
+        if (num === null || num === undefined) return '0.00';
+        
+        // For small numbers (less than 1)
+        if (num < 1) {
+            return num.toFixed(6);
+        }
+        
+        // For larger numbers, format with commas and 2 decimal places
+        return num.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+    formatLargeNumber(num) {
+        if (num === null || num === undefined) return '$0';
+        
+        if (num >= 1e12) {
+            return '$' + (num / 1e12).toFixed(2) + 'T';
+        } else if (num >= 1e9) {
+            return '$' + (num / 1e9).toFixed(2) + 'B';
+        } else if (num >= 1e6) {
+            return '$' + (num / 1e6).toFixed(2) + 'M';
+        } else {
+            return '$' + num.toLocaleString();
+        }
+    }
+    
+    getFearGreedColor(value, alpha = 1) {
+        if (value >= 80) return `rgba(39, 174, 96, ${alpha})`;  // Extreme Greed
+        if (value >= 60) return `rgba(46, 204, 113, ${alpha})`;  // Greed
+        if (value >= 40) return `rgba(241, 196, 15, ${alpha})`;  // Neutral
+        if (value >= 20) return `rgba(230, 126, 34, ${alpha})`;  // Fear
+        return `rgba(231, 76, 60, ${alpha})`;  // Extreme Fear
+    }
+    
+    getFearGreedTextColor(value) {
+        if (value >= 80) return '#27ae60';  // Extreme Greed
+        if (value >= 60) return '#2ecc71';  // Greed
+        if (value >= 40) return '#f1c40f';  // Neutral
+        if (value >= 20) return '#e67e22';  // Fear
+        return '#e74c3c';  // Extreme Fear
+    }
+    
+    createMiniChartSvg(data, isPositive) {
+        // If no data, return empty SVG
+        if (!data || data.length === 0) {
+            return '<div class="mini-chart">No data</div>';
+        }
+        
+        // Scale down the data to fit in the SVG
+        const width = 80;
+        const height = 30;
+        const padding = 2;
+        
+        // Normalize data to fit in the SVG
+        const minValue = Math.min(...data);
+        const maxValue = Math.max(...data);
+        const range = maxValue - minValue;
+        
+        // Create the path data
+        const pathData = data.map((value, index) => {
+            const x = (index / (data.length - 1)) * (width - 2 * padding) + padding;
+            const y = height - padding - ((value - minValue) / range) * (height - 2 * padding);
+            return `${index === 0 ? 'M' : 'L'}${x},${y}`;
+        }).join(' ');
+        
+        // Color for the line based on positive or negative change
+        const lineColor = isPositive ? 'var(--secondary-color)' : '#ef4444';
+        
+        // Create SVG html
+        return `
+            <svg width="${width}" height="${height}" class="mini-chart">
+                <path d="${pathData}" stroke="${lineColor}" stroke-width="1.5" fill="none" />
+            </svg>
+        `;
+    }
+    
+    generateMockFearGreedHistory(days) {
+        // Generate mock data for demo purposes
+        const history = [];
+        const today = new Date();
+        
+        for (let i = days - 1; i >= 0; i--) {
+            const date = new Date(today);
+            date.setDate(today.getDate() - i);
+            
+            // Generate a somewhat realistic pattern
+            // Starting with current value and varying within a reasonable range
+            const baseValue = 45; // Neutral
+            const variation = Math.sin(i * 0.3) * 20 + Math.random() * 10 - 5;
+            let value = Math.round(baseValue + variation);
+            
+            // Ensure value is within 0-100 range
+            value = Math.max(0, Math.min(100, value));
+            
+            history.push({
+                date: date.toISOString().split('T')[0],
+                value: value
+            });
+        }
+        
+        return history;
+    }
+    
+    debounce(func, delay) {
+        let timeout;
+        return (...args) => {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => func.apply(this, args), delay);
+        };
+    }
+}
+
 // Portfolio Management
 class PortfolioManager {
-constructor() {
-    // Singleton pattern implementation
-    if (window.portfolioManagerInstance) {
-        return window.portfolioManagerInstance;
-    }
+    constructor() {
+        // Singleton pattern implementation
+        if (window.portfolioManagerInstance) {
+            return window.portfolioManagerInstance;
+        }
 
-    this.portfolio = JSON.parse(localStorage.getItem('portfolio')) || {};
-    this.transactions = JSON.parse(localStorage.getItem('transactions')) || [];
-    this.prices = {};
-    this.charts = {};
-    
-    // Initialize with a slight delay to ensure DOM is ready
-    setTimeout(() => {
-        this.initializeUI();
-        this.setupEventListeners();
-        this.initializeCharts();
-        this.refreshPrices();
-
-        // Her 1 dakikada bir fiyatları güncelle
-        setInterval(() => {
+        this.portfolio = JSON.parse(localStorage.getItem('portfolio')) || {};
+        this.transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+        this.prices = {};
+        this.charts = {};
+        this.selectedCoin = null;  // Add selectedCoin property for integration with MarketOverview
+        
+        // Initialize with a slight delay to ensure DOM is ready
+        setTimeout(() => {
+            this.initializeUI();
+            this.setupEventListeners();
+            this.initializeCharts();
             this.refreshPrices();
-        }, 60000); // 60000 ms = 1 dakika
-    }, 100);
 
-    window.portfolioManagerInstance = this;
-}
+            // Her 1 dakikada bir fiyatları güncelle
+            setInterval(() => {
+                this.refreshPrices();
+            }, 60000); // 60000 ms = 1 dakika
+        }, 100);
+
+        window.portfolioManagerInstance = this;
+    }
 
     initializeUI() {
         const modal = document.getElementById('addAssetModal');
@@ -287,16 +1127,23 @@ constructor() {
         }
     }
 
-    async searchCoin(query) {
-        try {
-            const response = await fetch(`https://api.coingecko.com/api/v3/search?query=${query}`);
-            const data = await response.json();
-            return data.coins.slice(0, 5);
-        } catch (error) {
-            console.error('Error searching coins:', error);
-            return [];
-        }
+async searchCoin(query) {
+    try {
+        const response = await fetch(`/api/crypto/coinmarketcap?endpoint=cryptocurrency/map&symbol=${query}`);
+        const data = await response.json();
+        
+        // CoinMarketCap API sonuçlarını CoinGecko formatında döndürme
+        return data.data.slice(0, 5).map(coin => ({
+            id: coin.slug,
+            name: coin.name,
+            symbol: coin.symbol,
+            thumb: `https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png`
+        }));
+    } catch (error) {
+        console.error('Error searching coins:', error);
+        return [];
     }
+}
 
 async refreshPrices() {
     try {
@@ -309,27 +1156,25 @@ async refreshPrices() {
 
         console.log('Fiyatlar güncelleniyor...', new Date().toLocaleTimeString());
 
-        const [currentResponse, weeklyResponse] = await Promise.all([
-            fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${coins.join(',')}&vs_currencies=usd&include_24hr_change=true`),
-            fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${coins.join(',')}&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=7d`)
-        ]);
-
-        if (!currentResponse.ok || !weeklyResponse.ok) {
+        // CoinMarketCap API formatına göre güncelle
+        const response = await fetch(`/api/crypto/coinmarketcap?endpoint=cryptocurrency/quotes/latest&slug=${coins.join(',')}&convert=USD`);
+        
+        if (!response.ok) {
             throw new Error('API response was not ok');
         }
 
-        const currentData = await currentResponse.json();
-        const weeklyData = await weeklyResponse.json();
-
-        // Combine the data
+        const data = await response.json();
+        
+        // CoinMarketCap verilerini yeniden yapılandır
         this.prices = {};
-        coins.forEach(coinId => {
-            const weeklyInfo = weeklyData.find(coin => coin.id === coinId);
-            if (currentData[coinId]) {
-                this.prices[coinId] = {
-                    usd: currentData[coinId].usd,
-                    usd_24h_change: currentData[coinId].usd_24h_change,
-                    usd_7d_change: weeklyInfo?.price_change_percentage_7d_in_currency || 0,
+        
+        // data.data bir object olacak, ids'e göre gruplandırılmış
+        Object.values(data.data).forEach(coin => {
+            if (coins.includes(coin.slug)) {
+                this.prices[coin.slug] = {
+                    usd: coin.quote.USD.price,
+                    usd_24h_change: coin.quote.USD.percent_change_24h,
+                    usd_7d_change: coin.quote.USD.percent_change_7d || 0,
                     last_updated: new Date().toISOString()
                 };
             }
@@ -353,6 +1198,7 @@ async refreshPrices() {
         }
     }
 }
+
     calculateTotalValue() {
         return Object.entries(this.portfolio).reduce((total, [coinId, amount]) => {
             const price = this.prices[coinId]?.usd || 0;
@@ -360,183 +1206,184 @@ async refreshPrices() {
         }, 0);
     }
 
-updateUI() {
-    const totalValue = this.calculateTotalValue();
-    const totalValueElement = document.getElementById('totalPortfolioValue');
-    if (totalValueElement) {
-        totalValueElement.textContent = totalValue.toFixed(2);
-    }
+    updateUI() {
+        const totalValue = this.calculateTotalValue();
+        const totalValueElement = document.getElementById('totalPortfolioValue');
+        if (totalValueElement) {
+            totalValueElement.textContent = totalValue.toFixed(2);
+        }
 
-    // Best ve Worst Performer'ı hesapla
-    let bestPerformer = { change: -Infinity };
-    let worstPerformer = { change: Infinity };
-    
-    Object.entries(this.portfolio).forEach(([coinId, amount]) => {
-        const price = this.prices[coinId]?.usd || 0;
-        const change24h = this.prices[coinId]?.usd_24h_change || 0;
+        // Best ve Worst Performer'ı hesapla
+        let bestPerformer = { change: -Infinity };
+        let worstPerformer = { change: Infinity };
         
-        if (change24h > bestPerformer.change && amount > 0) {
-            bestPerformer = { coinId, change: change24h };
-        }
-        if (change24h < worstPerformer.change && amount > 0) {
-            worstPerformer = { coinId, change: change24h };
-        }
-    });
-
-    // Best/Worst Performer'ları güncelle
-    const bestPerformerElement = document.getElementById('bestPerformer');
-    const worstPerformerElement = document.getElementById('worstPerformer');
-    
-    if (bestPerformerElement && bestPerformer.coinId) {
-        bestPerformerElement.textContent = `${bestPerformer.coinId} (${bestPerformer.change.toFixed(2)}%)`;
-    }
-    if (worstPerformerElement && worstPerformer.coinId) {
-        worstPerformerElement.textContent = `${worstPerformer.coinId} (${worstPerformer.change.toFixed(2)}%)`;
-    }
-
-    const tableBody = document.getElementById('assetTableBody');
-    if (tableBody) {
-        tableBody.innerHTML = '';
-
-        // Portföy boşsa tabloyu temizle
-        if (Object.keys(this.portfolio).length === 0) {
-            return;
-        }
-
         Object.entries(this.portfolio).forEach(([coinId, amount]) => {
-            if (amount <= 0) return; // Skip if amount is 0 or negative
-
             const price = this.prices[coinId]?.usd || 0;
-            const value = price * amount;
             const change24h = this.prices[coinId]?.usd_24h_change || 0;
-            const change7d = this.prices[coinId]?.usd_7d_change || 0;
-
-            const row = document.createElement('tr');
-            row.innerHTML = `
-                <td>${coinId}</td>
-                <td>$${price.toFixed(2)}</td>
-                <td>${amount}</td>
-                <td>$${value.toFixed(2)}</td>
-                <td class="${change24h >= 0 ? 'positive' : 'negative'}">${change24h.toFixed(2)}%</td>
-                <td class="${change7d >= 0 ? 'positive' : 'negative'}">${change7d.toFixed(2)}%</td>
-                <td>
-                    <button onclick="portfolioManager.addMoreToAsset('${coinId}')" class="action-btn">Add Asset</button>
-                    <button onclick="portfolioManager.deleteAsset('${coinId}')" class="action-btn">Remove Asset</button>
-                </td>
-            `;
-            tableBody.appendChild(row);
+            
+            if (change24h > bestPerformer.change && amount > 0) {
+                bestPerformer = { coinId, change: change24h };
+            }
+            if (change24h < worstPerformer.change && amount > 0) {
+                worstPerformer = { coinId, change: change24h };
+            }
         });
-    }
 
-    this.updateTransactionHistory();
-    this.updateCharts();
-}
+        // Best/Worst Performer'ları güncelle
+        const bestPerformerElement = document.getElementById('bestPerformer');
+        const worstPerformerElement = document.getElementById('worstPerformer');
+        
+        if (bestPerformerElement && bestPerformer.coinId) {
+            bestPerformerElement.textContent = `${bestPerformer.coinId} (${bestPerformer.change.toFixed(2)}%)`;
+        }
+        if (worstPerformerElement && worstPerformer.coinId) {
+            worstPerformerElement.textContent = `${worstPerformer.coinId} (${worstPerformer.change.toFixed(2)}%)`;
+        }
+
+        const tableBody = document.getElementById('assetTableBody');
+        if (tableBody) {
+            tableBody.innerHTML = '';
+
+            // Portföy boşsa tabloyu temizle
+            if (Object.keys(this.portfolio).length === 0) {
+                return;
+            }
+
+            Object.entries(this.portfolio).forEach(([coinId, amount]) => {
+                if (amount <= 0) return; // Skip if amount is 0 or negative
+
+                const price = this.prices[coinId]?.usd || 0;
+                const value = price * amount;
+                const change24h = this.prices[coinId]?.usd_24h_change || 0;
+                const change7d = this.prices[coinId]?.usd_7d_change || 0;
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${coinId}</td>
+                    <td>$${price.toFixed(2)}</td>
+                    <td>${amount}</td>
+                    <td>$${value.toFixed(2)}</td>
+                    <td class="${change24h >= 0 ? 'positive' : 'negative'}">${change24h.toFixed(2)}%</td>
+                    <td class="${change7d >= 0 ? 'positive' : 'negative'}">${change7d.toFixed(2)}%</td>
+                    <td>
+                        <button onclick="portfolioManager.addMoreToAsset('${coinId}')" class="action-btn">Add Asset</button>
+                        <button onclick="portfolioManager.deleteAsset('${coinId}')" class="action-btn">Remove Asset</button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        this.updateTransactionHistory();
+        this.updateCharts();
+    }
 
     updateCharts() {
-    if (!this.charts.distribution || !this.charts.performance) return;
-    // Distribution Chart
-    const distributionData = Object.entries(this.portfolio).map(([coinId, amount]) => ({
-        coinId,
-        value: amount * (this.prices[coinId]?.usd || 0)
-    })).filter(d => d.value > 0);  // Sadece pozitif değerleri göster
+        if (!this.charts.distribution || !this.charts.performance) return;
+        // Distribution Chart
+        const distributionData = Object.entries(this.portfolio).map(([coinId, amount]) => ({
+            coinId,
+            value: amount * (this.prices[coinId]?.usd || 0)
+        })).filter(d => d.value > 0);  // Sadece pozitif değerleri göster
 
-    this.charts.distribution.data.labels = distributionData.map(d => d.coinId);
-    this.charts.distribution.data.datasets[0].data = distributionData.map(d => d.value);
-    this.charts.distribution.update();
+        this.charts.distribution.data.labels = distributionData.map(d => d.coinId);
+        this.charts.distribution.data.datasets[0].data = distributionData.map(d => d.value);
+        this.charts.distribution.update();
 
-    // Performance Chart
-    const historicalData = this.calculateHistoricalPerformance();
-    
-    this.charts.performance.data.labels = historicalData.labels;
-    this.charts.performance.data.datasets[0].data = historicalData.values;
-    
-    // Y ekseni ayarları
-    this.charts.performance.options.scales.y = {
-        beginAtZero: true,
-        ticks: {
-            callback: function(value) {
-                return '$' + value.toLocaleString();
-            }
-        }
-    };
-
-    // Grafik ayarları
-    this.charts.performance.options.plugins.tooltip = {
-        callbacks: {
-            label: function(context) {
-                const value = context.raw;
-                return `Portfolio Value: $${value.toLocaleString()}`;
-            }
-        }
-    };
-    
-    this.charts.performance.update();
-}
-calculateHistoricalPerformance() {
-    // Tüm işlemleri tarih sırasına göre sırala
-    const sortedTransactions = [...this.transactions].sort((a, b) => 
-        new Date(a.date) - new Date(b.date)
-    );
-
-    if (sortedTransactions.length === 0) return { labels: [], values: [] };
-
-    // İlk ve son işlem tarihlerini al
-    const firstDate = new Date(sortedTransactions[0].date);
-    const lastDate = new Date();
-
-    const dates = [];
-    const values = [];
-
-    // Her gün için portföy değerini hesapla
-    let currentDate = new Date(firstDate);
-    while (currentDate <= lastDate) {
-        const dateStr = currentDate.toISOString().split('T')[0];
+        // Performance Chart
+        const historicalData = this.calculateHistoricalPerformance();
         
-        // Bu tarihe kadar olan işlemleri al
-        const relevantTransactions = sortedTransactions.filter(t => 
-            new Date(t.date) <= currentDate
+        this.charts.performance.data.labels = historicalData.labels;
+        this.charts.performance.data.datasets[0].data = historicalData.values;
+        
+        // Y ekseni ayarları
+        this.charts.performance.options.scales.y = {
+            beginAtZero: true,
+            ticks: {
+                callback: function(value) {
+                    return '$' + value.toLocaleString();
+                }
+            }
+        };
+
+        // Grafik ayarları
+        this.charts.performance.options.plugins.tooltip = {
+            callbacks: {
+                label: function(context) {
+                    const value = context.raw;
+                    return `Portfolio Value: $${value.toLocaleString()}`;
+                }
+            }
+        };
+        
+        this.charts.performance.update();
+    }
+
+    calculateHistoricalPerformance() {
+        // Tüm işlemleri tarih sırasına göre sırala
+        const sortedTransactions = [...this.transactions].sort((a, b) => 
+            new Date(a.date) - new Date(b.date)
         );
 
-        // Portföy durumunu hesapla
-        const portfolioState = {};
-        relevantTransactions.forEach(t => {
-            if (!portfolioState[t.coinId]) portfolioState[t.coinId] = 0;
-            if (t.type === 'buy') portfolioState[t.coinId] += t.amount;
-            else if (t.type === 'sell') portfolioState[t.coinId] -= t.amount;
-        });
+        if (sortedTransactions.length === 0) return { labels: [], values: [] };
 
-        // O günkü toplam değeri hesapla
-        const totalValue = Object.entries(portfolioState).reduce((total, [coinId, amount]) => {
-            const price = this.prices[coinId]?.usd || 0;
-            if (price && amount > 0) {
-                return total + (price * amount);
+        // İlk ve son işlem tarihlerini al
+        const firstDate = new Date(sortedTransactions[0].date);
+        const lastDate = new Date();
+
+        const dates = [];
+        const values = [];
+
+        // Her gün için portföy değerini hesapla
+        let currentDate = new Date(firstDate);
+        while (currentDate <= lastDate) {
+            const dateStr = currentDate.toISOString().split('T')[0];
+            
+            // Bu tarihe kadar olan işlemleri al
+            const relevantTransactions = sortedTransactions.filter(t => 
+                new Date(t.date) <= currentDate
+            );
+
+            // Portföy durumunu hesapla
+            const portfolioState = {};
+            relevantTransactions.forEach(t => {
+                if (!portfolioState[t.coinId]) portfolioState[t.coinId] = 0;
+                if (t.type === 'buy') portfolioState[t.coinId] += t.amount;
+                else if (t.type === 'sell') portfolioState[t.coinId] -= t.amount;
+            });
+
+            // O günkü toplam değeri hesapla
+            const totalValue = Object.entries(portfolioState).reduce((total, [coinId, amount]) => {
+                const price = this.prices[coinId]?.usd || 0;
+                if (price && amount > 0) {
+                    return total + (price * amount);
+                }
+                return total;
+            }, 0);
+
+            // Sadece değer değişikliği olan günleri ekle
+            if (values.length === 0 || values[values.length - 1] !== totalValue) {
+                dates.push(dateStr);
+                values.push(totalValue);
             }
-            return total;
-        }, 0);
 
-        // Sadece değer değişikliği olan günleri ekle
-        if (values.length === 0 || values[values.length - 1] !== totalValue) {
-            dates.push(dateStr);
-            values.push(totalValue);
+            // Bir sonraki güne geç
+            currentDate.setDate(currentDate.getDate() + 1);
         }
 
-        // Bir sonraki güne geç
-        currentDate.setDate(currentDate.getDate() + 1);
-    }
+        // Son değeri ekle (bugünün değeri)
+        const today = new Date().toISOString().split('T')[0];
+        const currentValue = this.calculateTotalValue();
+        if (values[values.length - 1] !== currentValue) {
+            dates.push(today);
+            values.push(currentValue);
+        }
 
-    // Son değeri ekle (bugünün değeri)
-    const today = new Date().toISOString().split('T')[0];
-    const currentValue = this.calculateTotalValue();
-    if (values[values.length - 1] !== currentValue) {
-        dates.push(today);
-        values.push(currentValue);
+        return {
+            labels: dates,
+            values: values
+        };
     }
-
-    return {
-        labels: dates,
-        values: values
-    };
-}
 
     async addAsset(coinId, amount, purchasePrice, purchaseDate) {
         if (!coinId || !amount) return;
@@ -555,87 +1402,86 @@ calculateHistoricalPerformance() {
         await this.refreshPrices();
     }
 
-async deleteAsset(coinId) {
-    if (!confirm('Are you sure you want to delete this asset?')) return;
+    async deleteAsset(coinId) {
+        if (!confirm('Are you sure you want to delete this asset?')) return;
 
-    try {
-        // Silme işleminden önce son işlemi ekle
-        const amount = this.portfolio[coinId];
+        try {
+            // Silme işleminden önce son işlemi ekle
+            const amount = this.portfolio[coinId];
+            this.transactions.push({
+                type: 'sell',
+                coinId,
+                amount,
+                price: this.prices[coinId]?.usd,
+                date: new Date().toISOString(),
+                timestamp: Date.now()
+            });
+
+            // Portföyden varlığı kaldır
+            delete this.portfolio[coinId];
+
+            // localStorage'ı güncelle
+            this.saveToStorage();
+
+            // Fiyatları ve UI'ı güncelle
+            await this.refreshPrices();
+            this.updateUI();
+            this.updateCharts();
+
+            // Eğer portföyde hiç varlık kalmadıysa sıfırla
+            if (Object.keys(this.portfolio).length === 0) {
+                this.prices = {};
+                document.getElementById('totalPortfolioValue').textContent = '0.00';
+                document.getElementById('assetTableBody').innerHTML = '';
+                
+                // Grafikleri sıfırla
+                if (this.charts.distribution) {
+                    this.charts.distribution.data.labels = [];
+                    this.charts.distribution.data.datasets[0].data = [];
+                    this.charts.distribution.update();
+                }
+
+                if (this.charts.performance) {
+                    this.charts.performance.data.labels = [];
+                    this.charts.performance.data.datasets[0].data = [];
+                    this.charts.performance.update();
+                }
+            }
+
+            console.log('Asset deleted successfully:', coinId);
+        } catch (error) {
+            console.error('Error deleting asset:', error);
+            alert('Error deleting asset. Please try again.');
+        }
+    }
+
+    async addMoreToAsset(coinId) {
+        const additionalAmount = prompt('Enter amount to add:', '0');
+        if (additionalAmount === null) return;
+
+        const amount = parseFloat(additionalAmount);
+        if (isNaN(amount) || amount <= 0) {
+            alert('Please enter a valid positive amount');
+            return;
+        }
+
+        // Add the new amount to the existing amount
+        this.portfolio[coinId] = (this.portfolio[coinId] || 0) + amount;
+
+        // Add a new transaction
         this.transactions.push({
-            type: 'sell',
+            type: 'buy',
             coinId,
-            amount,
+            amount: amount,
             price: this.prices[coinId]?.usd,
             date: new Date().toISOString(),
             timestamp: Date.now()
         });
 
-        // Portföyden varlığı kaldır
-        delete this.portfolio[coinId];
-
-        // localStorage'ı güncelle
+        // Save changes and refresh UI
         this.saveToStorage();
-
-        // Fiyatları ve UI'ı güncelle
         await this.refreshPrices();
-        this.updateUI();
-        this.updateCharts();
-
-        // Eğer portföyde hiç varlık kalmadıysa sıfırla
-        if (Object.keys(this.portfolio).length === 0) {
-            this.prices = {};
-            document.getElementById('totalPortfolioValue').textContent = '0.00';
-            document.getElementById('assetTableBody').innerHTML = '';
-            
-            // Grafikleri sıfırla
-            if (this.charts.distribution) {
-                this.charts.distribution.data.labels = [];
-                this.charts.distribution.data.datasets[0].data = [];
-                this.charts.distribution.update();
-            }
-
-            if (this.charts.performance) {
-                this.charts.performance.data.labels = [];
-                this.charts.performance.data.datasets[0].data = [];
-                this.charts.performance.update();
-            }
-        }
-
-        console.log('Asset deleted successfully:', coinId);
-    } catch (error) {
-        console.error('Error deleting asset:', error);
-        alert('Error deleting asset. Please try again.');
     }
-}
-
-    async addMoreToAsset(coinId) {
-    const additionalAmount = prompt('Enter amount to add:', '0');
-    if (additionalAmount === null) return;
-
-    const amount = parseFloat(additionalAmount);
-    if (isNaN(amount) || amount <= 0) {
-        alert('Please enter a valid positive amount');
-        return;
-    }
-
-    // Add the new amount to the existing amount
-    this.portfolio[coinId] = (this.portfolio[coinId] || 0) + amount;
-
-    // Add a new transaction
-    this.transactions.push({
-        type: 'buy',
-        coinId,
-        amount: amount,
-        price: this.prices[coinId]?.usd,
-        date: new Date().toISOString(),
-        timestamp: Date.now()
-    });
-
-    // Save changes and refresh UI
-    this.saveToStorage();
-    await this.refreshPrices();
-}
-    
     
     editAsset(coinId) {
         const amount = prompt('Enter new amount:', this.portfolio[coinId]);
@@ -646,7 +1492,7 @@ async deleteAsset(coinId) {
             alert('Please enter a valid amount');
             return;
         }
-const difference = newAmount - this.portfolio[coinId];
+        const difference = newAmount - this.portfolio[coinId];
         this.transactions.push({
             type: difference > 0 ? 'buy' : 'sell',
             coinId,
@@ -732,14 +1578,14 @@ const difference = newAmount - this.portfolio[coinId];
         window.URL.revokeObjectURL(url);
     }
 
-saveToStorage() {
-    localStorage.setItem('portfolio', JSON.stringify(this.portfolio));
-    localStorage.setItem('transactions', JSON.stringify(this.transactions));
-    localStorage.setItem('prices', JSON.stringify(this.prices));       // Fiyatları da kaydedelim
-    localStorage.setItem('lastUpdate', new Date().toISOString());     // Son güncelleme zamanını kaydedelim
-}
+    saveToStorage() {
+        localStorage.setItem('portfolio', JSON.stringify(this.portfolio));
+        localStorage.setItem('transactions', JSON.stringify(this.transactions));
+        localStorage.setItem('prices', JSON.stringify(this.prices));       // Fiyatları da kaydedelim
+        localStorage.setItem('lastUpdate', new Date().toISOString());     // Son güncelleme zamanını kaydedelim
+    }
 
-setupEventListeners() {
+    setupEventListeners() {
         const searchInput = document.getElementById('coinSearch');
         const searchResults = document.getElementById('searchResults');
         const addAssetForm = document.getElementById('addAssetForm');
@@ -748,8 +1594,6 @@ setupEventListeners() {
             console.error('Required elements not found');
             return;
         }
-
-        let selectedCoin = null;
 
         // Coin arama işlevselliği
         searchInput.addEventListener('input', async (e) => {
@@ -760,6 +1604,12 @@ setupEventListeners() {
             }
 
             try {
+                // Eğer selectedCoin zaten ayarlanmışsa, MarketOverview'dan gelmiş olabilir
+                if (this.selectedCoin) {
+                    // selectedCoin zaten ayarlanmışsa, arama yapmaya gerek yok
+                    return;
+                }
+
                 const results = await this.searchCoin(query);
                 searchResults.innerHTML = results.map(coin => `
                     <div class="search-result-item" data-id="${coin.id}" data-name="${coin.name}" data-symbol="${coin.symbol}">
@@ -770,7 +1620,7 @@ setupEventListeners() {
 
                 searchResults.querySelectorAll('.search-result-item').forEach(item => {
                     item.onclick = () => {
-                        selectedCoin = {
+                        this.selectedCoin = {
                             id: item.dataset.id,
                             name: item.dataset.name,
                             symbol: item.dataset.symbol
@@ -793,21 +1643,21 @@ setupEventListeners() {
             const purchasePrice = document.getElementById('purchasePrice')?.value;
             const purchaseDate = document.getElementById('purchaseDate')?.value;
 
-            if (!selectedCoin?.id || !amount) {
+            if (!this.selectedCoin?.id || !amount) {
                 alert('Please select a coin and enter an amount');
                 return;
             }
 
             try {
                 await this.addAsset(
-                    selectedCoin.id,
+                    this.selectedCoin.id,
                     parseFloat(amount),
                     purchasePrice ? parseFloat(purchasePrice) : null,
                     purchaseDate || new Date().toISOString()
                 );
 
                 e.target.reset();
-                selectedCoin = null;
+                this.selectedCoin = null;
                 
                 const modal = document.getElementById('addAssetModal');
                 if (modal) modal.style.display = 'none';
@@ -820,15 +1670,6 @@ setupEventListeners() {
         });
     }
 }
-
-// System theme değişikliklerini izle
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
-    const newTheme = e.matches ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
-    updateCoinGeckoWidget(newTheme);
-    initTradingViewWidget();
-});
 
 // Hata yönetimi
 window.onerror = function(msg, url, lineNo, columnNo, error) {
@@ -847,6 +1688,14 @@ document.addEventListener('DOMContentLoaded', function() {
         fetchFearGreedIndex();
         
         setInterval(fetchFearGreedIndex, 300000);
+        
+        // Initialize Portfolio Manager
         window.portfolioManager = new PortfolioManager();
+        
+        // Initialize Market Overview if the element exists
+        if (document.getElementById('market-data')) {
+            window.marketOverview = new MarketOverview();
+        }
     }
 });
+    
