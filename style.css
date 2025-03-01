@@ -1006,3 +1006,868 @@ footer {
     bottom: -10px;
     left: -10px;
 }
+/* Market Overview Enhanced Styles */
+
+/* Market Summary Cards */
+.market-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.market-card {
+    background: white;
+    border-radius: var(--border-radius);
+    padding: 1.25rem;
+    box-shadow: var(--card-shadow);
+    text-align: center;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.market-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+}
+
+.market-card-title {
+    font-size: 0.9rem;
+    color: var(--text-dark);
+    opacity: 0.8;
+    margin-bottom: 0.5rem;
+}
+
+.market-card-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.fear-greed-score {
+    position: relative;
+    overflow: hidden;
+}
+
+.fear-greed-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-top: 0.25rem;
+}
+
+/* Market View Options */
+.market-view-options {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+}
+
+.view-option {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    padding: 0.5rem 1.25rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.view-option:hover {
+    background: #f8fafc;
+    transform: translateY(-2px);
+}
+
+.view-option.active {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+/* Market Data Container */
+.market-data-container {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 992px) {
+    .market-data-container {
+        grid-template-columns: 1.5fr 1fr;
+    }
+}
+
+/* Market Panels */
+.market-panel {
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.panel-header h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin: 0;
+}
+
+.panel-body {
+    padding: 1rem;
+    flex-grow: 1;
+    overflow: hidden;
+    position: relative;
+}
+
+/* Chart Panel */
+.chart-panel .panel-body {
+    padding: 0;
+    min-height: 400px;
+}
+
+#tradingview-chart {
+    width: 100%;
+    height: 100%;
+    min-height: 400px;
+}
+
+.chart-controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+#chart-pair-select {
+    padding: 0.35rem 0.75rem;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    font-size: 0.9rem;
+}
+
+.timeframe-selector {
+    display: flex;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+.timeframe-btn {
+    padding: 0.35rem 0.75rem;
+    background: white;
+    border: none;
+    border-right: 1px solid #e2e8f0;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.timeframe-btn:last-child {
+    border-right: none;
+}
+
+.timeframe-btn.active {
+    background: var(--primary-color);
+    color: white;
+}
+
+/* Market Table */
+.table-panel .panel-body {
+    padding: 0;
+    overflow: auto;
+}
+
+.market-table-container {
+    overflow-x: auto;
+    width: 100%;
+}
+
+.market-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.market-table th,
+.market-table td {
+    padding: 1rem;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.market-table th {
+    font-weight: 600;
+    color: var(--text-dark);
+    font-size: 0.9rem;
+    background: #f8fafc;
+}
+
+.market-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.market-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+.market-table .coin-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.coin-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+}
+
+.coin-name {
+    font-weight: 500;
+}
+
+.coin-symbol {
+    font-size: 0.85rem;
+    color: var(--text-dark);
+    opacity: 0.7;
+    margin-left: 0.25rem;
+}
+
+.positive-change {
+    color: var(--secondary-color);
+}
+
+.negative-change {
+    color: #ef4444;
+}
+
+.mini-chart {
+    width: 80px;
+    height: 40px;
+}
+
+.add-to-portfolio {
+    padding: 0.35rem 0.75rem;
+    background: var(--primary-color);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    opacity: 0.9;
+    transition: all 0.2s ease;
+}
+
+.add-to-portfolio:hover {
+    opacity: 1;
+    transform: translateY(-2px);
+}
+
+.table-controls {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.market-search {
+    padding: 0.35rem 0.75rem;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    font-size: 0.9rem;
+    min-width: 160px;
+}
+
+#market-sort {
+    padding: 0.35rem 0.75rem;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    font-size: 0.9rem;
+}
+
+.market-table-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 1rem;
+    gap: 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.market-table-pagination button {
+    padding: 0.5rem 1rem;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.market-table-pagination button:hover:not(:disabled) {
+    background: var(--primary-color);
+    color: white;
+}
+
+.market-table-pagination button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Loading State */
+.market-table-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    gap: 1rem;
+}
+
+.loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(0, 0, 0, 0.1);
+    border-top-color: var(--primary-color);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Secondary Row */
+.market-secondary-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 992px) {
+    .market-secondary-row {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* Fear & Greed Panel */
+.fear-greed-panel .panel-body {
+    height: 250px;
+}
+
+#fear-greed-chart {
+    width: 100%;
+    height: 100%;
+}
+
+/* Market Insights Panel */
+.market-insights-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-height: 210px;
+    overflow-y: auto;
+}
+
+.market-insight-item {
+    display: flex;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.insight-icon {
+    color: var(--primary-color);
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.insight-content {
+    flex-grow: 1;
+}
+
+.insight-title {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.insight-detail {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+/* Text Center Helper */
+.text-center {
+    text-align: center;
+}
+
+/* Dark Theme Adjustments */
+[data-theme="dark"] .market-card,
+[data-theme="dark"] .view-option,
+[data-theme="dark"] .market-panel,
+[data-theme="dark"] .timeframe-btn,
+[data-theme="dark"] .market-table th {
+    background: var(--background-light);
+    color: var(--text-light);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .market-card-title {
+    color: var(--text-light);
+    opacity: 0.7;
+}
+
+[data-theme="dark"] .panel-header {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .market-table td {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .market-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="dark"] .market-table-pagination {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .market-search,
+[data-theme="dark"] #market-sort,
+[data-theme="dark"] #chart-pair-select,
+[data-theme="dark"] .market-table-pagination button {
+    background: var(--background-dark);
+    color: var(--text-light);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .market-insight-item {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .loading-spinner {
+    border-color: rgba(255, 255, 255, 0.1);
+    border-top-color: var(--primary-color);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .panel-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+    
+    .table-controls {
+        flex-direction: column;
+    }
+    
+    .chart-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .market-view-options {
+        justify-content: center;
+    }
+}
+/* market-data-container için düzenlemeler */
+.market-data-container {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 1200px) {
+    .market-data-container {
+        grid-template-columns: 1.5fr 1fr;
+    }
+}
+
+/* Tablo hücrelerinin daha kompakt olması için */
+.market-table th,
+.market-table td {
+    padding: 0.75rem 0.5rem;
+    white-space: nowrap;
+    font-size: 0.9rem;
+}
+
+/* Mobil görünümde scroll yapılabilir olması için */
+.market-table-container {
+    overflow-x: auto;
+    max-width: 100%;
+}
+/* TradingView Chart ve Tablo Düzenlemeleri */
+.market-data-container {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  max-height: 600px; /* Maksimum yükseklik sınırlaması */
+}
+
+@media (min-width: 992px) {
+  .market-data-container {
+    grid-template-columns: 1fr 1fr; /* Eşit genişlikte iki sütun */
+  }
+}
+
+/* Chart Panel yükseklik ayarlaması */
+.chart-panel .panel-body {
+  height: 500px; /* Sabit yükseklik */
+  min-height: unset; /* Min height'ı kaldırıyoruz */
+  max-height: 500px; /* Maksimum yükseklik */
+  overflow: hidden;
+}
+
+#tradingview-chart {
+  width: 100%;
+  height: 100% !important;
+  min-height: unset; /* Min height'ı kaldırıyoruz */
+}
+
+/* Tablo Panel yükseklik ayarlaması */
+.table-panel .panel-body {
+  height: 500px; /* Sabit yükseklik - grafikle aynı olmalı */
+  max-height: 500px;
+  overflow-y: auto; /* Dikey kaydırma çubuğu ekle */
+}
+
+/* Market tablosu hücre boyutları düzenlemesi */
+.market-table th, 
+.market-table td {
+  padding: 0.6rem 0.5rem; /* Padding'i azalt */
+  font-size: 0.85rem; /* Font boyutunu küçült */
+}
+
+/* Market tablosunun genişliğini ayarlama */
+.market-table {
+  width: 100%;
+  table-layout: fixed; /* Sabit tablo düzeni */
+}
+
+/* Sütun genişliklerini ayarlama */
+.market-table th:nth-child(1), 
+.market-table td:nth-child(1) {
+  width: 40px; /* # sütunu */
+}
+
+.market-table th:nth-child(3), 
+.market-table td:nth-child(3),
+.market-table th:nth-child(4), 
+.market-table td:nth-child(4),
+.market-table th:nth-child(5), 
+.market-table td:nth-child(5) {
+  width: 90px; /* Fiyat, değişim ve market cap sütunları */
+}
+
+.market-table th:nth-child(6), 
+.market-table td:nth-child(6) {
+  width: 80px; /* Mini chart sütunu */
+}
+
+.market-table th:nth-child(7), 
+.market-table td:nth-child(7) {
+  width: 60px; /* Add butonları sütunu */
+}
+
+/* Coin isminin uzamasını engelleme */
+.coin-name {
+  max-width: 80px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+}
+
+/* Fear & Greed Chart yükseklik düzenlemesi */
+.fear-greed-panel .panel-body {
+  height: 250px;
+  min-height: unset;
+}
+
+/* Pagination kontrollerini düzenleme */
+.market-table-pagination {
+  padding: 0.5rem;
+  position: sticky;
+  bottom: 0;
+  background: inherit;
+  z-index: 10;
+}
+
+/* Responsive düzenlemeler */
+@media (max-width: 768px) {
+  .market-data-container {
+    max-height: none; /* Mobilde yükseklik sınırlamasını kaldır */
+  }
+  
+  .chart-panel .panel-body,
+  .table-panel .panel-body {
+    height: 400px; /* Mobilde daha küçük yükseklik */
+  }
+}
+/* Coin listesi tablo düzenlemeleri */
+.market-table {
+  width: 100%;
+  table-layout: fixed; /* Sabit tablo düzeni */
+}
+
+/* Sütun genişliklerini yeniden ayarlama */
+.market-table th:nth-child(1), 
+.market-table td:nth-child(1) {
+  width: 40px; /* # sütunu */
+}
+
+.market-table th:nth-child(2), 
+.market-table td:nth-child(2) {
+  width: 180px; /* Coin sütunu - genişletildi */
+}
+
+.market-table th:nth-child(3), 
+.market-table td:nth-child(3) {
+  width: 140px; /* Fiyat sütunu - genişletildi */
+}
+
+.market-table th:nth-child(4), 
+.market-table td:nth-child(4) {
+  width: 100px; /* 24h Change sütunu */
+}
+
+.market-table th:nth-child(5), 
+.market-table td:nth-child(5) {
+  width: 100px; /* Market Cap sütunu */
+}
+
+.market-table th:nth-child(6), 
+.market-table td:nth-child(6) {
+  width: 80px; /* Chart sütunu */
+}
+
+.market-table th:nth-child(7), 
+.market-table td:nth-child(7) {
+  width: 70px; /* Add butonları sütunu */
+}
+
+/* Coin hücresinin iç düzenlemesi */
+.coin-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+}
+
+/* Coin logosu düzenlemesi */
+.coin-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0; /* Logonun küçülmesini engeller */
+}
+
+/* Coin bilgilerini içeren div */
+.coin-cell > div {
+  display: flex;
+  flex-direction: column; /* İsim ve sembolü alt alta yerleştir */
+  min-width: 0; /* Taşmaları engellemek için */
+}
+
+/* Coin ismini düzenleme */
+.coin-name {
+  font-weight: 500;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Coin sembolünü düzenleme */
+.coin-symbol {
+  font-size: 0.75rem;
+  color: var(--text-dark);
+  opacity: 0.7;
+  margin-left: 0; /* Soldan margin'i kaldır */
+}
+
+/* Fiyat ve değişim sütunlarını düzenleme */
+.market-table td:nth-child(3),
+.market-table td:nth-child(4),
+.market-table td:nth-child(5) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Panel genişliğini artırma */
+.table-panel {
+  max-width: none; /* Maksimum genişlik sınırlamasını kaldır */
+  width: 100%; /* Tam genişlik */
+}
+
+/* Market data container genişliğini artırma */
+.market-data-container {
+  max-width: 1300px; /* Genişliği artır */
+  margin: 0 auto; /* Sayfada ortalama */
+}
+
+/* Responsive düzenlemeler */
+@media (max-width: 768px) {
+  .coin-cell {
+    gap: 0.5rem; /* Mobilde daha az boşluk */
+  }
+  
+  .market-table th:nth-child(2), 
+  .market-table td:nth-child(2) {
+    width: 120px; /* Mobilde daha küçük coin sütunu */
+  }
+  
+  .market-table th:nth-child(3), 
+  .market-table td:nth-child(3) {
+    width: 100px; /* Mobilde daha küçük fiyat sütunu */
+  }
+}
+/* TradingView toolbar ve arama kutusu görünürlüğünü iyileştirme */
+#tradingview-chart iframe {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Grafiğin içindeki butonlar ve arama kutusu için ek alan */
+.chart-panel .panel-body {
+  padding-top: 35px; /* Üst kısımdaki toolbar için alan */
+  height: 535px; /* Toplam yüksekliği biraz artır */
+}
+
+/* TradingView widget'ının tam görünmesi için */
+.tradingview-widget-container {
+  height: 100% !important;
+  width: 100% !important;
+}
+/* TradingView ve Fear & Greed Index grafikleri arasında boşluk oluştur */
+.market-secondary-row {
+  margin-top: 20px; /* Üstteki TradingView grafiğinden boşluk bırak */
+  padding-top: 20px; /* İlave iç boşluk */
+  border-top: 1px solid rgba(255, 255, 255, 0.1); /* Ayırıcı çizgi ekle */
+}
+
+/* Fear & Greed Panel'i düzenle */
+.fear-greed-panel {
+  margin-top: 15px; /* Ek üst kenar boşluğu */
+  background: var(--background-light); /* Arka plan rengini belirginleştir */
+  border-radius: var(--border-radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* Panel başlığını daha belirgin yap */
+.fear-greed-panel .panel-header {
+  padding: 15px 20px; /* Başlık padding'ini artır */
+  background: rgba(0, 0, 0, 0.2); /* Başlık arka planını belirginleştir */
+}
+
+/* Fear & Greed grafik alanı */
+.fear-greed-panel .panel-body {
+  height: 250px;
+  padding: 15px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05); /* İç ayırıcı çizgi */
+}
+
+/* Responsive ayarlar */
+@media (max-width: 768px) {
+  .market-secondary-row {
+    margin-top: 30px; /* Mobilde daha fazla boşluk */
+  }
+}
+
+/* Market Overview Bölüm Yapısı */
+section#market-data {
+  display: flex;
+  flex-direction: column;
+  gap: 30px; /* Bölümler arası boşluğu artır */
+}
+
+/* TradingView Chart panelini düzenle */
+.market-data-container {
+  margin-bottom: 30px; /* Alt marjini artır */
+}
+/* Tablo panel boyutu ayarlamaları */
+.table-panel .panel-body {
+  height: 690px; /* Fear & Greed Index History yüksekliğini de kapsayacak şekilde artırıldı */
+  max-height: 690px; /* Maksimum yükseklik de artırıldı */
+  overflow-y: auto; /* Dikey kaydırma çubuğunu koruyoruz */
+}
+
+/* Market tablosu düzenlemeleri */
+.market-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+/* Fear & Greed Index History panelini düzenleme */
+.market-secondary-row {
+  margin-top: 30px; /* TradingView ile arasındaki boşluğu artır */
+}
+
+/* TradingView grafiği ve tablo konteynerini düzenleme */
+.market-data-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  max-height: none; /* Maksimum yükseklik sınırlamasını kaldırıyoruz */
+}
+
+/* TradingView chart panel boyutu koruma */
+.chart-panel .panel-body {
+  height: 500px; /* TradingView grafiği yüksekliğini koruyoruz */
+}
+
+/* Coin tablosunun satır yüksekliklerini küçültme (opsiyonel) */
+.market-table td {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+/* Tablo panel boyutu ayarlamaları - yüksekliği artırıyoruz */
+.table-panel .panel-body {
+  height: 800px; /* 690px'den 800px'e artırıldı */
+  max-height: 800px; /* Maksimum yükseklik de artırıldı */
+  overflow-y: auto; /* Dikey kaydırma çubuğunu koruyoruz */
+}
+
+/* Sayfa düzenini korumak için diğer ayarlar */
+.market-data-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  max-height: none; /* Maksimum yükseklik sınırlamasını kaldırıyoruz */
+  margin-bottom: 30px; /* Alt boşluğu artır */
+}
+
+/* Paginasyon konumunu düzeltme (sayfalamanın görünmesi için) */
+.market-table-pagination {
+  position: sticky;
+  bottom: 0;
+  background: var(--background-light);
+  z-index: 10;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+}
+/* Satır yüksekliklerini küçültme */
+.market-table td {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  font-size: 0.85rem;
+}
+
+/* Logo boyutunu küçültme */
+.coin-logo {
+  width: 20px;
+  height: 20px;
+}
