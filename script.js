@@ -190,6 +190,7 @@ class MarketOverview {
         this.loadMarketData();
         this.loadFearGreedIndex();
         this.loadFearGreedHistory();
+        this.loadTopGainersLosers();
         this.generateMarketInsights();
     }
     
@@ -601,7 +602,111 @@ async loadMarketData() {
             this.fearGreedLabelEl.textContent = 'Unavailable';
         }
     }
+
+    // MarketOverview sınıfı içinde, diğer metodların arasına ekleyin
+// Örneğin loadFearGreedHistory ve updatePagination metodları arasına
+
+async loadTopGainersLosers() {
+    try {
+        // Top Gainers için - Son 24 saatte en çok artanlar
+        const gainersResponse = await fetch(`${this.config.apiBase}?endpoint=cryptocurrency/listings/latest&limit=5&sort=percent_change_24h&sort_dir=desc&convert=USD`);
+        
+        // Top Losers için - Son 24 saatte en çok düşenler
+        const losersResponse = await fetch(`${this.config.apiBase}?endpoint=cryptocurrency/listings/latest&limit=5&sort=percent_change_24h&sort_dir=asc&convert=USD`);
+        
+        if (!gainersResponse.ok || !losersResponse.ok) {
+            throw new Error('Failed to fetch top gainers/losers data');
+        }
+        
+        const gainersData = await gainersResponse.json();
+        const losersData = await losersResponse.json();
+        
+        // UI'ı güncelle
+        this.renderTopGainers(gainersData.data);
+        this.renderTopLosers(losersData.data);
+    } catch (error) {
+        console.error('Error loading top gainers/losers:', error);
+        this.renderErrorMessage('top-gainers-list');
+        this.renderErrorMessage('top-losers-list');
+    }
+}
+
+renderTopGainers(data) {
+    const container = document.getElementById('top-gainers-list');
+    if (!container) return;
     
+    // İçeriği temizle
+    container.innerHTML = '';
+    
+    // Her bir coin için öğe oluştur
+    data.forEach(coin => {
+        const percentChange = coin.quote.USD.percent_change_24h;
+        const priceUsd = coin.quote.USD.price;
+        
+        const coinItem = document.createElement('div');
+        coinItem.className = 'coin-item';
+        
+        coinItem.innerHTML = `
+            <div class="coin-info">
+                <img src="https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png" alt="${coin.name}" class="coin-logo-small">
+                <div>
+                    <span class="coin-name-small">${coin.name}</span>
+                    <span class="coin-symbol-small">${coin.symbol}</span>
+                </div>
+            </div>
+            <div class="coin-data">
+                <span class="coin-price">$${this.formatNumber(priceUsd)}</span>
+                <span class="coin-change positive-change">+${percentChange.toFixed(2)}%</span>
+            </div>
+        `;
+        
+        container.appendChild(coinItem);
+    });
+}
+
+renderTopLosers(data) {
+    const container = document.getElementById('top-losers-list');
+    if (!container) return;
+    
+    // İçeriği temizle
+    container.innerHTML = '';
+    
+    // Her bir coin için öğe oluştur
+    data.forEach(coin => {
+        const percentChange = coin.quote.USD.percent_change_24h;
+        const priceUsd = coin.quote.USD.price;
+        
+        const coinItem = document.createElement('div');
+        coinItem.className = 'coin-item';
+        
+        coinItem.innerHTML = `
+            <div class="coin-info">
+                <img src="https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png" alt="${coin.name}" class="coin-logo-small">
+                <div>
+                    <span class="coin-name-small">${coin.name}</span>
+                    <span class="coin-symbol-small">${coin.symbol}</span>
+                </div>
+            </div>
+            <div class="coin-data">
+                <span class="coin-price">$${this.formatNumber(priceUsd)}</span>
+                <span class="coin-change negative-change">${percentChange.toFixed(2)}%</span>
+            </div>
+        `;
+        
+        container.appendChild(coinItem);
+    });
+}
+
+renderErrorMessage(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    
+    container.innerHTML = `
+        <div class="error-message">
+            <p>Failed to load data. Please try again later.</p>
+        </div>
+    `;
+}
 async loadFearGreedHistory() {
     try {
         // Alternatif API'yi 30 günlük veri için sorgula
@@ -1695,6 +1800,10 @@ document.addEventListener('DOMContentLoaded', function() {
         // Initialize Market Overview if the element exists
         if (document.getElementById('market-data')) {
             window.marketOverview = new MarketOverview();
+
+                        setInterval(() => {
+                window.marketOverview.loadTopGainersLosers();
+            }, 300000); // Her 5 dakikada bir (300000 ms)
         }
     }
 });
