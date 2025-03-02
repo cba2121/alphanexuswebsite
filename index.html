@@ -169,16 +169,41 @@
     </div>
     
     <!-- Fear & Greed Chart -->
-    <div class="market-secondary-row">
-        <div class="market-panel fear-greed-panel">
-            <div class="panel-header">
-                <h3>Fear & Greed Index History</h3>
-            </div>
-            <div class="panel-body">
-                <canvas id="fear-greed-chart"></canvas>
+<!-- Fear & Greed Chart ve Top Gainers/Losers -->
+<div class="market-secondary-row">
+    <!-- Fear & Greed Panel -->
+    <div class="market-panel fear-greed-panel">
+        <div class="panel-header">
+            <h3>Fear & Greed Index History</h3>
+        </div>
+        <div class="panel-body">
+            <canvas id="fear-greed-chart"></canvas>
+        </div>
+    </div>
+    
+    <!-- Top Gainers/Losers Panel - YENİ EKLENEN -->
+    <div class="market-panel gainers-losers-panel">
+        <div class="panel-header">
+            <h3>Top Gainers & Losers (24h)</h3>
+        </div>
+        <div class="panel-body">
+            <div class="gainers-losers-container">
+                <div class="gainers-container">
+                    <h4 class="section-title">Top Gainers</h4>
+                    <div id="top-gainers-list" class="coin-list">
+                        <div class="loading-spinner"></div>
+                    </div>
+                </div>
+                <div class="losers-container">
+                    <h4 class="section-title">Top Losers</h4>
+                    <div id="top-losers-list" class="coin-list">
+                        <div class="loading-spinner"></div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
+</div>
 </section>
 <section id="opportunities">
     <h2>Latest Opportunities</h2>
