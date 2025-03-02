@@ -1871,3 +1871,113 @@ section#market-data {
   width: 20px;
   height: 20px;
 }
+/* Top Gainers/Losers Panel Styles */
+.gainers-losers-panel .panel-body {
+  height: 250px; /* Fear & Greed panel ile aynı yükseklikte */
+  padding: 15px;
+  overflow-y: auto; /* İçerik fazla olursa kaydırma çubuğu ekle */
+}
+
+.gainers-losers-container {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  height: 100%;
+}
+
+.gainers-container, .losers-container {
+  flex: 1;
+}
+
+.section-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 10px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.coin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coin-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  transition: background 0.2s ease;
+}
+
+.coin-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.coin-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.coin-logo-small {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.coin-name-small {
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.coin-symbol-small {
+  font-size: 0.75rem;
+  opacity: 0.7;
+  margin-left: 4px;
+}
+
+.coin-price {
+  font-size: 0.85rem;
+}
+
+.coin-change {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.positive-change {
+  color: var(--secondary-color);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.negative-change {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+/* Market Secondary Row düzenlemesi */
+.market-secondary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* İki eşit genişlikte sütun */
+  gap: 1.5rem;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Responsive tasarım */
+@media (max-width: 768px) {
+  .market-secondary-row {
+    grid-template-columns: 1fr; /* Tek sütun */
+  }
+  
+  .gainers-losers-panel {
+    margin-top: 20px;
+  }
+}
