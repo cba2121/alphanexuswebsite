@@ -86,8 +86,10 @@ nav a {
 
 nav a:hover {
     background-color: rgba(255, 255, 255, 0.2);
-    transform: scale(1.1); /* Ölçeklendirme */
-    transition: transform 0.2s ease; /* Animasyonun daha yumuşak görünmesi için */
+    transform: scale(1.1);
+    /* Ölçeklendirme */
+    transition: transform 0.2s ease;
+    /* Animasyonun daha yumuşak görünmesi için */
 }
 
 /* Logo Styles */
@@ -181,7 +183,8 @@ button:hover {
     background-color: #1d4ed8;
     transform: translateY(-1px);
     transform: scale(1.05);
-    transition: transform 0.2s ease; /* Animasyonun yumuşak olması */
+    transition: transform 0.2s ease;
+    /* Animasyonun yumuşak olması */
 }
 
 /* Footer */
@@ -282,12 +285,12 @@ footer {
     header h1 {
         font-size: 2rem;
     }
-    
+
     nav a {
         display: block;
         margin: 0.5rem 0;
     }
-    
+
     .form-group {
         flex-direction: column;
     }
@@ -295,7 +298,7 @@ footer {
     main {
         padding: 0 1rem;
     }
-    
+
     .logo-container {
         position: relative;
         left: auto;
@@ -306,17 +309,20 @@ footer {
     header {
         flex-direction: column;
     }
-    
+
     .twitter-timeline-container {
         margin: 1rem 0;
     }
 }
+
 .twitter-feed-container {
     background: white;
     border-radius: var(--border-radius);
-    padding: 0; /* Padding'i kaldırdık */
+    padding: 0;
+    /* Padding'i kaldırdık */
     box-shadow: var(--card-shadow);
-    overflow: hidden; /* Köşelerin düzgün görünmesi için */
+    overflow: hidden;
+    /* Köşelerin düzgün görünmesi için */
 }
 
 .twitter-feed-container iframe {
@@ -329,6 +335,7 @@ footer {
 [data-theme="dark"] .twitter-feed-container {
     background: var(--background-light);
 }
+
 /* style.css'e eklenecek */
 .loading-animation {
     position: fixed;
@@ -354,8 +361,11 @@ footer {
 }
 
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
+
 /* style.css'e eklenecek */
 .scroll-top {
     position: fixed;
@@ -376,14 +386,17 @@ footer {
     opacity: 0;
     transition: opacity 0.3s;
 }
+
 .scroll-top:hover {
     transform: scale(1.2);
     background-color: var(--accent-color);
 }
+
 .scroll-top.visible {
     display: flex;
     opacity: 1;
 }
+
 /* Market Data Styles /
 .market-widgets {
     display: grid;
@@ -419,11 +432,13 @@ footer {
 [data-theme="dark"] .fear-greed-container {
     background: var(--background-light);
 }
+
 @media (min-width: 768px) {
     .market-widgets {
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
 /* Portfolio Styles */
 .portfolio-container {
     padding: 2rem;
@@ -663,6 +678,7 @@ footer {
     height: 24px;
     border-radius: 50%;
 }
+
 .modal {
     display: none;
     position: fixed;
@@ -757,6 +773,7 @@ footer {
     background: var(--primary-color);
     transform: translateY(-1px);
 }
+
 /* Yeni Modal Stili */
 .simple-modal {
     display: none;
@@ -820,6 +837,7 @@ footer {
 .simple-modal *::after {
     display: none !important;
 }
+
 /* Modal Styles */
 .modal {
     display: none;
@@ -875,7 +893,8 @@ footer {
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 6px;
     color: var(--text-light);
-    outline: none; /* Varsayılan outline'ı kaldır */
+    outline: none;
+    /* Varsayılan outline'ı kaldır */
 }
 
 .submit-btn {
@@ -893,6 +912,7 @@ footer {
     background: var(--primary-color);
     transform: translateY(-1px);
 }
+
 .simple-modal input {
     width: 100%;
     padding: 10px;
@@ -949,6 +969,7 @@ footer {
     border-color: var(--primary-color);
     box-shadow: none !important;
 }
+
 /* Close Button Styles */
 .close-modal {
     position: absolute;
@@ -965,7 +986,8 @@ footer {
     background: none;
     border: none;
     padding: 0;
-    z-index: 1001; /* Modal'ın z-index'inden daha yüksek olmalı */
+    z-index: 1001;
+    /* Modal'ın z-index'inden daha yüksek olmalı */
     opacity: 0.8;
     transition: opacity 0.2s;
 }
@@ -990,7 +1012,8 @@ footer {
     position: relative;
     background: var(--background-dark);
     margin: 5% auto;
-    padding: 30px; /* Padding'i artırdık */
+    padding: 30px;
+    /* Padding'i artırdık */
     width: 90%;
     max-width: 500px;
     border-radius: 12px;
@@ -1006,6 +1029,7 @@ footer {
     bottom: -10px;
     left: -10px;
 }
+
 /* Market Overview Enhanced Styles */
 
 /* Market Summary Cards */
@@ -1342,7 +1366,9 @@ footer {
 }
 
 @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 /* Secondary Row */
@@ -1467,20 +1493,21 @@ footer {
         align-items: stretch;
         gap: 0.75rem;
     }
-    
+
     .table-controls {
         flex-direction: column;
     }
-    
+
     .chart-controls {
         flex-direction: column;
         align-items: stretch;
     }
-    
+
     .market-view-options {
         justify-content: center;
     }
 }
+
 /* market-data-container için düzenlemeler */
 .market-data-container {
     display: grid;
@@ -1508,478 +1535,551 @@ footer {
     overflow-x: auto;
     max-width: 100%;
 }
+
 /* TradingView Chart ve Tablo Düzenlemeleri */
 .market-data-container {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-  margin-bottom: 1.5rem;
-  max-height: 600px; /* Maksimum yükseklik sınırlaması */
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    max-height: 600px;
+    /* Maksimum yükseklik sınırlaması */
 }
 
 @media (min-width: 992px) {
-  .market-data-container {
-    grid-template-columns: 1fr 1fr; /* Eşit genişlikte iki sütun */
-  }
+    .market-data-container {
+        grid-template-columns: 1fr 1fr;
+        /* Eşit genişlikte iki sütun */
+    }
 }
 
 /* Chart Panel yükseklik ayarlaması */
 .chart-panel .panel-body {
-  height: 500px; /* Sabit yükseklik */
-  min-height: unset; /* Min height'ı kaldırıyoruz */
-  max-height: 500px; /* Maksimum yükseklik */
-  overflow: hidden;
+    height: 500px;
+    /* Sabit yükseklik */
+    min-height: unset;
+    /* Min height'ı kaldırıyoruz */
+    max-height: 500px;
+    /* Maksimum yükseklik */
+    overflow: hidden;
 }
 
 #tradingview-chart {
-  width: 100%;
-  height: 100% !important;
-  min-height: unset; /* Min height'ı kaldırıyoruz */
+    width: 100%;
+    height: 100% !important;
+    min-height: unset;
+    /* Min height'ı kaldırıyoruz */
 }
 
 /* Tablo Panel yükseklik ayarlaması */
 .table-panel .panel-body {
-  height: 500px; /* Sabit yükseklik - grafikle aynı olmalı */
-  max-height: 500px;
-  overflow-y: auto; /* Dikey kaydırma çubuğu ekle */
+    height: 500px;
+    /* Sabit yükseklik - grafikle aynı olmalı */
+    max-height: 500px;
+    overflow-y: auto;
+    /* Dikey kaydırma çubuğu ekle */
 }
 
 /* Market tablosu hücre boyutları düzenlemesi */
-.market-table th, 
+.market-table th,
 .market-table td {
-  padding: 0.6rem 0.5rem; /* Padding'i azalt */
-  font-size: 0.85rem; /* Font boyutunu küçült */
+    padding: 0.6rem 0.5rem;
+    /* Padding'i azalt */
+    font-size: 0.85rem;
+    /* Font boyutunu küçült */
 }
 
 /* Market tablosunun genişliğini ayarlama */
 .market-table {
-  width: 100%;
-  table-layout: fixed; /* Sabit tablo düzeni */
+    width: 100%;
+    table-layout: fixed;
+    /* Sabit tablo düzeni */
 }
 
 /* Sütun genişliklerini ayarlama */
-.market-table th:nth-child(1), 
+.market-table th:nth-child(1),
 .market-table td:nth-child(1) {
-  width: 40px; /* # sütunu */
+    width: 40px;
+    /* # sütunu */
 }
 
-.market-table th:nth-child(3), 
+.market-table th:nth-child(3),
 .market-table td:nth-child(3),
-.market-table th:nth-child(4), 
+.market-table th:nth-child(4),
 .market-table td:nth-child(4),
-.market-table th:nth-child(5), 
+.market-table th:nth-child(5),
 .market-table td:nth-child(5) {
-  width: 90px; /* Fiyat, değişim ve market cap sütunları */
+    width: 90px;
+    /* Fiyat, değişim ve market cap sütunları */
 }
 
-.market-table th:nth-child(6), 
+.market-table th:nth-child(6),
 .market-table td:nth-child(6) {
-  width: 80px; /* Mini chart sütunu */
+    width: 80px;
+    /* Mini chart sütunu */
 }
 
-.market-table th:nth-child(7), 
+.market-table th:nth-child(7),
 .market-table td:nth-child(7) {
-  width: 60px; /* Add butonları sütunu */
+    width: 60px;
+    /* Add butonları sütunu */
 }
 
 /* Coin isminin uzamasını engelleme */
 .coin-name {
-  max-width: 80px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
+    max-width: 80px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
 }
 
 /* Fear & Greed Chart yükseklik düzenlemesi */
 .fear-greed-panel .panel-body {
-  height: 250px;
-  min-height: unset;
+    height: 250px;
+    min-height: unset;
 }
 
 /* Pagination kontrollerini düzenleme */
 .market-table-pagination {
-  padding: 0.5rem;
-  position: sticky;
-  bottom: 0;
-  background: inherit;
-  z-index: 10;
+    padding: 0.5rem;
+    position: sticky;
+    bottom: 0;
+    background: inherit;
+    z-index: 10;
 }
 
 /* Responsive düzenlemeler */
 @media (max-width: 768px) {
-  .market-data-container {
-    max-height: none; /* Mobilde yükseklik sınırlamasını kaldır */
-  }
-  
-  .chart-panel .panel-body,
-  .table-panel .panel-body {
-    height: 400px; /* Mobilde daha küçük yükseklik */
-  }
+    .market-data-container {
+        max-height: none;
+        /* Mobilde yükseklik sınırlamasını kaldır */
+    }
+
+    .chart-panel .panel-body,
+    .table-panel .panel-body {
+        height: 400px;
+        /* Mobilde daha küçük yükseklik */
+    }
 }
+
 /* Coin listesi tablo düzenlemeleri */
 .market-table {
-  width: 100%;
-  table-layout: fixed; /* Sabit tablo düzeni */
+    width: 100%;
+    table-layout: fixed;
+    /* Sabit tablo düzeni */
 }
 
 /* Sütun genişliklerini yeniden ayarlama */
-.market-table th:nth-child(1), 
+.market-table th:nth-child(1),
 .market-table td:nth-child(1) {
-  width: 40px; /* # sütunu */
+    width: 40px;
+    /* # sütunu */
 }
 
-.market-table th:nth-child(2), 
+.market-table th:nth-child(2),
 .market-table td:nth-child(2) {
-  width: 180px; /* Coin sütunu - genişletildi */
+    width: 180px;
+    /* Coin sütunu - genişletildi */
 }
 
-.market-table th:nth-child(3), 
+.market-table th:nth-child(3),
 .market-table td:nth-child(3) {
-  width: 140px; /* Fiyat sütunu - genişletildi */
+    width: 140px;
+    /* Fiyat sütunu - genişletildi */
 }
 
-.market-table th:nth-child(4), 
+.market-table th:nth-child(4),
 .market-table td:nth-child(4) {
-  width: 100px; /* 24h Change sütunu */
+    width: 100px;
+    /* 24h Change sütunu */
 }
 
-.market-table th:nth-child(5), 
+.market-table th:nth-child(5),
 .market-table td:nth-child(5) {
-  width: 100px; /* Market Cap sütunu */
+    width: 100px;
+    /* Market Cap sütunu */
 }
 
-.market-table th:nth-child(6), 
+.market-table th:nth-child(6),
 .market-table td:nth-child(6) {
-  width: 80px; /* Chart sütunu */
+    width: 80px;
+    /* Chart sütunu */
 }
 
-.market-table th:nth-child(7), 
+.market-table th:nth-child(7),
 .market-table td:nth-child(7) {
-  width: 70px; /* Add butonları sütunu */
+    width: 70px;
+    /* Add butonları sütunu */
 }
 
 /* Coin hücresinin iç düzenlemesi */
 .coin-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 100%;
 }
 
 /* Coin logosu düzenlemesi */
 .coin-logo {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  flex-shrink: 0; /* Logonun küçülmesini engeller */
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    /* Logonun küçülmesini engeller */
 }
 
 /* Coin bilgilerini içeren div */
-.coin-cell > div {
-  display: flex;
-  flex-direction: column; /* İsim ve sembolü alt alta yerleştir */
-  min-width: 0; /* Taşmaları engellemek için */
+.coin-cell>div {
+    display: flex;
+    flex-direction: column;
+    /* İsim ve sembolü alt alta yerleştir */
+    min-width: 0;
+    /* Taşmaları engellemek için */
 }
 
 /* Coin ismini düzenleme */
 .coin-name {
-  font-weight: 500;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    font-weight: 500;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Coin sembolünü düzenleme */
 .coin-symbol {
-  font-size: 0.75rem;
-  color: var(--text-dark);
-  opacity: 0.7;
-  margin-left: 0; /* Soldan margin'i kaldır */
+    font-size: 0.75rem;
+    color: var(--text-dark);
+    opacity: 0.7;
+    margin-left: 0;
+    /* Soldan margin'i kaldır */
 }
 
 /* Fiyat ve değişim sütunlarını düzenleme */
 .market-table td:nth-child(3),
 .market-table td:nth-child(4),
 .market-table td:nth-child(5) {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Panel genişliğini artırma */
 .table-panel {
-  max-width: none; /* Maksimum genişlik sınırlamasını kaldır */
-  width: 100%; /* Tam genişlik */
+    max-width: none;
+    /* Maksimum genişlik sınırlamasını kaldır */
+    width: 100%;
+    /* Tam genişlik */
 }
 
 /* Market data container genişliğini artırma */
 .market-data-container {
-  max-width: 1300px; /* Genişliği artır */
-  margin: 0 auto; /* Sayfada ortalama */
+    max-width: 1300px;
+    /* Genişliği artır */
+    margin: 0 auto;
+    /* Sayfada ortalama */
 }
 
 /* Responsive düzenlemeler */
 @media (max-width: 768px) {
-  .coin-cell {
-    gap: 0.5rem; /* Mobilde daha az boşluk */
-  }
-  
-  .market-table th:nth-child(2), 
-  .market-table td:nth-child(2) {
-    width: 120px; /* Mobilde daha küçük coin sütunu */
-  }
-  
-  .market-table th:nth-child(3), 
-  .market-table td:nth-child(3) {
-    width: 100px; /* Mobilde daha küçük fiyat sütunu */
-  }
+    .coin-cell {
+        gap: 0.5rem;
+        /* Mobilde daha az boşluk */
+    }
+
+    .market-table th:nth-child(2),
+    .market-table td:nth-child(2) {
+        width: 120px;
+        /* Mobilde daha küçük coin sütunu */
+    }
+
+    .market-table th:nth-child(3),
+    .market-table td:nth-child(3) {
+        width: 100px;
+        /* Mobilde daha küçük fiyat sütunu */
+    }
 }
+
 /* TradingView toolbar ve arama kutusu görünürlüğünü iyileştirme */
 #tradingview-chart iframe {
-  width: 100% !important;
-  height: 100% !important;
+    width: 100% !important;
+    height: 100% !important;
 }
 
 /* Grafiğin içindeki butonlar ve arama kutusu için ek alan */
 .chart-panel .panel-body {
-  padding-top: 35px; /* Üst kısımdaki toolbar için alan */
-  height: 535px; /* Toplam yüksekliği biraz artır */
+    padding-top: 35px;
+    /* Üst kısımdaki toolbar için alan */
+    height: 535px;
+    /* Toplam yüksekliği biraz artır */
 }
 
 /* TradingView widget'ının tam görünmesi için */
 .tradingview-widget-container {
-  height: 100% !important;
-  width: 100% !important;
+    height: 100% !important;
+    width: 100% !important;
 }
+
 /* TradingView ve Fear & Greed Index grafikleri arasında boşluk oluştur */
 .market-secondary-row {
-  margin-top: 20px; /* Üstteki TradingView grafiğinden boşluk bırak */
-  padding-top: 20px; /* İlave iç boşluk */
-  border-top: 1px solid rgba(255, 255, 255, 0.1); /* Ayırıcı çizgi ekle */
+    margin-top: 20px;
+    /* Üstteki TradingView grafiğinden boşluk bırak */
+    padding-top: 20px;
+    /* İlave iç boşluk */
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    /* Ayırıcı çizgi ekle */
 }
 
 /* Fear & Greed Panel'i düzenle */
 .fear-greed-panel {
-  margin-top: 15px; /* Ek üst kenar boşluğu */
-  background: var(--background-light); /* Arka plan rengini belirginleştir */
-  border-radius: var(--border-radius);
-  box-shadow: var(--card-shadow);
+    margin-top: 15px;
+    /* Ek üst kenar boşluğu */
+    background: var(--background-light);
+    /* Arka plan rengini belirginleştir */
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
 }
 
 /* Panel başlığını daha belirgin yap */
 .fear-greed-panel .panel-header {
-  padding: 15px 20px; /* Başlık padding'ini artır */
-  background: rgba(0, 0, 0, 0.2); /* Başlık arka planını belirginleştir */
+    padding: 15px 20px;
+    /* Başlık padding'ini artır */
+    background: rgba(0, 0, 0, 0.2);
+    /* Başlık arka planını belirginleştir */
 }
 
 /* Fear & Greed grafik alanı */
 .fear-greed-panel .panel-body {
-  height: 250px;
-  padding: 15px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05); /* İç ayırıcı çizgi */
+    height: 250px;
+    padding: 15px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    /* İç ayırıcı çizgi */
 }
 
 /* Responsive ayarlar */
 @media (max-width: 768px) {
-  .market-secondary-row {
-    margin-top: 30px; /* Mobilde daha fazla boşluk */
-  }
+    .market-secondary-row {
+        margin-top: 30px;
+        /* Mobilde daha fazla boşluk */
+    }
 }
 
 /* Market Overview Bölüm Yapısı */
 section#market-data {
-  display: flex;
-  flex-direction: column;
-  gap: 30px; /* Bölümler arası boşluğu artır */
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    /* Bölümler arası boşluğu artır */
 }
 
 /* TradingView Chart panelini düzenle */
 .market-data-container {
-  margin-bottom: 30px; /* Alt marjini artır */
+    margin-bottom: 30px;
+    /* Alt marjini artır */
 }
+
 /* Tablo panel boyutu ayarlamaları */
 .table-panel .panel-body {
-  height: 690px; /* Fear & Greed Index History yüksekliğini de kapsayacak şekilde artırıldı */
-  max-height: 690px; /* Maksimum yükseklik de artırıldı */
-  overflow-y: auto; /* Dikey kaydırma çubuğunu koruyoruz */
+    height: 690px;
+    /* Fear & Greed Index History yüksekliğini de kapsayacak şekilde artırıldı */
+    max-height: 690px;
+    /* Maksimum yükseklik de artırıldı */
+    overflow-y: auto;
+    /* Dikey kaydırma çubuğunu koruyoruz */
 }
 
 /* Market tablosu düzenlemeleri */
 .market-table {
-  width: 100%;
-  table-layout: fixed;
+    width: 100%;
+    table-layout: fixed;
 }
 
 /* Fear & Greed Index History panelini düzenleme */
 .market-secondary-row {
-  margin-top: 30px; /* TradingView ile arasındaki boşluğu artır */
+    margin-top: 30px;
+    /* TradingView ile arasındaki boşluğu artır */
 }
 
 /* TradingView grafiği ve tablo konteynerini düzenleme */
 .market-data-container {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-  max-height: none; /* Maksimum yükseklik sınırlamasını kaldırıyoruz */
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-height: none;
+    /* Maksimum yükseklik sınırlamasını kaldırıyoruz */
 }
 
 /* TradingView chart panel boyutu koruma */
 .chart-panel .panel-body {
-  height: 500px; /* TradingView grafiği yüksekliğini koruyoruz */
+    height: 500px;
+    /* TradingView grafiği yüksekliğini koruyoruz */
 }
 
 /* Coin tablosunun satır yüksekliklerini küçültme (opsiyonel) */
 .market-table td {
-  padding-top: 0.4rem;
-  padding-bottom: 0.4rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
 }
+
 /* Tablo panel boyutu ayarlamaları - yüksekliği artırıyoruz */
 .table-panel .panel-body {
-  height: 800px; /* 690px'den 800px'e artırıldı */
-  max-height: 800px; /* Maksimum yükseklik de artırıldı */
-  overflow-y: auto; /* Dikey kaydırma çubuğunu koruyoruz */
+    height: 800px;
+    /* 690px'den 800px'e artırıldı */
+    max-height: 800px;
+    /* Maksimum yükseklik de artırıldı */
+    overflow-y: auto;
+    /* Dikey kaydırma çubuğunu koruyoruz */
 }
 
 /* Sayfa düzenini korumak için diğer ayarlar */
 .market-data-container {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-  max-height: none; /* Maksimum yükseklik sınırlamasını kaldırıyoruz */
-  margin-bottom: 30px; /* Alt boşluğu artır */
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    max-height: none;
+    /* Maksimum yükseklik sınırlamasını kaldırıyoruz */
+    margin-bottom: 30px;
+    /* Alt boşluğu artır */
 }
 
 /* Paginasyon konumunu düzeltme (sayfalamanın görünmesi için) */
 .market-table-pagination {
-  position: sticky;
-  bottom: 0;
-  background: var(--background-light);
-  z-index: 10;
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+    position: sticky;
+    bottom: 0;
+    background: var(--background-light);
+    z-index: 10;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
 }
+
 /* Satır yüksekliklerini küçültme */
 .market-table td {
-  padding-top: 0.35rem;
-  padding-bottom: 0.35rem;
-  font-size: 0.85rem;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    font-size: 0.85rem;
 }
 
 /* Logo boyutunu küçültme */
 .coin-logo {
-  width: 20px;
-  height: 20px;
+    width: 20px;
+    height: 20px;
 }
+
 /* Top Gainers/Losers Panel Styles */
 .gainers-losers-panel .panel-body {
-  height: 250px; /* Fear & Greed panel ile aynı yükseklikte */
-  padding: 15px;
-  overflow-y: auto; /* İçerik fazla olursa kaydırma çubuğu ekle */
+    height: 250px;
+    /* Fear & Greed panel ile aynı yükseklikte */
+    padding: 15px;
+    overflow-y: auto;
+    /* İçerik fazla olursa kaydırma çubuğu ekle */
 }
 
 .gainers-losers-container {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    height: 100%;
 }
 
-.gainers-container, .losers-container {
-  flex: 1;
+.gainers-container,
+.losers-container {
+    flex: 1;
 }
 
 .section-title {
-  font-size: 0.9rem;
-  font-weight: 600;
-  margin-bottom: 10px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .coin-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
 }
 
 .coin-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  transition: background 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    transition: background 0.2s ease;
 }
 
 .coin-item:hover {
-  background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .coin-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .coin-logo-small {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
 }
 
 .coin-name-small {
-  font-weight: 500;
-  font-size: 0.85rem;
+    font-weight: 500;
+    font-size: 0.85rem;
 }
 
 .coin-symbol-small {
-  font-size: 0.75rem;
-  opacity: 0.7;
-  margin-left: 4px;
+    font-size: 0.75rem;
+    opacity: 0.7;
+    margin-left: 4px;
 }
 
 .coin-price {
-  font-size: 0.85rem;
+    font-size: 0.85rem;
 }
 
 .coin-change {
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
 }
 
 .positive-change {
-  color: var(--secondary-color);
-  background: rgba(16, 185, 129, 0.1);
+    color: var(--secondary-color);
+    background: rgba(16, 185, 129, 0.1);
 }
 
 .negative-change {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.1);
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.1);
 }
 
 /* Market Secondary Row düzenlemesi */
 .market-secondary-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr; /* İki eşit genişlikte sütun */
-  gap: 1.5rem;
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    /* İki eşit genişlikte sütun */
+    gap: 1.5rem;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 /* Responsive tasarım */
 @media (max-width: 768px) {
-  .market-secondary-row {
-    grid-template-columns: 1fr; /* Tek sütun */
-  }
-  
-  .gainers-losers-panel {
-    margin-top: 20px;
-  }
+    .market-secondary-row {
+        grid-template-columns: 1fr;
+        /* Tek sütun */
+    }
+
+    .gainers-losers-panel {
+        margin-top: 20px;
+    }
 }
 
 
@@ -2068,8 +2168,15 @@ section#market-data {
 }
 
 @keyframes fadeInTool {
-    from { opacity: 0; transform: translateY(15px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(15px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .tool-header {
@@ -2127,12 +2234,29 @@ section#market-data {
 }
 
 /* Network-specific accent colors */
-.gas-card.ethereum::before { background: linear-gradient(90deg, #627EEA, #8B9FEF); }
-.gas-card.bsc::before { background: linear-gradient(90deg, #F3BA2F, #FFD666); }
-.gas-card.polygon::before { background: linear-gradient(90deg, #8247E5, #A66FFF); }
-.gas-card.arbitrum::before { background: linear-gradient(90deg, #28A0F0, #5BC0FF); }
-.gas-card.base::before { background: linear-gradient(90deg, #0052FF, #3380FF); }
-.gas-card.solana::before { background: linear-gradient(90deg, #14F195, #9945FF); }
+.gas-card.ethereum::before {
+    background: linear-gradient(90deg, #627EEA, #8B9FEF);
+}
+
+.gas-card.bsc::before {
+    background: linear-gradient(90deg, #F3BA2F, #FFD666);
+}
+
+.gas-card.polygon::before {
+    background: linear-gradient(90deg, #8247E5, #A66FFF);
+}
+
+.gas-card.arbitrum::before {
+    background: linear-gradient(90deg, #28A0F0, #5BC0FF);
+}
+
+.gas-card.base::before {
+    background: linear-gradient(90deg, #0052FF, #3380FF);
+}
+
+.gas-card.solana::before {
+    background: linear-gradient(90deg, #14F195, #9945FF);
+}
 
 .gas-card-header {
     display: flex;
@@ -2168,8 +2292,15 @@ section#market-data {
 }
 
 @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.4;
+    }
 }
 
 .gas-prices {
@@ -2208,9 +2339,17 @@ section#market-data {
     border-radius: 4px;
 }
 
-.gas-tier.slow .tier-value { color: #fbbf24; }
-.gas-tier.standard .tier-value { color: #34d399; }
-.gas-tier.fast .tier-value { color: #f87171; }
+.gas-tier.slow .tier-value {
+    color: #fbbf24;
+}
+
+.gas-tier.standard .tier-value {
+    color: #34d399;
+}
+
+.gas-tier.fast .tier-value {
+    color: #f87171;
+}
 
 .gas-estimate {
     margin-top: 1.25rem;
@@ -2473,41 +2612,41 @@ section#market-data {
     .tools-nav {
         justify-content: center;
     }
-    
+
     .tool-tab {
         flex: 1 1 calc(50% - 0.5rem);
         justify-content: center;
         padding: 0.75rem 0.5rem;
         font-size: 0.85rem;
     }
-    
+
     .tool-tab .tool-icon {
         font-size: 1.1rem;
     }
-    
+
     .tool-panel {
         padding: 1.25rem;
     }
-    
+
     .gas-networks-grid {
         grid-template-columns: 1fr;
     }
-    
+
     .gas-tier {
         flex-wrap: wrap;
         gap: 0.5rem;
     }
-    
+
     .tier-time {
         flex-basis: 100%;
         text-align: center;
         margin-top: 0.25rem;
     }
-    
+
     .calculator-container {
         gap: 1.5rem;
     }
-    
+
     .calc-results {
         padding: 1.25rem;
     }
@@ -2517,35 +2656,48 @@ section#market-data {
     .tool-tab {
         flex: 1 1 100%;
     }
-    
+
     .tool-header h3 {
         font-size: 1.3rem;
     }
-    
+
     .result-value.highlight {
         font-size: 1.15rem;
     }
 }
+
 /* Variables - Black & Orange Theme */
 :root {
     /* Turuncu Tonları */
-    --primary-color: #ff6b00;    /* Ana Turuncu (Butonlar, Başlıklar) */
-    --primary-hover: #ff8533;    /* Hover Rengi */
-    --secondary-color: #22c55e;  /* Yeşil (Sadece pozitif artışlar için kalsın) */
-    --accent-color: #fbbf24;     /* Sarı/Altın detaylar */
-    
+    --primary-color: #ff6b00;
+    /* Ana Turuncu (Butonlar, Başlıklar) */
+    --primary-hover: #ff8533;
+    /* Hover Rengi */
+    --secondary-color: #22c55e;
+    /* Yeşil (Sadece pozitif artışlar için kalsın) */
+    --accent-color: #fbbf24;
+    /* Sarı/Altın detaylar */
+
     /* Siyah/Gri Tonları */
-    --background-dark: #000000;  /* Tam Siyah Arkaplan */
-    --background-light: #111111; /* Kart Arkaplanları (Koyu Gri) */
-    --surface-color: #1a1a1a;    /* Daha açık gri yüzeyler */
-    --border-color: #333333;     /* Çerçeve rengi */
-    
+    --background-dark: #000000;
+    /* Tam Siyah Arkaplan */
+    --background-light: #111111;
+    /* Kart Arkaplanları (Koyu Gri) */
+    --surface-color: #1a1a1a;
+    /* Daha açık gri yüzeyler */
+    --border-color: #333333;
+    /* Çerçeve rengi */
+
     /* Yazı Renkleri */
-    --text-light: #ffffff;       /* Ana Metin */
-    --text-gray: #a1a1aa;        /* İkincil Metin */
-    --text-dark: #000000;        /* Buton içi metinler */
-    
-    --card-shadow: 0 4px 20px rgba(255, 107, 0, 0.15); /* Hafif turuncu gölge */
+    --text-light: #ffffff;
+    /* Ana Metin */
+    --text-gray: #a1a1aa;
+    /* İkincil Metin */
+    --text-dark: #000000;
+    /* Buton içi metinler */
+
+    --card-shadow: 0 4px 20px rgba(255, 107, 0, 0.15);
+    /* Hafif turuncu gölge */
     --hover-transition: all 0.3s ease;
     --border-radius: 12px;
 }
@@ -2553,9 +2705,11 @@ section#market-data {
 body {
     font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
     background-color: var(--background-dark);
-    color: var(--text-light); /* Varsayılan yazıyı beyaz yaptık */
+    color: var(--text-light);
+    /* Varsayılan yazıyı beyaz yaptık */
     line-height: 1.6;
 }
+
 header {
     position: relative;
     display: flex;
@@ -2563,19 +2717,22 @@ header {
     align-items: center;
     padding: 3rem 1rem 2rem;
     /* Siyah'tan Koyu Turuncuya hafif geçiş */
-    background: linear-gradient(180deg, rgba(255, 107, 0, 0.15) 0%, rgba(0,0,0,0) 100%);
+    background: linear-gradient(180deg, rgba(255, 107, 0, 0.15) 0%, rgba(0, 0, 0, 0) 100%);
     border-bottom: 1px solid var(--border-color);
     color: var(--text-light);
     text-align: center;
 }
 
 header h1 {
-    color: var(--primary-color); /* Başlığı Turuncu Yap */
-    text-shadow: 0 0 20px rgba(255, 107, 0, 0.3); /* Neon etkisi */
+    color: var(--primary-color);
+    /* Başlığı Turuncu Yap */
+    text-shadow: 0 0 20px rgba(255, 107, 0, 0.3);
+    /* Neon etkisi */
 }
 
 nav {
-    background-color: rgba(255, 255, 255, 0.05); /* Şeffaf beyaz */
+    background-color: rgba(255, 255, 255, 0.05);
+    /* Şeffaf beyaz */
     border: 1px solid var(--border-color);
 }
 
@@ -2587,6 +2744,7 @@ nav a:hover {
     color: var(--primary-color);
     background-color: rgba(255, 107, 0, 0.1);
 }
+
 /* Genel Kart Yapısı - Tüm kutular için */
 .newsletter-container,
 .twitter-timeline-container,
@@ -2597,10 +2755,11 @@ nav a:hover {
 .transaction-history,
 .chart-container,
 .fear-greed-container,
-.fear-greed-panel, 
+.fear-greed-panel,
 .gainers-losers-panel,
 .tradingview-widget-container,
-.airdrop-container { /* Airdrop kısmını da ekledik */
+.airdrop-container {
+    /* Airdrop kısmını da ekledik */
     background: var(--background-light) !important;
     border: 1px solid var(--border-color);
     color: var(--text-light);
@@ -2611,7 +2770,8 @@ nav a:hover {
 .market-card:hover {
     border-color: var(--primary-color);
     transform: translateY(-5px);
-    box-shadow: 0 10px 25px rgba(255, 107, 0, 0.2); /* Turuncu parlama */
+    box-shadow: 0 10px 25px rgba(255, 107, 0, 0.2);
+    /* Turuncu parlama */
 }
 
 .market-card-title {
@@ -2621,15 +2781,23 @@ nav a:hover {
 .market-card-value {
     color: var(--text-light);
 }
+
 /* Butonlar */
-button, .action-btn, .submit-btn, .calc-btn {
+button,
+.action-btn,
+.submit-btn,
+.calc-btn {
     background-color: var(--primary-color);
-    color: #000000; /* Siyah yazı daha okunaklı olur */
+    color: #000000;
+    /* Siyah yazı daha okunaklı olur */
     font-weight: 700;
     border: none;
 }
 
-button:hover, .action-btn:hover, .submit-btn:hover, .calc-btn:hover {
+button:hover,
+.action-btn:hover,
+.submit-btn:hover,
+.calc-btn:hover {
     background-color: var(--primary-hover);
     box-shadow: 0 0 15px rgba(255, 107, 0, 0.4);
     transform: translateY(-2px);
@@ -2637,56 +2805,81 @@ button:hover, .action-btn:hover, .submit-btn:hover, .calc-btn:hover {
 }
 
 /* Input Alanları */
-input, select {
+input,
+select {
     background-color: #000000 !important;
     border: 1px solid var(--border-color) !important;
     color: var(--text-light) !important;
 }
 
-input:focus, select:focus {
+input:focus,
+select:focus {
     border-color: var(--primary-color) !important;
     box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.2) !important;
 }
 
 /* Tablo Başlıkları */
-.market-table th, .asset-table th {
+.market-table th,
+.asset-table th {
     background-color: var(--surface-color);
     color: var(--primary-color);
     border-bottom: 1px solid var(--border-color);
 }
 
-.market-table td, .asset-table td {
+.market-table td,
+.asset-table td {
     border-bottom: 1px solid var(--border-color);
     color: var(--text-light);
 }
 
 .market-table tbody tr:hover {
-    background-color: rgba(255, 107, 0, 0.05); /* Satıra gelince hafif turuncu */
+    background-color: rgba(255, 107, 0, 0.05);
+    /* Satıra gelince hafif turuncu */
 }
+
 /* Sağ üstteki tema ikonunu gizle */
 .theme-toggle {
     display: none !important;
 }
+
 /* Tüm butonların yazılarını BEYAZ yap */
-button, .action-btn, .submit-btn, .calc-btn, .tool-tab {
-    color: #ffffff !important; /* Yazı rengi beyaz */
-    text-shadow: 0 1px 2px rgba(0,0,0,0.3); /* Okunabilirliği artırmak için hafif gölge */
+button,
+.action-btn,
+.submit-btn,
+.calc-btn,
+.tool-tab {
+    color: #ffffff !important;
+    /* Yazı rengi beyaz */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    /* Okunabilirliği artırmak için hafif gölge */
 }
 
 /* Hover durumunda da beyaz kalsın */
-button:hover, .action-btn:hover, .submit-btn:hover, .calc-btn:hover {
+button:hover,
+.action-btn:hover,
+.submit-btn:hover,
+.calc-btn:hover {
     color: #ffffff !important;
 }
 
 /* Genel yazı rengini garantiye al */
-body, p, h1, h2, h3, h4, span, div {
-    color: var(--text-light); 
+body,
+p,
+h1,
+h2,
+h3,
+h4,
+span,
+div {
+    color: var(--text-light);
 }
 
 /* Tablo başlıklarını da beyaz yapalım (daha şık durur) */
-.market-table th, .asset-table th {
-    color: #ffffff !important; 
+.market-table th,
+.asset-table th {
+    color: #ffffff !important;
 }
+
 /* ==========================================
    FIX: BAŞLIK RENKLERİNİ BEYAZ YAP
    ========================================== */
@@ -2694,32 +2887,446 @@ body, p, h1, h2, h3, h4, span, div {
 /* 1. Panel Başlıkları (Price Chart, Top Cryptocurrencies, Fear & Greed, Top Gainers) */
 .panel-header h3 {
     color: #ffffff !important;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.5); /* Okunabilirlik için hafif gölge */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    /* Okunabilirlik için hafif gölge */
 }
 
 /* 2. Portfolio Özet Kartları (Total Portfolio Value, Best/Worst Performer) */
 .summary-card h3 {
     color: #ffffff !important;
-    opacity: 0.9; /* Hafif bir yumuşaklık */
+    opacity: 0.9;
+    /* Hafif bir yumuşaklık */
 }
 
 /* 3. Market Özet Kartları (BTC Dominance vb. - Eğer onlarda da sorun varsa) */
 .market-card-title {
-    color: #e2e8f0 !important; /* Tam beyaz değil, kırık beyaz */
+    color: #e2e8f0 !important;
+    /* Tam beyaz değil, kırık beyaz */
 }
 
 /* 4. Tablo içindeki yazıların rengini garantiye al */
-.market-table th, 
+.market-table th,
 .asset-table th {
     color: #ffffff !important;
 }
 
 /* 5. Input ve Select kutularının içindeki yazılar (Search, Market Cap ↓ vb.) */
-input, select, .market-search, #market-sort {
+input,
+select,
+.market-search,
+#market-sort {
     color: #ffffff !important;
 }
 
 /* Placeholder (Input içindeki silik yazılar) rengini de açalım */
 ::placeholder {
     color: rgba(255, 255, 255, 0.5) !important;
+}
+
+/* ============================================= */
+/* ADVANCED ANALYTICS SECTION                   */
+/* ============================================= */
+
+#advanced-analytics {
+    margin-top: 3rem;
+}
+
+#advanced-analytics h2 {
+    margin-bottom: 0.5rem;
+}
+
+#advanced-analytics .section-description {
+    color: var(--text-dark);
+    opacity: 0.8;
+    margin-bottom: 2rem;
+    font-size: 1rem;
+}
+
+[data-theme="dark"] #advanced-analytics .section-description {
+    color: var(--text-light);
+}
+
+/* Analytics Panel Base */
+.analytics-panel {
+    background: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+[data-theme="dark"] .analytics-panel {
+    background: var(--background-light);
+}
+
+.analytics-panel .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.1), rgba(16, 185, 129, 0.1));
+}
+
+[data-theme="dark"] .analytics-panel .panel-header {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(52, 211, 153, 0.2));
+}
+
+.analytics-panel .panel-header h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+.analytics-panel .panel-body {
+    padding: 1.5rem;
+}
+
+/* Analytics Row - 2 column layout */
+.analytics-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+@media (max-width: 992px) {
+    .analytics-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Full width panel when alone */
+.analytics-panel.full-width {
+    width: 100%;
+}
+
+/* Refresh Indicator */
+.refresh-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.last-update {
+    font-size: 0.8rem;
+    color: var(--text-dark);
+    opacity: 0.7;
+}
+
+[data-theme="dark"] .last-update {
+    color: var(--text-light);
+}
+
+.refresh-btn {
+    background: transparent;
+    border: 1px solid var(--primary-color);
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+}
+
+.refresh-btn:hover {
+    background: var(--primary-color);
+    transform: rotate(180deg);
+}
+
+.refresh-btn.loading {
+    animation: spin 1s linear infinite;
+}
+
+/* Funding Rates Table */
+.funding-table-container {
+    overflow-x: auto;
+}
+
+.funding-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.funding-table th,
+.funding-table td {
+    padding: 1rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+[data-theme="dark"] .funding-table th,
+[data-theme="dark"] .funding-table td {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.funding-table th {
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-dark);
+    opacity: 0.8;
+}
+
+[data-theme="dark"] .funding-table th {
+    color: var(--text-light);
+}
+
+.funding-table tbody tr:hover {
+    background: rgba(37, 99, 235, 0.05);
+}
+
+[data-theme="dark"] .funding-table tbody tr:hover {
+    background: rgba(59, 130, 246, 0.1);
+}
+
+.funding-table .symbol-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-weight: 600;
+}
+
+.funding-table .symbol-cell img {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+}
+
+.funding-rate-positive {
+    color: #10b981;
+    font-weight: 600;
+}
+
+.funding-rate-negative {
+    color: #ef4444;
+    font-weight: 600;
+}
+
+.funding-rate-neutral {
+    color: #f59e0b;
+    font-weight: 600;
+}
+
+.funding-trend {
+    display: flex;
+    gap: 4px;
+}
+
+.funding-trend .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.funding-trend .dot.up {
+    background: #10b981;
+}
+
+.funding-trend .dot.down {
+    background: #ef4444;
+}
+
+.funding-trend .dot.neutral {
+    background: #f59e0b;
+}
+
+/* Open Interest Panel */
+.oi-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.oi-stat {
+    background: var(--background-light);
+    padding: 1rem;
+    border-radius: 8px;
+    text-align: center;
+}
+
+[data-theme="dark"] .oi-stat {
+    background: var(--background-dark);
+}
+
+.oi-stat .stat-label {
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+    margin-bottom: 0.5rem;
+}
+
+.oi-stat .stat-value {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.oi-chart-container {
+    height: 250px;
+    position: relative;
+}
+
+.oi-chart-container canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* Liquidation Heatmap Panel */
+.liq-legend {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    margin-bottom: 1rem;
+}
+
+.liq-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+}
+
+.liq-legend-item::before {
+    content: '';
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+}
+
+.liq-legend-item.long::before {
+    background: linear-gradient(135deg, #ef4444, #f97316);
+}
+
+.liq-legend-item.short::before {
+    background: linear-gradient(135deg, #10b981, #22d3ee);
+}
+
+.liquidation-heatmap-container {
+    height: 200px;
+    position: relative;
+    background: linear-gradient(90deg,
+            rgba(239, 68, 68, 0.1) 0%,
+            rgba(239, 68, 68, 0.05) 25%,
+            transparent 50%,
+            rgba(16, 185, 129, 0.05) 75%,
+            rgba(16, 185, 129, 0.1) 100%);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.liquidation-heatmap-container canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.liq-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.liq-stat {
+    text-align: center;
+    padding: 0.75rem;
+    background: var(--background-light);
+    border-radius: 8px;
+}
+
+[data-theme="dark"] .liq-stat {
+    background: var(--background-dark);
+}
+
+.liq-stat .stat-label {
+    display: block;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+    margin-bottom: 0.25rem;
+}
+
+.liq-stat .stat-value {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.liq-stat .stat-value.long {
+    color: #ef4444;
+}
+
+.liq-stat .stat-value.short {
+    color: #10b981;
+}
+
+/* Controls styling */
+.oi-controls select,
+.liq-controls select {
+    padding: 0.5rem 1rem;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 6px;
+    background: white;
+    color: var(--text-dark);
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+[data-theme="dark"] .oi-controls select,
+[data-theme="dark"] .liq-controls select {
+    background: var(--background-dark);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: var(--text-light);
+}
+
+/* Loading State in Analytics */
+.analytics-panel .loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid rgba(37, 99, 235, 0.2);
+    border-top-color: var(--primary-color);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 2rem auto;
+}
+
+.analytics-panel .text-center {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-dark);
+    opacity: 0.7;
+}
+
+[data-theme="dark"] .analytics-panel .text-center {
+    color: var(--text-light);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+
+    .oi-stats,
+    .liq-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .liq-legend {
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .analytics-panel .panel-header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: flex-start;
+    }
 }
