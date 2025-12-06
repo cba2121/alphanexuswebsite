@@ -2389,3 +2389,29 @@ document.addEventListener('DOMContentLoaded', function() {
         window.cryptoTools = new CryptoTools();
     }
 });
+
+async function convertCrypto() {
+    const amount = document.getElementById('conv-amount').value;
+    const from = document.getElementById('conv-from').value.toLowerCase();
+    const to = document.getElementById('conv-to').value;
+    const resultEl = document.getElementById('conv-result');
+    
+    resultEl.textContent = "Calculating...";
+    
+    try {
+        const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${from}&vs_currencies=${to}`);
+        const data = await response.json();
+        
+        if(data[from]) {
+            const price = data[from][to];
+            const total = price * amount;
+            resultEl.textContent = `${amount} ${from.toUpperCase()} = ${total.toLocaleString()} ${to.toUpperCase()}`;
+            resultEl.style.color = 'var(--secondary-color)';
+        } else {
+            resultEl.textContent = "Coin not found. Try 'bitcoin' or 'ethereum'.";
+            resultEl.style.color = '#ef4444';
+        }
+    } catch (e) {
+        resultEl.textContent = "Error fetching data.";
+    }
+}
