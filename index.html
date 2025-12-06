@@ -323,6 +323,39 @@
             <span class="tool-icon">💰</span>
             P/L Calculator
         </button>
+        <button class="tool-tab" data-tool="converter">
+    <span class="tool-icon">🔄</span> Converter
+</button>
+
+<div class="tool-panel" id="converter">
+    <div class="tool-header">
+        <h3>Crypto Converter</h3>
+    </div>
+    <div class="calculator-container">
+        <div class="calc-inputs">
+             <div class="input-group">
+                <label>Amount</label>
+                <input type="number" id="conv-amount" value="1">
+            </div>
+            <div class="input-group">
+                <label>From (Coin ID)</label>
+                <input type="text" id="conv-from" value="bitcoin" placeholder="bitcoin, ethereum...">
+            </div>
+            <div class="input-group">
+                <label>To (Currency)</label>
+                <select id="conv-to">
+                    <option value="usd">USD</option>
+                    <option value="eur">EUR</option>
+                    <option value="try">TRY</option>
+                </select>
+            </div>
+            <button onclick="convertCrypto()" class="calc-btn">Convert</button>
+        </div>
+        <div class="calc-results">
+            <h4 id="conv-result">Result: --</h4>
+        </div>
+    </div>
+</div>
     </div>
     
     <!-- Tools Content Container -->
@@ -555,4 +588,3 @@
     <script src="script.js"></script>
 </body>
 </html>
-
