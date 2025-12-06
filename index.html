@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline';">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline';">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <!-- Mevcut meta etiketlerine eklenecek -->
-    <meta name="description" content="Stay ahead in the crypto world with Alpha Nexus. Latest airdrops, testnet opportunities, and crypto news.">
+    <!-- Mevcut meta etiketlerine eklenecek -->
+    <meta name="description"
+        content="Stay ahead in the crypto world with Alpha Nexus. Latest airdrops, testnet opportunities, and crypto news.">
     <meta name="keywords" content="crypto, airdrop, testnet, blockchain, cryptocurrency, alpha">
-    
+
     <!-- Open Graph / Twitter Cards -->
     <meta property="og:title" content="Alpha Nexus - Crypto Opportunities">
     <meta property="og:description" content="Your gateway to the best crypto opportunities.">
@@ -15,8 +18,8 @@
     <meta property="og:url" content="https://www.nexusalphas.com">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="robots" content="index, follow">
-<meta property="og:type" content="website">
-<meta name="twitter:creator" content="@alphanexus21">
+    <meta property="og:type" content="website">
+    <meta name="twitter:creator" content="@alphanexus21">
     <title>Alpha Nexus - Crypto Opportunities</title>
     <link rel="stylesheet" href="style.css">
     <!-- Google Fonts -->
@@ -24,15 +27,17 @@
     <!-- Cryptocurrency Price Widgets -->
     <script src="https://widgets.coingecko.com/coingecko-coin-price-marquee-widget.js"></script>
     <!-- TradingView Widget JavaScript -->
-<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-        <!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
+
 <body>
     <!-- Crypto Price Ticker -->
-   <script type="text/javascript" src="https://files.coinmarketcap.com/static/widget/coinMarquee.js"></script>
-<div id="coinmarketcap-widget-marquee" coins="1,1027,5426" currency="USD" theme="dark" transparent="true" show-symbol-logo="true"></div>
-    
+    <script type="text/javascript" src="https://files.coinmarketcap.com/static/widget/coinMarquee.js"></script>
+    <div id="coinmarketcap-widget-marquee" coins="1,1027,5426" currency="USD" theme="dark" transparent="true"
+        show-symbol-logo="true"></div>
+
     <header>
         <div class="logo-container">
             <a href="/">
@@ -44,6 +49,7 @@
             <p>Discover the Best Crypto Opportunities!</p>
             <nav>
                 <a href="#market-data">Market Overview</a>
+                <a href="#advanced-analytics">Advanced Analytics</a>
                 <a href="#opportunities">Crypto Alphas</a>
                 <a href="#portfolio">Portfolio Tracker</a>
                 <a href="#crypto-tools">Crypto Tools</a>
@@ -53,536 +59,623 @@
                     <span class="light-icon">🌞</span>
                     <span class="dark-icon">🌙</span>
                 </button>
-            </div>      
+            </div>
         </div>
     </header>
 
     <main>
-<!-- Updated Market Overview Section -->
-<section id="market-data">
-    <h2>Market Overview</h2>
-    
-    <!-- Market Stats Summary Cards -->
-    <div class="market-summary">
-        <div class="market-card">
-            <div class="market-card-title">BTC Dominance</div>
-            <div class="market-card-value" id="btc-dominance">---%</div>
-        </div>
-        <div class="market-card">
-            <div class="market-card-title">Global Market Cap</div>
-            <div class="market-card-value" id="global-mcap">$---B</div>
-        </div>
-        <div class="market-card">
-            <div class="market-card-title">24h Volume</div>
-            <div class="market-card-value" id="global-volume">$---B</div>
-        </div>
-        <div class="market-card fear-greed-score">
-            <div class="market-card-title">Fear & Greed</div>
-            <div class="market-card-value" id="fear-greed-value">---</div>
-            <div class="fear-greed-label" id="fear-greed-label">---</div>
-        </div>
-    </div>
+        <!-- Updated Market Overview Section -->
+        <section id="market-data">
+            <h2>Market Overview</h2>
 
-    
-    <!-- Main Market Data Container -->
-    <div class="market-data-container">
-        <!-- Chart View Container -->
-        <div class="market-panel chart-panel">
-            <div class="panel-header">
-                <h3>Price Chart</h3>
-                <div class="chart-controls">
-                    <select id="chart-pair-select">
-                        <option value="BINANCE:BTCUSDT">BTC/USDT</option>
-                        <option value="BINANCE:ETHUSDT">ETH/USDT</option>
-                        <option value="BINANCE:SOLUSDT">SOL/USDT</option>
-                        <option value="BINANCE:BNBUSDT">BNB/USDT</option>
-                        <option value="BINANCE:XRPUSDT">XRP/USDT</option>
-                    </select>
-                    <div class="timeframe-selector">
-                        <button class="timeframe-btn" data-timeframe="15">15m</button>
-                        <button class="timeframe-btn" data-timeframe="60">1h</button>
-                        <button class="timeframe-btn active" data-timeframe="D">1d</button>
-                        <button class="timeframe-btn" data-timeframe="W">1w</button>
+            <!-- Market Stats Summary Cards -->
+            <div class="market-summary">
+                <div class="market-card">
+                    <div class="market-card-title">BTC Dominance</div>
+                    <div class="market-card-value" id="btc-dominance">---%</div>
+                </div>
+                <div class="market-card">
+                    <div class="market-card-title">Global Market Cap</div>
+                    <div class="market-card-value" id="global-mcap">$---B</div>
+                </div>
+                <div class="market-card">
+                    <div class="market-card-title">24h Volume</div>
+                    <div class="market-card-value" id="global-volume">$---B</div>
+                </div>
+                <div class="market-card fear-greed-score">
+                    <div class="market-card-title">Fear & Greed</div>
+                    <div class="market-card-value" id="fear-greed-value">---</div>
+                    <div class="fear-greed-label" id="fear-greed-label">---</div>
+                </div>
+            </div>
+
+
+            <!-- Main Market Data Container -->
+            <div class="market-data-container">
+                <!-- Chart View Container -->
+                <div class="market-panel chart-panel">
+                    <div class="panel-header">
+                        <h3>Price Chart</h3>
+                        <div class="chart-controls">
+                            <select id="chart-pair-select">
+                                <option value="BINANCE:BTCUSDT">BTC/USDT</option>
+                                <option value="BINANCE:ETHUSDT">ETH/USDT</option>
+                                <option value="BINANCE:SOLUSDT">SOL/USDT</option>
+                                <option value="BINANCE:BNBUSDT">BNB/USDT</option>
+                                <option value="BINANCE:XRPUSDT">XRP/USDT</option>
+                            </select>
+                            <div class="timeframe-selector">
+                                <button class="timeframe-btn" data-timeframe="15">15m</button>
+                                <button class="timeframe-btn" data-timeframe="60">1h</button>
+                                <button class="timeframe-btn active" data-timeframe="D">1d</button>
+                                <button class="timeframe-btn" data-timeframe="W">1w</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <div id="tradingview-chart"></div>
+                    </div>
+                </div>
+
+                <!-- Market Table Container -->
+                <div class="market-panel table-panel">
+                    <div class="panel-header">
+                        <h3 id="market-table-title">Top Cryptocurrencies</h3>
+                        <div class="table-controls">
+                            <input type="text" id="market-search" placeholder="Search..." class="market-search">
+                            <select id="market-sort">
+                                <option value="market_cap_desc">Market Cap ↓</option>
+                                <option value="market_cap_asc">Market Cap ↑</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <div class="market-table-container">
+                            <table class="market-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Coin</th>
+                                        <th>Price</th>
+                                        <th>24h Change</th>
+                                        <th>Market Cap</th>
+                                        <th>Chart</th>
+                                        <th>Add</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="market-table-body">
+                                    <!-- This content will be generated by JavaScript -->
+                                    <tr>
+                                        <td colspan="7" class="text-center">
+                                            <p>Loading cryptocurrency data...</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="market-table-loading" id="market-loading">
+                            <div class="loading-spinner"></div>
+                            <p>Loading market data...</p>
+                        </div>
+                        <div class="market-table-pagination">
+                            <button id="prev-page" disabled>Previous</button>
+                            <span id="page-info">Page 1 of 5</span>
+                            <button id="next-page">Next</button>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="panel-body">
-                <div id="tradingview-chart"></div>
-            </div>
-        </div>
-        
-        <!-- Market Table Container -->
-        <div class="market-panel table-panel">
-            <div class="panel-header">
-                <h3 id="market-table-title">Top Cryptocurrencies</h3>
-                <div class="table-controls">
-                    <input type="text" id="market-search" placeholder="Search..." class="market-search">
-                    <select id="market-sort">
-                        <option value="market_cap_desc">Market Cap ↓</option>
-                        <option value="market_cap_asc">Market Cap ↑</option>
-                    </select>
+
+            <!-- Fear & Greed Chart -->
+            <!-- Fear & Greed Chart ve Top Gainers/Losers -->
+            <div class="market-secondary-row">
+                <!-- Fear & Greed Panel -->
+                <div class="market-panel fear-greed-panel">
+                    <div class="panel-header">
+                        <h3>Fear & Greed Index History</h3>
+                    </div>
+                    <div class="panel-body">
+                        <canvas id="fear-greed-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Top Gainers/Losers Panel - YENİ EKLENEN -->
+                <div class="market-panel gainers-losers-panel">
+                    <div class="panel-header">
+                        <h3>Top Gainers & Losers (24h)</h3>
+                    </div>
+                    <div class="panel-body">
+                        <div class="gainers-losers-container">
+                            <div class="gainers-container">
+                                <h4 class="section-title">Top Gainers</h4>
+                                <div id="top-gainers-list" class="coin-list">
+                                    <div class="loading-spinner"></div>
+                                </div>
+                            </div>
+                            <div class="losers-container">
+                                <h4 class="section-title">Top Losers</h4>
+                                <div id="top-losers-list" class="coin-list">
+                                    <div class="loading-spinner"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="panel-body">
-                <div class="market-table-container">
-                    <table class="market-table">
+        </section>
+        <section id="market-heatmap" style="margin-top: 2rem;">
+            <h2>Market Heatmap</h2>
+            <div
+                style="height: 600px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 4px 6px rgba(0,0,0,0.3);">
+                <div class="tradingview-widget-container">
+                    <div class="tradingview-widget-container__widget"></div>
+                    <script type="text/javascript"
+                        src="https://s3.tradingview.com/external-embedding/embed-widget-crypto-coins-heatmap.js" async>
+                            {
+                                "dataSource": "Crypto",
+                                    "blockSize": "market_cap_calc",
+                                        "blockColor": "change",
+                                            "locale": "en",
+                                                "symbolUrl": "",
+                                                    "colorTheme": "dark",
+                                                        "hasTopBar": false,
+                                                            "isDataSetEnabled": false,
+                                                                "isZoomEnabled": true,
+                                                                    "hasSymbolTooltip": true,
+                                                                        "width": "100%",
+                                                                            "height": "100%"
+                            }
+                        </script>
+                </div>
+            </div>
+        </section>
+
+        <!-- Advanced Analytics Section -->
+        <section id="advanced-analytics">
+            <h2>Advanced Analytics</h2>
+            <p class="section-description">Real-time derivatives market data powered by Binance Futures API</p>
+
+            <!-- Funding Rates Panel -->
+            <div class="analytics-panel funding-rates-panel">
+                <div class="panel-header">
+                    <h3>💰 Funding Rates</h3>
+                    <div class="refresh-indicator">
+                        <span class="last-update" id="funding-last-update">Updated: --</span>
+                        <button class="refresh-btn" id="refresh-funding" title="Refresh">
+                            🔄
+                        </button>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div class="funding-table-container">
+                        <table class="funding-table">
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th>Current Rate</th>
+                                    <th>Predicted</th>
+                                    <th>Next Funding</th>
+                                    <th>Annualized</th>
+                                    <th>Trend</th>
+                                </tr>
+                            </thead>
+                            <tbody id="funding-table-body">
+                                <tr>
+                                    <td colspan="6" class="text-center">
+                                        <div class="loading-spinner"></div>
+                                        <p>Loading funding rates...</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Open Interest Panel - Full Width -->
+            <div class="analytics-panel oi-panel full-width">
+                <div class="panel-header">
+                    <h3>📈 Open Interest</h3>
+                    <div class="oi-controls">
+                        <select id="oi-symbol-select">
+                            <option value="BTCUSDT">BTC/USDT</option>
+                            <option value="ETHUSDT">ETH/USDT</option>
+                            <option value="SOLUSDT">SOL/USDT</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div class="oi-stats">
+                        <div class="oi-stat">
+                            <span class="stat-label">Current OI</span>
+                            <span class="stat-value" id="current-oi">--</span>
+                        </div>
+                        <div class="oi-stat">
+                            <span class="stat-label">24h Change</span>
+                            <span class="stat-value" id="oi-change">--%</span>
+                        </div>
+                        <div class="oi-stat">
+                            <span class="stat-label">OI Value (USD)</span>
+                            <span class="stat-value" id="oi-value">$--</span>
+                        </div>
+                    </div>
+                    <div class="oi-chart-container">
+                        <canvas id="oi-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="opportunities">
+            <h2>Latest Opportunities</h2>
+            <div class="twitter-feed-container">
+                <iframe src="https://rss.app/embed/v1/wall/0uWoMik58Ov1oLOf" width="100%" height="600" frameborder="0">
+                </iframe>
+            </div>
+        </section>
+        <section id="portfolio">
+            <h2>Portfolio Tracker</h2>
+            <div class="portfolio-container">
+                <!-- Portfolio Summary -->
+                <div class="portfolio-summary">
+                    <div class="summary-card total-value">
+                        <h3>Total Portfolio Value</h3>
+                        <p class="value">$<span id="totalPortfolioValue">0.00</span></p>
+                        <p class="change"><span id="totalChange">0.00</span>% (24h)</p>
+                    </div>
+                    <div class="summary-card best-performer">
+                        <h3>Best Performer</h3>
+                        <p id="bestPerformer">-</p>
+                    </div>
+                    <div class="summary-card worst-performer">
+                        <h3>Worst Performer</h3>
+                        <p id="worstPerformer">-</p>
+                    </div>
+                </div>
+
+                <!-- Portfolio Actions -->
+                <div class="portfolio-actions">
+                    <button id="addAssetBtn" class="action-btn">Add Asset</button>
+                    <button id="exportBtn" class="action-btn">Export CSV</button>
+                </div>
+
+                <!-- Asset Table -->
+                <div class="asset-table-container">
+                    <table class="asset-table">
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th>Coin</th>
+                                <th>Asset</th>
                                 <th>Price</th>
+                                <th>Holdings</th>
+                                <th>Value</th>
                                 <th>24h Change</th>
-                                <th>Market Cap</th>
-                                <th>Chart</th>
-                                <th>Add</th>
+                                <th>7d Change</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="market-table-body">
-                            <!-- This content will be generated by JavaScript -->
-                            <tr>
-                                <td colspan="7" class="text-center">
-                                    <p>Loading cryptocurrency data...</p>
-                                </td>
-                            </tr>
+                        <tbody id="assetTableBody">
                         </tbody>
                     </table>
                 </div>
-                <div class="market-table-loading" id="market-loading">
-                    <div class="loading-spinner"></div>
-                    <p>Loading market data...</p>
-                </div>
-                <div class="market-table-pagination">
-                    <button id="prev-page" disabled>Previous</button>
-                    <span id="page-info">Page 1 of 5</span>
-                    <button id="next-page">Next</button>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Fear & Greed Chart -->
-<!-- Fear & Greed Chart ve Top Gainers/Losers -->
-<div class="market-secondary-row">
-    <!-- Fear & Greed Panel -->
-    <div class="market-panel fear-greed-panel">
-        <div class="panel-header">
-            <h3>Fear & Greed Index History</h3>
-        </div>
-        <div class="panel-body">
-            <canvas id="fear-greed-chart"></canvas>
-        </div>
-    </div>
-    
-    <!-- Top Gainers/Losers Panel - YENİ EKLENEN -->
-    <div class="market-panel gainers-losers-panel">
-        <div class="panel-header">
-            <h3>Top Gainers & Losers (24h)</h3>
-        </div>
-        <div class="panel-body">
-            <div class="gainers-losers-container">
-                <div class="gainers-container">
-                    <h4 class="section-title">Top Gainers</h4>
-                    <div id="top-gainers-list" class="coin-list">
-                        <div class="loading-spinner"></div>
-                    </div>
-                </div>
-                <div class="losers-container">
-                    <h4 class="section-title">Top Losers</h4>
-                    <div id="top-losers-list" class="coin-list">
-                        <div class="loading-spinner"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-</section>
-<section id="market-heatmap" style="margin-top: 2rem;">
-    <h2>Market Heatmap</h2>
-    <div style="height: 600px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 4px 6px rgba(0,0,0,0.3);">
-        <div class="tradingview-widget-container">
-            <div class="tradingview-widget-container__widget"></div>
-            <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-crypto-coins-heatmap.js" async>
-            {
-            "dataSource": "Crypto",
-            "blockSize": "market_cap_calc",
-            "blockColor": "change",
-            "locale": "en",
-            "symbolUrl": "",
-            "colorTheme": "dark",
-            "hasTopBar": false,
-            "isDataSetEnabled": false,
-            "isZoomEnabled": true,
-            "hasSymbolTooltip": true,
-            "width": "100%",
-            "height": "100%"
-            }
-            </script>
-        </div>
-        </div>
-</section>      
-<section id="opportunities">
-    <h2>Latest Opportunities</h2>
-    <div class="twitter-feed-container">
-        <iframe 
-            src="https://rss.app/embed/v1/wall/0uWoMik58Ov1oLOf" 
-            width="100%" 
-            height="600" 
-            frameborder="0">
-        </iframe>
-    </div>
-</section>
-<section id="portfolio">
-    <h2>Portfolio Tracker</h2>
-    <div class="portfolio-container">
-        <!-- Portfolio Summary -->
-        <div class="portfolio-summary">
-            <div class="summary-card total-value">
-                <h3>Total Portfolio Value</h3>
-                <p class="value">$<span id="totalPortfolioValue">0.00</span></p>
-                <p class="change"><span id="totalChange">0.00</span>% (24h)</p>
-            </div>
-            <div class="summary-card best-performer">
-                <h3>Best Performer</h3>
-                <p id="bestPerformer">-</p>
-            </div>
-            <div class="summary-card worst-performer">
-                <h3>Worst Performer</h3>
-                <p id="worstPerformer">-</p>
-            </div>
-        </div>
 
-        <!-- Portfolio Actions -->
-        <div class="portfolio-actions">
-            <button id="addAssetBtn" class="action-btn">Add Asset</button>
-            <button id="exportBtn" class="action-btn">Export CSV</button>
-        </div>
-
-        <!-- Asset Table -->
-        <div class="asset-table-container">
-            <table class="asset-table">
-                <thead>
-                    <tr>
-                        <th>Asset</th>
-                        <th>Price</th>
-                        <th>Holdings</th>
-                        <th>Value</th>
-                        <th>24h Change</th>
-                        <th>7d Change</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="assetTableBody">
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Charts Section -->
-        <div class="portfolio-charts">
-            <div class="chart-container">
-                <canvas id="portfolioDistribution"></canvas>
-            </div>
-            <div class="chart-container">
-                <canvas id="performanceChart"></canvas>
-            </div>
-        </div>
-
-        <!-- Transaction History -->
-        <div class="transaction-history">
-            <h3>Transaction History</h3>
-            <div class="transaction-list" id="transactionList">
-            </div>
-        </div>
-    </div>
-    
-<!-- Add Asset Modal -->
-<div id="addAssetModal" class="modal simple-modal">
-    <div class="modal-content">
-        <span class="close-modal" role="button" tabindex="0">&times;</span>
-        <form id="addAssetForm" class="asset-form">
-            <div class="form-input-group">
-                <label for="coinSearch">Search Coin:</label>
-                <input type="text" id="coinSearch" placeholder="Type to search..." required>
-                <div id="searchResults" class="search-results"></div>
-            </div>
-            <div class="form-input-group">
-                <label for="assetAmount">Amount:</label>
-                <input type="number" id="assetAmount" step="any" required>
-            </div>
-            <div class="form-input-group">
-                <label for="purchasePrice">Purchase Price (USD):</label>
-                <input type="number" id="purchasePrice" step="any">
-            </div>
-            <button type="submit" class="submit-btn">Add to Portfolio</button>
-        </form>
-    </div>
-</div>
-</section>
-
-<!-- Crypto Tools Section -->
-<section id="crypto-tools">
-    <h2>Crypto Tools</h2>
-    <p class="section-description">Essential calculators and trackers for your crypto journey</p>
-    
-    <!-- Tools Navigation -->
-    <div class="tools-nav">
-        <button class="tool-tab active" data-tool="il-calculator">
-            <span class="tool-icon">📊</span>
-            IL Calculator
-        </button>
-        <button class="tool-tab" data-tool="dca-calculator">
-            <span class="tool-icon">📈</span>
-            DCA Calculator
-        </button>
-        <button class="tool-tab" data-tool="pnl-calculator">
-            <span class="tool-icon">💰</span>
-            P/L Calculator
-        </button>
-        <button class="tool-tab" data-tool="converter">
-    <span class="tool-icon">🔄</span> Converter
-</button>
-
-<div class="tool-panel" id="converter">
-    <div class="tool-header">
-        <h3>Crypto Converter</h3>
-    </div>
-    <div class="calculator-container">
-        <div class="calc-inputs">
-             <div class="input-group">
-                <label>Amount</label>
-                <input type="number" id="conv-amount" value="1">
-            </div>
-            <div class="input-group">
-                <label>From (Coin ID)</label>
-                <input type="text" id="conv-from" value="bitcoin" placeholder="bitcoin, ethereum...">
-            </div>
-            <div class="input-group">
-                <label>To (Currency)</label>
-                <select id="conv-to">
-                    <option value="usd">USD</option>
-                    <option value="eur">EUR</option>
-                    <option value="try">TRY</option>
-                </select>
-            </div>
-            <button onclick="convertCrypto()" class="calc-btn">Convert</button>
-        </div>
-        <div class="calc-results">
-            <h4 id="conv-result">Result: --</h4>
-        </div>
-    </div>
-</div>
-    </div>
-    
-    <!-- Tools Content Container -->
-    <div class="tools-content">
-        
-        <!-- Impermanent Loss Calculator -->
-       <div class="tool-panel active" id="il-calculator">
-            <div class="tool-header">
-                <h3>Impermanent Loss Calculator</h3>
-                <p>Calculate potential IL when providing liquidity</p>
-            </div>
-            <div class="calculator-container">
-                <div class="calc-inputs">
-                    <div class="input-group">
-                        <label for="il-token1">Token A Name</label>
-                        <input type="text" id="il-token1" placeholder="e.g., ETH" value="ETH">
+                <!-- Charts Section -->
+                <div class="portfolio-charts">
+                    <div class="chart-container">
+                        <canvas id="portfolioDistribution"></canvas>
                     </div>
-                    <div class="input-group">
-                        <label for="il-token2">Token B Name</label>
-                        <input type="text" id="il-token2" placeholder="e.g., USDC" value="USDC">
+                    <div class="chart-container">
+                        <canvas id="performanceChart"></canvas>
                     </div>
-                    <div class="input-group">
-                        <label for="il-initial-price">Initial Price Ratio (A/B)</label>
-                        <input type="number" id="il-initial-price" placeholder="e.g., 2000" value="2000" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="il-current-price">Current Price Ratio (A/B)</label>
-                        <input type="number" id="il-current-price" placeholder="e.g., 2500" value="2500" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="il-investment">Total Investment (USD)</label>
-                        <input type="number" id="il-investment" placeholder="e.g., 1000" value="1000" step="any">
-                    </div>
-                    <button id="calculate-il" class="calc-btn">Calculate IL</button>
                 </div>
-                <div class="calc-results il-results">
-                    <h4>Results</h4>
-                    <div class="result-row">
-                        <span>Price Change:</span>
-                        <span id="il-price-change" class="result-value">--%</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Impermanent Loss:</span>
-                        <span id="il-percentage" class="result-value highlight">--%</span>
-                    </div>
-                    <div class="result-row">
-                        <span>IL in USD:</span>
-                        <span id="il-usd" class="result-value">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Value if HODL:</span>
-                        <span id="il-hodl-value" class="result-value">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Value in LP:</span>
-                        <span id="il-lp-value" class="result-value">$--</span>
-                    </div>
-                    <div class="il-chart-container">
-                        <canvas id="il-chart"></canvas>
+
+                <!-- Transaction History -->
+                <div class="transaction-history">
+                    <h3>Transaction History</h3>
+                    <div class="transaction-list" id="transactionList">
                     </div>
                 </div>
             </div>
-            <div class="tool-info">
-                <h4>📚 What is Impermanent Loss?</h4>
-                <p>Impermanent Loss occurs when the price ratio of tokens in a liquidity pool changes compared to when you deposited them. The bigger the change, the more IL you experience. It's called "impermanent" because if prices return to the original ratio, the loss disappears.</p>
-            </div>
-        </div>
-        
-        <!-- DCA Calculator -->
-        <div class="tool-panel" id="dca-calculator">
-            <div class="tool-header">
-                <h3>DCA Calculator</h3>
-                <p>Plan your Dollar Cost Averaging strategy</p>
-            </div>
-            <div class="calculator-container">
-                <div class="calc-inputs">
-                    <div class="input-group">
-                        <label for="dca-investment">Investment per Period ($)</label>
-                        <input type="number" id="dca-investment" placeholder="e.g., 100" value="100" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="dca-frequency">Investment Frequency</label>
-                        <select id="dca-frequency">
-                            <option value="daily">Daily</option>
-                            <option value="weekly" selected>Weekly</option>
-                            <option value="biweekly">Bi-weekly</option>
-                            <option value="monthly">Monthly</option>
-                        </select>
-                    </div>
-                    <div class="input-group">
-                        <label for="dca-duration">Duration (Months)</label>
-                        <input type="number" id="dca-duration" placeholder="e.g., 12" value="12" min="1" max="120">
-                    </div>
-                    <div class="input-group">
-                        <label for="dca-expected-return">Expected Annual Return (%)</label>
-                        <input type="number" id="dca-expected-return" placeholder="e.g., 50" value="50" step="any">
-                    </div>
-                    <button id="calculate-dca" class="calc-btn">Calculate DCA</button>
-                </div>
-                <div class="calc-results dca-results">
-                    <h4>Projection Results</h4>
-                    <div class="result-row">
-                        <span>Total Invested:</span>
-                        <span id="dca-total-invested" class="result-value">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Projected Value:</span>
-                        <span id="dca-projected-value" class="result-value highlight">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Total Profit:</span>
-                        <span id="dca-profit" class="result-value">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>ROI:</span>
-                        <span id="dca-roi" class="result-value">--%</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Number of Purchases:</span>
-                        <span id="dca-purchases" class="result-value">--</span>
-                    </div>
-                    <div class="dca-chart-container">
-                        <canvas id="dca-chart"></canvas>
-                    </div>
-                </div>
-            </div>
-            <div class="tool-info">
-                <h4>📚 What is DCA?</h4>
-                <p>Dollar Cost Averaging (DCA) is an investment strategy where you invest a fixed amount at regular intervals, regardless of price. This reduces the impact of volatility and eliminates the need to time the market. It's especially popular in crypto due to high price volatility.</p>
-            </div>
-        </div>
-        
-        <!-- Profit/Loss Calculator -->
-        <div class="tool-panel" id="pnl-calculator">
-            <div class="tool-header">
-                <h3>Profit/Loss Calculator</h3>
-                <p>Calculate your trading profits and losses</p>
-            </div>
-            <div class="calculator-container">
-                <div class="calc-inputs">
-                    <div class="input-group">
-                        <label for="pnl-buy-price">Buy Price ($)</label>
-                        <input type="number" id="pnl-buy-price" placeholder="e.g., 100" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="pnl-sell-price">Sell Price ($)</label>
-                        <input type="number" id="pnl-sell-price" placeholder="e.g., 150" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="pnl-quantity">Quantity</label>
-                        <input type="number" id="pnl-quantity" placeholder="e.g., 10" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="pnl-investment">Or Total Investment ($)</label>
-                        <input type="number" id="pnl-investment" placeholder="e.g., 1000" step="any">
-                    </div>
-                    <div class="input-group">
-                        <label for="pnl-fee">Trading Fee (%)</label>
-                        <input type="number" id="pnl-fee" placeholder="e.g., 0.1" value="0.1" step="any">
-                    </div>
-                    <button id="calculate-pnl" class="calc-btn">Calculate P/L</button>
-                </div>
-                <div class="calc-results pnl-results">
-                    <h4>Trade Results</h4>
-                    <div class="result-row">
-                        <span>Total Cost (with fees):</span>
-                        <span id="pnl-total-cost" class="result-value">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Total Revenue (after fees):</span>
-                        <span id="pnl-revenue" class="result-value">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Profit/Loss:</span>
-                        <span id="pnl-result" class="result-value highlight">$--</span>
-                    </div>
-                    <div class="result-row">
-                        <span>ROI:</span>
-                        <span id="pnl-roi" class="result-value">--%</span>
-                    </div>
-                    <div class="result-row">
-                        <span>Total Fees Paid:</span>
-                        <span id="pnl-fees-paid" class="result-value">$--</span>
-                    </div>
-                    <div class="pnl-scenarios">
-                        <h5>Break-even & Target Prices</h5>
-                        <div class="scenario-row">
-                            <span>Break-even Price:</span>
-                            <span id="pnl-breakeven" class="result-value">$--</span>
+
+            <!-- Add Asset Modal -->
+            <div id="addAssetModal" class="modal simple-modal">
+                <div class="modal-content">
+                    <span class="close-modal" role="button" tabindex="0">&times;</span>
+                    <form id="addAssetForm" class="asset-form">
+                        <div class="form-input-group">
+                            <label for="coinSearch">Search Coin:</label>
+                            <input type="text" id="coinSearch" placeholder="Type to search..." required>
+                            <div id="searchResults" class="search-results"></div>
                         </div>
-                        <div class="scenario-row">
-                            <span>2x Target:</span>
-                            <span id="pnl-2x" class="result-value">$--</span>
+                        <div class="form-input-group">
+                            <label for="assetAmount">Amount:</label>
+                            <input type="number" id="assetAmount" step="any" required>
                         </div>
-                        <div class="scenario-row">
-                            <span>5x Target:</span>
-                            <span id="pnl-5x" class="result-value">$--</span>
+                        <div class="form-input-group">
+                            <label for="purchasePrice">Purchase Price (USD):</label>
+                            <input type="number" id="purchasePrice" step="any">
                         </div>
-                        <div class="scenario-row">
-                            <span>10x Target:</span>
-                            <span id="pnl-10x" class="result-value">$--</span>
+                        <button type="submit" class="submit-btn">Add to Portfolio</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Crypto Tools Section -->
+        <section id="crypto-tools">
+            <h2>Crypto Tools</h2>
+            <p class="section-description">Essential calculators and trackers for your crypto journey</p>
+
+            <!-- Tools Navigation -->
+            <div class="tools-nav">
+                <button class="tool-tab active" data-tool="il-calculator">
+                    <span class="tool-icon">📊</span>
+                    IL Calculator
+                </button>
+                <button class="tool-tab" data-tool="dca-calculator">
+                    <span class="tool-icon">📈</span>
+                    DCA Calculator
+                </button>
+                <button class="tool-tab" data-tool="pnl-calculator">
+                    <span class="tool-icon">💰</span>
+                    P/L Calculator
+                </button>
+                <button class="tool-tab" data-tool="converter">
+                    <span class="tool-icon">🔄</span> Converter
+                </button>
+
+                <div class="tool-panel" id="converter">
+                    <div class="tool-header">
+                        <h3>Crypto Converter</h3>
+                    </div>
+                    <div class="calculator-container">
+                        <div class="calc-inputs">
+                            <div class="input-group">
+                                <label>Amount</label>
+                                <input type="number" id="conv-amount" value="1">
+                            </div>
+                            <div class="input-group">
+                                <label>From (Coin ID)</label>
+                                <input type="text" id="conv-from" value="bitcoin" placeholder="bitcoin, ethereum...">
+                            </div>
+                            <div class="input-group">
+                                <label>To (Currency)</label>
+                                <select id="conv-to">
+                                    <option value="usd">USD</option>
+                                    <option value="eur">EUR</option>
+                                    <option value="try">TRY</option>
+                                </select>
+                            </div>
+                            <button onclick="convertCrypto()" class="calc-btn">Convert</button>
+                        </div>
+                        <div class="calc-results">
+                            <h4 id="conv-result">Result: --</h4>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="tool-info">
-                <h4>📚 Trading Tips</h4>
-                <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and stop-losses before entering a trade.</p>
+
+            <!-- Tools Content Container -->
+            <div class="tools-content">
+
+                <!-- Impermanent Loss Calculator -->
+                <div class="tool-panel active" id="il-calculator">
+                    <div class="tool-header">
+                        <h3>Impermanent Loss Calculator</h3>
+                        <p>Calculate potential IL when providing liquidity</p>
+                    </div>
+                    <div class="calculator-container">
+                        <div class="calc-inputs">
+                            <div class="input-group">
+                                <label for="il-token1">Token A Name</label>
+                                <input type="text" id="il-token1" placeholder="e.g., ETH" value="ETH">
+                            </div>
+                            <div class="input-group">
+                                <label for="il-token2">Token B Name</label>
+                                <input type="text" id="il-token2" placeholder="e.g., USDC" value="USDC">
+                            </div>
+                            <div class="input-group">
+                                <label for="il-initial-price">Initial Price Ratio (A/B)</label>
+                                <input type="number" id="il-initial-price" placeholder="e.g., 2000" value="2000"
+                                    step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="il-current-price">Current Price Ratio (A/B)</label>
+                                <input type="number" id="il-current-price" placeholder="e.g., 2500" value="2500"
+                                    step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="il-investment">Total Investment (USD)</label>
+                                <input type="number" id="il-investment" placeholder="e.g., 1000" value="1000"
+                                    step="any">
+                            </div>
+                            <button id="calculate-il" class="calc-btn">Calculate IL</button>
+                        </div>
+                        <div class="calc-results il-results">
+                            <h4>Results</h4>
+                            <div class="result-row">
+                                <span>Price Change:</span>
+                                <span id="il-price-change" class="result-value">--%</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Impermanent Loss:</span>
+                                <span id="il-percentage" class="result-value highlight">--%</span>
+                            </div>
+                            <div class="result-row">
+                                <span>IL in USD:</span>
+                                <span id="il-usd" class="result-value">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Value if HODL:</span>
+                                <span id="il-hodl-value" class="result-value">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Value in LP:</span>
+                                <span id="il-lp-value" class="result-value">$--</span>
+                            </div>
+                            <div class="il-chart-container">
+                                <canvas id="il-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tool-info">
+                        <h4>📚 What is Impermanent Loss?</h4>
+                        <p>Impermanent Loss occurs when the price ratio of tokens in a liquidity pool changes compared
+                            to when you deposited them. The bigger the change, the more IL you experience. It's called
+                            "impermanent" because if prices return to the original ratio, the loss disappears.</p>
+                    </div>
+                </div>
+
+                <!-- DCA Calculator -->
+                <div class="tool-panel" id="dca-calculator">
+                    <div class="tool-header">
+                        <h3>DCA Calculator</h3>
+                        <p>Plan your Dollar Cost Averaging strategy</p>
+                    </div>
+                    <div class="calculator-container">
+                        <div class="calc-inputs">
+                            <div class="input-group">
+                                <label for="dca-investment">Investment per Period ($)</label>
+                                <input type="number" id="dca-investment" placeholder="e.g., 100" value="100" step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="dca-frequency">Investment Frequency</label>
+                                <select id="dca-frequency">
+                                    <option value="daily">Daily</option>
+                                    <option value="weekly" selected>Weekly</option>
+                                    <option value="biweekly">Bi-weekly</option>
+                                    <option value="monthly">Monthly</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label for="dca-duration">Duration (Months)</label>
+                                <input type="number" id="dca-duration" placeholder="e.g., 12" value="12" min="1"
+                                    max="120">
+                            </div>
+                            <div class="input-group">
+                                <label for="dca-expected-return">Expected Annual Return (%)</label>
+                                <input type="number" id="dca-expected-return" placeholder="e.g., 50" value="50"
+                                    step="any">
+                            </div>
+                            <button id="calculate-dca" class="calc-btn">Calculate DCA</button>
+                        </div>
+                        <div class="calc-results dca-results">
+                            <h4>Projection Results</h4>
+                            <div class="result-row">
+                                <span>Total Invested:</span>
+                                <span id="dca-total-invested" class="result-value">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Projected Value:</span>
+                                <span id="dca-projected-value" class="result-value highlight">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Total Profit:</span>
+                                <span id="dca-profit" class="result-value">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>ROI:</span>
+                                <span id="dca-roi" class="result-value">--%</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Number of Purchases:</span>
+                                <span id="dca-purchases" class="result-value">--</span>
+                            </div>
+                            <div class="dca-chart-container">
+                                <canvas id="dca-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tool-info">
+                        <h4>📚 What is DCA?</h4>
+                        <p>Dollar Cost Averaging (DCA) is an investment strategy where you invest a fixed amount at
+                            regular intervals, regardless of price. This reduces the impact of volatility and eliminates
+                            the need to time the market. It's especially popular in crypto due to high price volatility.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Profit/Loss Calculator -->
+                <div class="tool-panel" id="pnl-calculator">
+                    <div class="tool-header">
+                        <h3>Profit/Loss Calculator</h3>
+                        <p>Calculate your trading profits and losses</p>
+                    </div>
+                    <div class="calculator-container">
+                        <div class="calc-inputs">
+                            <div class="input-group">
+                                <label for="pnl-buy-price">Buy Price ($)</label>
+                                <input type="number" id="pnl-buy-price" placeholder="e.g., 100" step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="pnl-sell-price">Sell Price ($)</label>
+                                <input type="number" id="pnl-sell-price" placeholder="e.g., 150" step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="pnl-quantity">Quantity</label>
+                                <input type="number" id="pnl-quantity" placeholder="e.g., 10" step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="pnl-investment">Or Total Investment ($)</label>
+                                <input type="number" id="pnl-investment" placeholder="e.g., 1000" step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="pnl-fee">Trading Fee (%)</label>
+                                <input type="number" id="pnl-fee" placeholder="e.g., 0.1" value="0.1" step="any">
+                            </div>
+                            <button id="calculate-pnl" class="calc-btn">Calculate P/L</button>
+                        </div>
+                        <div class="calc-results pnl-results">
+                            <h4>Trade Results</h4>
+                            <div class="result-row">
+                                <span>Total Cost (with fees):</span>
+                                <span id="pnl-total-cost" class="result-value">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Total Revenue (after fees):</span>
+                                <span id="pnl-revenue" class="result-value">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Profit/Loss:</span>
+                                <span id="pnl-result" class="result-value highlight">$--</span>
+                            </div>
+                            <div class="result-row">
+                                <span>ROI:</span>
+                                <span id="pnl-roi" class="result-value">--%</span>
+                            </div>
+                            <div class="result-row">
+                                <span>Total Fees Paid:</span>
+                                <span id="pnl-fees-paid" class="result-value">$--</span>
+                            </div>
+                            <div class="pnl-scenarios">
+                                <h5>Break-even & Target Prices</h5>
+                                <div class="scenario-row">
+                                    <span>Break-even Price:</span>
+                                    <span id="pnl-breakeven" class="result-value">$--</span>
+                                </div>
+                                <div class="scenario-row">
+                                    <span>2x Target:</span>
+                                    <span id="pnl-2x" class="result-value">$--</span>
+                                </div>
+                                <div class="scenario-row">
+                                    <span>5x Target:</span>
+                                    <span id="pnl-5x" class="result-value">$--</span>
+                                </div>
+                                <div class="scenario-row">
+                                    <span>10x Target:</span>
+                                    <span id="pnl-10x" class="result-value">$--</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tool-info">
+                        <h4>📚 Trading Tips</h4>
+                        <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per
+                            trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and
+                            stop-losses before entering a trade.</p>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-</section>
+        </section>
     </main>
 
     <footer>
@@ -602,10 +695,5 @@
     <!-- JavaScript dosyasını en sonda yükleyelim -->
     <script src="script.js"></script>
 </body>
+
 </html>
-
-
-
-
-
-
