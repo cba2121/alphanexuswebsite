@@ -2526,3 +2526,200 @@ section#market-data {
         font-size: 1.15rem;
     }
 }
+/* Variables - Black & Orange Theme */
+:root {
+    /* Turuncu Tonları */
+    --primary-color: #ff6b00;    /* Ana Turuncu (Butonlar, Başlıklar) */
+    --primary-hover: #ff8533;    /* Hover Rengi */
+    --secondary-color: #22c55e;  /* Yeşil (Sadece pozitif artışlar için kalsın) */
+    --accent-color: #fbbf24;     /* Sarı/Altın detaylar */
+    
+    /* Siyah/Gri Tonları */
+    --background-dark: #000000;  /* Tam Siyah Arkaplan */
+    --background-light: #111111; /* Kart Arkaplanları (Koyu Gri) */
+    --surface-color: #1a1a1a;    /* Daha açık gri yüzeyler */
+    --border-color: #333333;     /* Çerçeve rengi */
+    
+    /* Yazı Renkleri */
+    --text-light: #ffffff;       /* Ana Metin */
+    --text-gray: #a1a1aa;        /* İkincil Metin */
+    --text-dark: #000000;        /* Buton içi metinler */
+    
+    --card-shadow: 0 4px 20px rgba(255, 107, 0, 0.15); /* Hafif turuncu gölge */
+    --hover-transition: all 0.3s ease;
+    --border-radius: 12px;
+}
+
+body {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background-color: var(--background-dark);
+    color: var(--text-light); /* Varsayılan yazıyı beyaz yaptık */
+    line-height: 1.6;
+}
+header {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 3rem 1rem 2rem;
+    /* Siyah'tan Koyu Turuncuya hafif geçiş */
+    background: linear-gradient(180deg, rgba(255, 107, 0, 0.15) 0%, rgba(0,0,0,0) 100%);
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-light);
+    text-align: center;
+}
+
+header h1 {
+    color: var(--primary-color); /* Başlığı Turuncu Yap */
+    text-shadow: 0 0 20px rgba(255, 107, 0, 0.3); /* Neon etkisi */
+}
+
+nav {
+    background-color: rgba(255, 255, 255, 0.05); /* Şeffaf beyaz */
+    border: 1px solid var(--border-color);
+}
+
+nav a {
+    color: var(--text-gray);
+}
+
+nav a:hover {
+    color: var(--primary-color);
+    background-color: rgba(255, 107, 0, 0.1);
+}
+/* Genel Kart Yapısı - Tüm kutular için */
+.newsletter-container,
+.twitter-timeline-container,
+.market-card,
+.portfolio-container,
+.tool-panel,
+.market-panel,
+.transaction-history,
+.chart-container,
+.fear-greed-container,
+.fear-greed-panel, 
+.gainers-losers-panel,
+.tradingview-widget-container,
+.airdrop-container { /* Airdrop kısmını da ekledik */
+    background: var(--background-light) !important;
+    border: 1px solid var(--border-color);
+    color: var(--text-light);
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* Kartların Hover Efekti */
+.market-card:hover {
+    border-color: var(--primary-color);
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(255, 107, 0, 0.2); /* Turuncu parlama */
+}
+
+.market-card-title {
+    color: var(--text-gray);
+}
+
+.market-card-value {
+    color: var(--text-light);
+}
+/* Butonlar */
+button, .action-btn, .submit-btn, .calc-btn {
+    background-color: var(--primary-color);
+    color: #000000; /* Siyah yazı daha okunaklı olur */
+    font-weight: 700;
+    border: none;
+}
+
+button:hover, .action-btn:hover, .submit-btn:hover, .calc-btn:hover {
+    background-color: var(--primary-hover);
+    box-shadow: 0 0 15px rgba(255, 107, 0, 0.4);
+    transform: translateY(-2px);
+    color: #000000;
+}
+
+/* Input Alanları */
+input, select {
+    background-color: #000000 !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-light) !important;
+}
+
+input:focus, select:focus {
+    border-color: var(--primary-color) !important;
+    box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.2) !important;
+}
+
+/* Tablo Başlıkları */
+.market-table th, .asset-table th {
+    background-color: var(--surface-color);
+    color: var(--primary-color);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.market-table td, .asset-table td {
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-light);
+}
+
+.market-table tbody tr:hover {
+    background-color: rgba(255, 107, 0, 0.05); /* Satıra gelince hafif turuncu */
+}
+/* Sağ üstteki tema ikonunu gizle */
+.theme-toggle {
+    display: none !important;
+}
+/* Tüm butonların yazılarını BEYAZ yap */
+button, .action-btn, .submit-btn, .calc-btn, .tool-tab {
+    color: #ffffff !important; /* Yazı rengi beyaz */
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3); /* Okunabilirliği artırmak için hafif gölge */
+}
+
+/* Hover durumunda da beyaz kalsın */
+button:hover, .action-btn:hover, .submit-btn:hover, .calc-btn:hover {
+    color: #ffffff !important;
+}
+
+/* Genel yazı rengini garantiye al */
+body, p, h1, h2, h3, h4, span, div {
+    color: var(--text-light); 
+}
+
+/* Tablo başlıklarını da beyaz yapalım (daha şık durur) */
+.market-table th, .asset-table th {
+    color: #ffffff !important; 
+}
+/* ==========================================
+   FIX: BAŞLIK RENKLERİNİ BEYAZ YAP
+   ========================================== */
+
+/* 1. Panel Başlıkları (Price Chart, Top Cryptocurrencies, Fear & Greed, Top Gainers) */
+.panel-header h3 {
+    color: #ffffff !important;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5); /* Okunabilirlik için hafif gölge */
+}
+
+/* 2. Portfolio Özet Kartları (Total Portfolio Value, Best/Worst Performer) */
+.summary-card h3 {
+    color: #ffffff !important;
+    opacity: 0.9; /* Hafif bir yumuşaklık */
+}
+
+/* 3. Market Özet Kartları (BTC Dominance vb. - Eğer onlarda da sorun varsa) */
+.market-card-title {
+    color: #e2e8f0 !important; /* Tam beyaz değil, kırık beyaz */
+}
+
+/* 4. Tablo içindeki yazıların rengini garantiye al */
+.market-table th, 
+.asset-table th {
+    color: #ffffff !important;
+}
+
+/* 5. Input ve Select kutularının içindeki yazılar (Search, Market Cap ↓ vb.) */
+input, select, .market-search, #market-sort {
+    color: #ffffff !important;
+}
+
+/* Placeholder (Input içindeki silik yazılar) rengini de açalım */
+::placeholder {
+    color: rgba(255, 255, 255, 0.5) !important;
+}
