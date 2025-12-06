@@ -31,34 +31,11 @@ Array.from(closeModalBtns).forEach(btn => {
 });
 
 // Theme management
+// script.js dosyasındaki initTheme fonksiyonunu güncelle:
 function initTheme() {
-    // Her zaman karanlık tema kullan
     document.documentElement.setAttribute('data-theme', 'dark');
-    localStorage.setItem('theme', 'dark'); // Tema tercihini kaydet
-
-    const twitterTimeline = document.querySelector('.twitter-timeline');
-    if (twitterTimeline) {
-        twitterTimeline.setAttribute('data-theme', 'dark');
-    }
-    
-    // Tema seçici butonunu gizle (varsa)
-    const themeToggle = document.getElementById('themeToggle');
-    if (themeToggle) {
-        themeToggle.style.display = 'none';
-    }
-    
-    // Coingecko widget için karanlık tema ayarı
+    // Coingecko widget için karanlık tema
     updateCoinGeckoWidget('dark');
-    
-    // TradingView için karanlık tema
-    if (window.tradingViewWidget) {
-        initTradingViewWidget();
-    }
-    
-    // Market Overview için karanlık tema
-    if (window.marketOverview) {
-        window.marketOverview.initializeTradingViewWidget();
-    }
 }
 
 // Coingecko widget'ını tema değişikliğine göre güncelle
