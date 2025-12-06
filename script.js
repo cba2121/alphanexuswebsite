@@ -1808,3 +1808,584 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
     
+
+// ==========================================
+// CRYPTO TOOLS MODULE
+// ==========================================
+
+class CryptoTools {
+    constructor() {
+        this.gasPrices = {};
+        this.tokenPrices = {};
+        this.charts = {};
+        
+        this.initializeTabNavigation();
+        this.initializeGasTracker();
+        this.initializeILCalculator();
+        this.initializeDCACalculator();
+        this.initializePnLCalculator();
+    }
+    
+    // Tab Navigation
+    initializeTabNavigation() {
+        const tabs = document.querySelectorAll('.tool-tab');
+        const panels = document.querySelectorAll('.tool-panel');
+        
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const targetTool = tab.dataset.tool;
+                
+                // Update active tab
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                // Update active panel
+                panels.forEach(panel => {
+                    panel.classList.remove('active');
+                    if (panel.id === targetTool) {
+                        panel.classList.add('active');
+                    }
+                });
+            });
+        });
+    }
+    
+    // ==========================================
+    // GAS FEE TRACKER
+    // ==========================================
+    
+    async initializeGasTracker() {
+        await this.fetchTokenPrices();
+        await this.fetchAllGasPrices();
+        
+        // Refresh button
+        const refreshBtn = document.getElementById('refresh-gas');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', () => this.fetchAllGasPrices());
+        }
+        
+        // Auto refresh every 30 seconds
+        setInterval(() => this.fetchAllGasPrices(), 30000);
+    }
+    
+    async fetchTokenPrices() {
+        try {
+            const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,binancecoin,matic-network,solana&vs_currencies=usd');
+            const data = await response.json();
+            this.tokenPrices = {
+                eth: data.ethereum?.usd || 3500,
+                bnb: data.binancecoin?.usd || 600,
+                matic: data['matic-network']?.usd || 0.8,
+                sol: data.solana?.usd || 150
+            };
+        } catch (error) {
+            console.error('Error fetching token prices:', error);
+            // Fallback prices
+            this.tokenPrices = { eth: 3500, bnb: 600, matic: 0.8, sol: 150 };
+        }
+    }
+    
+    async fetchAllGasPrices() {
+        const networks = ['ethereum', 'bsc', 'polygon', 'arbitrum', 'base', 'solana'];
+        
+        for (const network of networks) {
+            await this.fetchGasPrice(network);
+        }
+        
+        this.updateLastRefreshTime();
+    }
+    
+    async fetchGasPrice(network) {
+        const statusEl = document.getElementById(`${network === 'ethereum' ? 'eth' : network}-status`);
+        
+        try {
+            let gasData;
+            
+            switch(network) {
+                case 'ethereum':
+                    gasData = await this.fetchEthereumGas();
+                    break;
+                case 'bsc':
+                    gasData = await this.fetchBSCGas();
+                    break;
+                case 'polygon':
+                    gasData = await this.fetchPolygonGas();
+                    break;
+                case 'arbitrum':
+                    gasData = await this.fetchArbitrumGas();
+                    break;
+                case 'base':
+                    gasData = await this.fetchBaseGas();
+                    break;
+                case 'solana':
+                    gasData = await this.fetchSolanaFee();
+                    break;
+            }
+            
+            this.updateGasUI(network, gasData);
+            if (statusEl) statusEl.style.color = 'var(--secondary-color)';
+            
+        } catch (error) {
+            console.error(`Error fetching ${network} gas:`, error);
+            if (statusEl) statusEl.style.color = '#ef4444';
+            this.updateGasUI(network, this.getDefaultGasData(network));
+        }
+    }
+    
+    async fetchEthereumGas() {
+        // Using Etherscan API (free tier)
+        try {
+            const response = await fetch('https://api.etherscan.io/api?module=gastracker&action=gasoracle');
+            const data = await response.json();
+            if (data.status === '1') {
+                return {
+                    slow: parseFloat(data.result.SafeGasPrice),
+                    standard: parseFloat(data.result.ProposeGasPrice),
+                    fast: parseFloat(data.result.FastGasPrice)
+                };
+            }
+        } catch (e) {
+            // Fallback: estimate based on typical values
+        }
+        return { slow: 15, standard: 20, fast: 30 };
+    }
+    
+    async fetchBSCGas() {
+        // BSC has relatively stable gas prices
+        return { slow: 3, standard: 5, fast: 7 };
+    }
+    
+    async fetchPolygonGas() {
+        try {
+            const response = await fetch('https://gasstation.polygon.technology/v2');
+            const data = await response.json();
+            return {
+                slow: Math.round(data.safeLow.maxFee),
+                standard: Math.round(data.standard.maxFee),
+                fast: Math.round(data.fast.maxFee)
+            };
+        } catch (e) {
+            return { slow: 30, standard: 50, fast: 100 };
+        }
+    }
+    
+    async fetchArbitrumGas() {
+        // Arbitrum typically has very low gas
+        return { slow: 0.01, standard: 0.1, fast: 0.25 };
+    }
+    
+    async fetchBaseGas() {
+        // Base is an L2 with low fees
+        return { slow: 0.001, standard: 0.005, fast: 0.01 };
+    }
+    
+    async fetchSolanaFee() {
+        // Solana has a fixed base fee + priority fee
+        return {
+            base: 0.000005, // 5000 lamports
+            priority: 0.00001 // Average priority fee
+        };
+    }
+    
+    getDefaultGasData(network) {
+        const defaults = {
+            ethereum: { slow: 15, standard: 20, fast: 30 },
+            bsc: { slow: 3, standard: 5, fast: 7 },
+            polygon: { slow: 30, standard: 50, fast: 100 },
+            arbitrum: { slow: 0.01, standard: 0.1, fast: 0.25 },
+            base: { slow: 0.001, standard: 0.005, fast: 0.01 },
+            solana: { base: 0.000005, priority: 0.00001 }
+        };
+        return defaults[network] || { slow: 10, standard: 20, fast: 30 };
+    }
+    
+    updateGasUI(network, gasData) {
+        const prefix = network === 'ethereum' ? 'eth' : network;
+        
+        if (network === 'solana') {
+            const baseEl = document.getElementById('solana-base');
+            const priorityEl = document.getElementById('solana-priority');
+            const costEl = document.getElementById('solana-transfer-cost');
+            
+            if (baseEl) baseEl.textContent = `${gasData.base} SOL`;
+            if (priorityEl) priorityEl.textContent = `${gasData.priority} SOL`;
+            if (costEl) {
+                const cost = (gasData.base + gasData.priority) * this.tokenPrices.sol;
+                costEl.textContent = `$${cost.toFixed(4)}`;
+            }
+        } else {
+            const slowEl = document.getElementById(`${prefix}-slow`);
+            const standardEl = document.getElementById(`${prefix}-standard`);
+            const fastEl = document.getElementById(`${prefix}-fast`);
+            const costEl = document.getElementById(`${prefix}-transfer-cost`);
+            
+            if (slowEl) slowEl.textContent = `${gasData.slow} Gwei`;
+            if (standardEl) standardEl.textContent = `${gasData.standard} Gwei`;
+            if (fastEl) fastEl.textContent = `${gasData.fast} Gwei`;
+            
+            if (costEl) {
+                const transferCost = this.calculateTransferCost(network, gasData.standard);
+                costEl.textContent = `$${transferCost.toFixed(4)}`;
+            }
+        }
+    }
+    
+    calculateTransferCost(network, gasPrice) {
+        const gasLimit = 21000; // Standard transfer
+        const gweiToEth = 1e-9;
+        
+        switch(network) {
+            case 'ethereum':
+            case 'arbitrum':
+            case 'base':
+                return gasLimit * gasPrice * gweiToEth * this.tokenPrices.eth;
+            case 'bsc':
+                return gasLimit * gasPrice * gweiToEth * this.tokenPrices.bnb;
+            case 'polygon':
+                return gasLimit * gasPrice * gweiToEth * this.tokenPrices.matic;
+            default:
+                return 0;
+        }
+    }
+    
+    updateLastRefreshTime() {
+        const el = document.getElementById('gas-last-update');
+        if (el) {
+            const now = new Date();
+            el.textContent = `Last updated: ${now.toLocaleTimeString()}`;
+        }
+    }
+    
+    // ==========================================
+    // IMPERMANENT LOSS CALCULATOR
+    // ==========================================
+    
+    initializeILCalculator() {
+        const calcBtn = document.getElementById('calculate-il');
+        if (calcBtn) {
+            calcBtn.addEventListener('click', () => this.calculateIL());
+        }
+    }
+    
+    calculateIL() {
+        const initialPrice = parseFloat(document.getElementById('il-initial-price').value);
+        const currentPrice = parseFloat(document.getElementById('il-current-price').value);
+        const investment = parseFloat(document.getElementById('il-investment').value);
+        
+        if (!initialPrice || !currentPrice || !investment) {
+            alert('Please fill in all fields');
+            return;
+        }
+        
+        // Calculate price ratio
+        const priceRatio = currentPrice / initialPrice;
+        
+        // IL formula: IL = 2 * sqrt(priceRatio) / (1 + priceRatio) - 1
+        const ilPercentage = (2 * Math.sqrt(priceRatio) / (1 + priceRatio) - 1) * 100;
+        
+        // Calculate values
+        const halfInvestment = investment / 2;
+        const initialTokenA = halfInvestment / initialPrice;
+        const initialTokenB = halfInvestment;
+        
+        // HODL value
+        const hodlValue = (initialTokenA * currentPrice) + initialTokenB;
+        
+        // LP value (after IL)
+        const lpValue = hodlValue * (1 + ilPercentage / 100);
+        
+        // IL in USD
+        const ilUsd = hodlValue - lpValue;
+        
+        // Price change percentage
+        const priceChange = ((currentPrice - initialPrice) / initialPrice) * 100;
+        
+        // Update UI
+        document.getElementById('il-price-change').textContent = `${priceChange.toFixed(2)}%`;
+        document.getElementById('il-percentage').textContent = `${ilPercentage.toFixed(2)}%`;
+        document.getElementById('il-percentage').className = `result-value highlight ${ilPercentage < 0 ? 'negative' : ''}`;
+        document.getElementById('il-usd').textContent = `$${Math.abs(ilUsd).toFixed(2)}`;
+        document.getElementById('il-hodl-value').textContent = `$${hodlValue.toFixed(2)}`;
+        document.getElementById('il-lp-value').textContent = `$${lpValue.toFixed(2)}`;
+        
+        // Draw chart
+        this.drawILChart();
+    }
+    
+    drawILChart() {
+        const ctx = document.getElementById('il-chart');
+        if (!ctx) return;
+        
+        // Destroy existing chart
+        if (this.charts.il) {
+            this.charts.il.destroy();
+        }
+        
+        // Generate IL curve data
+        const labels = [];
+        const ilData = [];
+        
+        for (let ratio = 0.1; ratio <= 5; ratio += 0.1) {
+            labels.push(ratio.toFixed(1) + 'x');
+            const il = (2 * Math.sqrt(ratio) / (1 + ratio) - 1) * 100;
+            ilData.push(Math.abs(il));
+        }
+        
+        this.charts.il = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Impermanent Loss %',
+                    data: ilData,
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#94a3b8' }
+                    }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Price Ratio', color: '#94a3b8' },
+                        ticks: { color: '#94a3b8' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    },
+                    y: {
+                        title: { display: true, text: 'IL %', color: '#94a3b8' },
+                        ticks: { color: '#94a3b8' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    }
+                }
+            }
+        });
+    }
+    
+    // ==========================================
+    // DCA CALCULATOR
+    // ==========================================
+    
+    initializeDCACalculator() {
+        const calcBtn = document.getElementById('calculate-dca');
+        if (calcBtn) {
+            calcBtn.addEventListener('click', () => this.calculateDCA());
+        }
+    }
+    
+    calculateDCA() {
+        const investmentPerPeriod = parseFloat(document.getElementById('dca-investment').value);
+        const frequency = document.getElementById('dca-frequency').value;
+        const durationMonths = parseInt(document.getElementById('dca-duration').value);
+        const expectedReturn = parseFloat(document.getElementById('dca-expected-return').value);
+        
+        if (!investmentPerPeriod || !durationMonths) {
+            alert('Please fill in all fields');
+            return;
+        }
+        
+        // Calculate number of purchases
+        let purchasesPerMonth;
+        switch(frequency) {
+            case 'daily': purchasesPerMonth = 30; break;
+            case 'weekly': purchasesPerMonth = 4; break;
+            case 'biweekly': purchasesPerMonth = 2; break;
+            case 'monthly': purchasesPerMonth = 1; break;
+        }
+        
+        const totalPurchases = purchasesPerMonth * durationMonths;
+        const totalInvested = investmentPerPeriod * totalPurchases;
+        
+        // Calculate projected value with compound growth
+        const monthlyReturn = expectedReturn / 100 / 12;
+        let projectedValue = 0;
+        
+        const monthlyData = [];
+        const investedData = [];
+        let runningInvested = 0;
+        
+        for (let month = 1; month <= durationMonths; month++) {
+            const monthlyInvestment = investmentPerPeriod * purchasesPerMonth;
+            runningInvested += monthlyInvestment;
+            
+            // All previous investments grow, plus half the new investment grows (average timing)
+            projectedValue = (projectedValue + monthlyInvestment / 2) * (1 + monthlyReturn) + monthlyInvestment / 2;
+            
+            monthlyData.push(projectedValue);
+            investedData.push(runningInvested);
+        }
+        
+        const profit = projectedValue - totalInvested;
+        const roi = (profit / totalInvested) * 100;
+        
+        // Update UI
+        document.getElementById('dca-total-invested').textContent = `$${totalInvested.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        document.getElementById('dca-projected-value').textContent = `$${projectedValue.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        document.getElementById('dca-profit').textContent = `$${profit.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        document.getElementById('dca-profit').className = `result-value ${profit >= 0 ? 'positive' : 'negative'}`;
+        document.getElementById('dca-roi').textContent = `${roi.toFixed(2)}%`;
+        document.getElementById('dca-roi').className = `result-value ${roi >= 0 ? 'positive' : 'negative'}`;
+        document.getElementById('dca-purchases').textContent = totalPurchases;
+        
+        // Draw chart
+        this.drawDCAChart(durationMonths, monthlyData, investedData);
+    }
+    
+    drawDCAChart(months, projectedData, investedData) {
+        const ctx = document.getElementById('dca-chart');
+        if (!ctx) return;
+        
+        if (this.charts.dca) {
+            this.charts.dca.destroy();
+        }
+        
+        const labels = Array.from({length: months}, (_, i) => `Month ${i + 1}`);
+        
+        this.charts.dca = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Projected Value',
+                        data: projectedData,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Total Invested',
+                        data: investedData,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#94a3b8' }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#94a3b8', maxRotation: 45 },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    },
+                    y: {
+                        ticks: { 
+                            color: '#94a3b8',
+                            callback: value => '$' + value.toLocaleString()
+                        },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    }
+                }
+            }
+        });
+    }
+    
+    // ==========================================
+    // PROFIT/LOSS CALCULATOR
+    // ==========================================
+    
+    initializePnLCalculator() {
+        const calcBtn = document.getElementById('calculate-pnl');
+        if (calcBtn) {
+            calcBtn.addEventListener('click', () => this.calculatePnL());
+        }
+        
+        // Auto-calculate quantity from investment
+        const investmentInput = document.getElementById('pnl-investment');
+        const quantityInput = document.getElementById('pnl-quantity');
+        const buyPriceInput = document.getElementById('pnl-buy-price');
+        
+        if (investmentInput && buyPriceInput) {
+            investmentInput.addEventListener('input', () => {
+                const investment = parseFloat(investmentInput.value);
+                const buyPrice = parseFloat(buyPriceInput.value);
+                if (investment && buyPrice) {
+                    quantityInput.value = (investment / buyPrice).toFixed(8);
+                }
+            });
+        }
+    }
+    
+    calculatePnL() {
+        const buyPrice = parseFloat(document.getElementById('pnl-buy-price').value);
+        const sellPrice = parseFloat(document.getElementById('pnl-sell-price').value);
+        let quantity = parseFloat(document.getElementById('pnl-quantity').value);
+        const investment = parseFloat(document.getElementById('pnl-investment').value);
+        const feePercent = parseFloat(document.getElementById('pnl-fee').value) || 0;
+        
+        if (!buyPrice || !sellPrice) {
+            alert('Please enter buy and sell prices');
+            return;
+        }
+        
+        // Calculate quantity from investment if not provided
+        if (!quantity && investment) {
+            quantity = investment / buyPrice;
+        }
+        
+        if (!quantity) {
+            alert('Please enter quantity or investment amount');
+            return;
+        }
+        
+        // Calculate costs and revenue
+        const grossCost = buyPrice * quantity;
+        const buyFee = grossCost * (feePercent / 100);
+        const totalCost = grossCost + buyFee;
+        
+        const grossRevenue = sellPrice * quantity;
+        const sellFee = grossRevenue * (feePercent / 100);
+        const netRevenue = grossRevenue - sellFee;
+        
+        const totalFees = buyFee + sellFee;
+        const profitLoss = netRevenue - totalCost;
+        const roi = (profitLoss / totalCost) * 100;
+        
+        // Calculate break-even and targets
+        const breakeven = (totalCost / quantity) * (1 + feePercent / 100);
+        const target2x = breakeven * 2;
+        const target5x = breakeven * 5;
+        const target10x = breakeven * 10;
+        
+        // Update UI
+        document.getElementById('pnl-total-cost').textContent = `$${totalCost.toFixed(2)}`;
+        document.getElementById('pnl-revenue').textContent = `$${netRevenue.toFixed(2)}`;
+        
+        const pnlResult = document.getElementById('pnl-result');
+        pnlResult.textContent = `${profitLoss >= 0 ? '+' : ''}$${profitLoss.toFixed(2)}`;
+        pnlResult.className = `result-value highlight ${profitLoss >= 0 ? 'positive' : 'negative'}`;
+        
+        const roiEl = document.getElementById('pnl-roi');
+        roiEl.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
+        roiEl.className = `result-value ${roi >= 0 ? 'positive' : 'negative'}`;
+        
+        document.getElementById('pnl-fees-paid').textContent = `$${totalFees.toFixed(2)}`;
+        document.getElementById('pnl-breakeven').textContent = `$${breakeven.toFixed(4)}`;
+        document.getElementById('pnl-2x').textContent = `$${target2x.toFixed(4)}`;
+        document.getElementById('pnl-5x').textContent = `$${target5x.toFixed(4)}`;
+        document.getElementById('pnl-10x').textContent = `$${target10x.toFixed(4)}`;
+    }
+}
+
+// Initialize Crypto Tools when DOM is ready
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if crypto-tools section exists
+    if (document.getElementById('crypto-tools')) {
+        window.cryptoTools = new CryptoTools();
+    }
+});
