@@ -1981,3 +1981,548 @@ section#market-data {
     margin-top: 20px;
   }
 }
+
+
+/* ==========================================
+   CRYPTO TOOLS SECTION STYLES
+   ========================================== */
+
+#crypto-tools {
+    margin-top: 3rem;
+}
+
+#crypto-tools h2 {
+    color: var(--primary-color);
+    margin-bottom: 0.5rem;
+}
+
+/* Section Description */
+.section-description {
+    color: var(--text-light);
+    opacity: 0.8;
+    margin-bottom: 2rem;
+    font-size: 1.1rem;
+}
+
+/* Tools Navigation Tabs */
+.tools-nav {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    background: var(--background-light);
+    padding: 0.75rem;
+    border-radius: var(--border-radius);
+    flex-wrap: wrap;
+    box-shadow: var(--card-shadow);
+}
+
+.tool-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.875rem 1.5rem;
+    background: transparent;
+    border: 2px solid transparent;
+    color: var(--text-light);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+.tool-tab:hover {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: var(--primary-color);
+    transform: none;
+}
+
+.tool-tab.active {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: #ffffff;
+    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+    border-color: transparent;
+}
+
+.tool-icon {
+    font-size: 1.3rem;
+}
+
+/* Tools Content Container */
+.tools-content {
+    background: var(--background-light);
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.tool-panel {
+    display: none;
+    padding: 2rem;
+    animation: fadeInTool 0.4s ease;
+}
+
+.tool-panel.active {
+    display: block;
+}
+
+@keyframes fadeInTool {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.tool-header {
+    margin-bottom: 2rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 2px solid rgba(59, 130, 246, 0.3);
+}
+
+.tool-header h3 {
+    font-size: 1.6rem;
+    color: var(--text-light);
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+}
+
+.tool-header p {
+    color: var(--text-light);
+    opacity: 0.7;
+    font-size: 1rem;
+}
+
+/* ==========================================
+   GAS FEE TRACKER STYLES
+   ========================================== */
+
+.gas-networks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.5rem;
+}
+
+.gas-card {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.8), rgba(30, 41, 59, 0.9));
+    border-radius: var(--border-radius);
+    padding: 1.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.gas-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+}
+
+.gas-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* Network-specific accent colors */
+.gas-card.ethereum::before { background: linear-gradient(90deg, #627EEA, #8B9FEF); }
+.gas-card.bsc::before { background: linear-gradient(90deg, #F3BA2F, #FFD666); }
+.gas-card.polygon::before { background: linear-gradient(90deg, #8247E5, #A66FFF); }
+.gas-card.arbitrum::before { background: linear-gradient(90deg, #28A0F0, #5BC0FF); }
+.gas-card.base::before { background: linear-gradient(90deg, #0052FF, #3380FF); }
+.gas-card.solana::before { background: linear-gradient(90deg, #14F195, #9945FF); }
+
+.gas-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.25rem;
+}
+
+.network-info {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.network-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2px;
+}
+
+.network-name {
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: #ffffff;
+}
+
+.network-status {
+    font-size: 0.85rem;
+    color: var(--secondary-color);
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+.gas-prices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.gas-tier {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.tier-label {
+    font-size: 0.9rem;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.tier-value {
+    font-weight: 700;
+    font-size: 1.05rem;
+    font-family: 'SF Mono', 'Monaco', monospace;
+}
+
+.tier-time {
+    font-size: 0.75rem;
+    color: #64748b;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+}
+
+.gas-tier.slow .tier-value { color: #fbbf24; }
+.gas-tier.standard .tier-value { color: #34d399; }
+.gas-tier.fast .tier-value { color: #f87171; }
+
+.gas-estimate {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.95rem;
+    color: #94a3b8;
+}
+
+.gas-estimate span:last-child {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.gas-refresh {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#gas-last-update {
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.refresh-btn {
+    padding: 0.6rem 1.25rem;
+    background: transparent;
+    border: 2px solid var(--primary-color);
+    color: var(--primary-color);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-weight: 600;
+}
+
+.refresh-btn:hover {
+    background: var(--primary-color);
+    color: #ffffff;
+    transform: none;
+}
+
+/* ==========================================
+   CALCULATOR COMMON STYLES
+   ========================================== */
+
+.calculator-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5rem;
+}
+
+@media (max-width: 900px) {
+    .calculator-container {
+        grid-template-columns: 1fr;
+    }
+}
+
+.calc-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.calc-inputs .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.calc-inputs .input-group label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+
+.calc-inputs .input-group input,
+.calc-inputs .input-group select {
+    padding: 0.9rem 1rem;
+    background: rgba(0, 0, 0, 0.3);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+}
+
+.calc-inputs .input-group input::placeholder {
+    color: #64748b;
+}
+
+.calc-inputs .input-group input:focus,
+.calc-inputs .input-group select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.calc-inputs .input-group select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+    background-size: 1.25rem;
+    padding-right: 2.5rem;
+}
+
+.calc-btn {
+    padding: 1rem 2rem;
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    border: none;
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.calc-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+}
+
+/* Results Styling */
+.calc-results {
+    background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.95));
+    border-radius: var(--border-radius);
+    padding: 1.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.calc-results h4 {
+    font-size: 1.15rem;
+    color: #ffffff;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid rgba(59, 130, 246, 0.3);
+    font-weight: 700;
+}
+
+.result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.result-row:last-of-type {
+    border-bottom: none;
+}
+
+.result-row span:first-child {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.result-value {
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: #ffffff;
+    font-family: 'SF Mono', 'Monaco', monospace;
+}
+
+.result-value.highlight {
+    color: var(--secondary-color);
+    font-size: 1.3rem;
+}
+
+.result-value.negative {
+    color: #f87171;
+}
+
+.result-value.positive {
+    color: #34d399;
+}
+
+/* Chart Containers */
+.il-chart-container,
+.dca-chart-container {
+    margin-top: 1.75rem;
+    height: 220px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+/* P&L Scenarios */
+.pnl-scenarios {
+    margin-top: 1.75rem;
+    padding-top: 1.25rem;
+    border-top: 2px solid rgba(59, 130, 246, 0.2);
+}
+
+.pnl-scenarios h5 {
+    font-size: 1rem;
+    color: #ffffff;
+    margin-bottom: 1rem;
+    font-weight: 700;
+}
+
+.scenario-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.6rem 0;
+    font-size: 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.scenario-row:last-child {
+    border-bottom: none;
+}
+
+.scenario-row span:first-child {
+    color: #64748b;
+}
+
+.scenario-row .result-value {
+    font-size: 0.95rem;
+    color: #fbbf24;
+}
+
+/* Tool Info Box */
+.tool-info {
+    margin-top: 2.5rem;
+    padding: 1.5rem;
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(52, 211, 153, 0.1));
+    border-radius: var(--border-radius);
+    border-left: 4px solid var(--primary-color);
+}
+
+.tool-info h4 {
+    color: var(--primary-color);
+    margin-bottom: 0.75rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.tool-info p {
+    color: #cbd5e1;
+    font-size: 0.95rem;
+    line-height: 1.7;
+}
+
+/* ==========================================
+   RESPONSIVE STYLES FOR CRYPTO TOOLS
+   ========================================== */
+
+@media (max-width: 768px) {
+    .tools-nav {
+        justify-content: center;
+    }
+    
+    .tool-tab {
+        flex: 1 1 calc(50% - 0.5rem);
+        justify-content: center;
+        padding: 0.75rem 0.5rem;
+        font-size: 0.85rem;
+    }
+    
+    .tool-tab .tool-icon {
+        font-size: 1.1rem;
+    }
+    
+    .tool-panel {
+        padding: 1.25rem;
+    }
+    
+    .gas-networks-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .gas-tier {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    
+    .tier-time {
+        flex-basis: 100%;
+        text-align: center;
+        margin-top: 0.25rem;
+    }
+    
+    .calculator-container {
+        gap: 1.5rem;
+    }
+    
+    .calc-results {
+        padding: 1.25rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .tool-tab {
+        flex: 1 1 100%;
+    }
+    
+    .tool-header h3 {
+        font-size: 1.3rem;
+    }
+    
+    .result-value.highlight {
+        font-size: 1.15rem;
+    }
+}
