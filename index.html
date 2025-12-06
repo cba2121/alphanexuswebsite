@@ -47,6 +47,7 @@
                 <a href="#market-data">Market Overview</a>
                 <a href="#opportunities">Latest Opportunities</a>
                 <a href="#portfolio">Portfolio Tracker</a>
+                <a href="#crypto-tools">Crypto Tools</a>
             </nav>
             <div class="theme-toggle">
                 <button id="themeToggle" class="theme-btn">
@@ -301,6 +302,442 @@
         </form>
     </div>
 </div>
+</section>
+
+<!-- Crypto Tools Section -->
+<section id="crypto-tools">
+    <h2>Crypto Tools</h2>
+    <p class="section-description">Essential calculators and trackers for your crypto journey</p>
+    
+    <!-- Tools Navigation -->
+    <div class="tools-nav">
+        <button class="tool-tab active" data-tool="gas-tracker">
+            <span class="tool-icon">⛽</span>
+            Gas Tracker
+        </button>
+        <button class="tool-tab" data-tool="il-calculator">
+            <span class="tool-icon">📊</span>
+            IL Calculator
+        </button>
+        <button class="tool-tab" data-tool="dca-calculator">
+            <span class="tool-icon">📈</span>
+            DCA Calculator
+        </button>
+        <button class="tool-tab" data-tool="pnl-calculator">
+            <span class="tool-icon">💰</span>
+            P/L Calculator
+        </button>
+    </div>
+    
+    <!-- Tools Content Container -->
+    <div class="tools-content">
+        
+        <!-- Gas Fee Tracker -->
+        <div class="tool-panel active" id="gas-tracker">
+            <div class="tool-header">
+                <h3>Gas Fee Tracker</h3>
+                <p>Real-time gas prices across major networks</p>
+            </div>
+            <div class="gas-networks-grid">
+                <!-- Ethereum -->
+                <div class="gas-card ethereum">
+                    <div class="gas-card-header">
+                        <div class="network-info">
+                            <img src="https://cryptologos.cc/logos/ethereum-eth-logo.png" alt="ETH" class="network-logo">
+                            <span class="network-name">Ethereum</span>
+                        </div>
+                        <span class="network-status" id="eth-status">●</span>
+                    </div>
+                    <div class="gas-prices">
+                        <div class="gas-tier slow">
+                            <span class="tier-label">🐢 Slow</span>
+                            <span class="tier-value" id="eth-slow">-- Gwei</span>
+                            <span class="tier-time">~10 min</span>
+                        </div>
+                        <div class="gas-tier standard">
+                            <span class="tier-label">🚗 Standard</span>
+                            <span class="tier-value" id="eth-standard">-- Gwei</span>
+                            <span class="tier-time">~3 min</span>
+                        </div>
+                        <div class="gas-tier fast">
+                            <span class="tier-label">🚀 Fast</span>
+                            <span class="tier-value" id="eth-fast">-- Gwei</span>
+                            <span class="tier-time">~30 sec</span>
+                        </div>
+                    </div>
+                    <div class="gas-estimate">
+                        <span>ETH Transfer: </span>
+                        <span id="eth-transfer-cost">$--</span>
+                    </div>
+                </div>
+                
+                <!-- BSC -->
+                <div class="gas-card bsc">
+                    <div class="gas-card-header">
+                        <div class="network-info">
+                            <img src="https://cryptologos.cc/logos/bnb-bnb-logo.png" alt="BNB" class="network-logo">
+                            <span class="network-name">BNB Chain</span>
+                        </div>
+                        <span class="network-status" id="bsc-status">●</span>
+                    </div>
+                    <div class="gas-prices">
+                        <div class="gas-tier slow">
+                            <span class="tier-label">🐢 Slow</span>
+                            <span class="tier-value" id="bsc-slow">-- Gwei</span>
+                            <span class="tier-time">~10 min</span>
+                        </div>
+                        <div class="gas-tier standard">
+                            <span class="tier-label">🚗 Standard</span>
+                            <span class="tier-value" id="bsc-standard">-- Gwei</span>
+                            <span class="tier-time">~3 min</span>
+                        </div>
+                        <div class="gas-tier fast">
+                            <span class="tier-label">🚀 Fast</span>
+                            <span class="tier-value" id="bsc-fast">-- Gwei</span>
+                            <span class="tier-time">~30 sec</span>
+                        </div>
+                    </div>
+                    <div class="gas-estimate">
+                        <span>BNB Transfer: </span>
+                        <span id="bsc-transfer-cost">$--</span>
+                    </div>
+                </div>
+                
+                <!-- Polygon -->
+                <div class="gas-card polygon">
+                    <div class="gas-card-header">
+                        <div class="network-info">
+                            <img src="https://cryptologos.cc/logos/polygon-matic-logo.png" alt="MATIC" class="network-logo">
+                            <span class="network-name">Polygon</span>
+                        </div>
+                        <span class="network-status" id="polygon-status">●</span>
+                    </div>
+                    <div class="gas-prices">
+                        <div class="gas-tier slow">
+                            <span class="tier-label">🐢 Slow</span>
+                            <span class="tier-value" id="polygon-slow">-- Gwei</span>
+                            <span class="tier-time">~10 min</span>
+                        </div>
+                        <div class="gas-tier standard">
+                            <span class="tier-label">🚗 Standard</span>
+                            <span class="tier-value" id="polygon-standard">-- Gwei</span>
+                            <span class="tier-time">~3 min</span>
+                        </div>
+                        <div class="gas-tier fast">
+                            <span class="tier-label">🚀 Fast</span>
+                            <span class="tier-value" id="polygon-fast">-- Gwei</span>
+                            <span class="tier-time">~30 sec</span>
+                        </div>
+                    </div>
+                    <div class="gas-estimate">
+                        <span>MATIC Transfer: </span>
+                        <span id="polygon-transfer-cost">$--</span>
+                    </div>
+                </div>
+                
+                <!-- Arbitrum -->
+                <div class="gas-card arbitrum">
+                    <div class="gas-card-header">
+                        <div class="network-info">
+                            <img src="https://cryptologos.cc/logos/arbitrum-arb-logo.png" alt="ARB" class="network-logo">
+                            <span class="network-name">Arbitrum</span>
+                        </div>
+                        <span class="network-status" id="arbitrum-status">●</span>
+                    </div>
+                    <div class="gas-prices">
+                        <div class="gas-tier slow">
+                            <span class="tier-label">🐢 Slow</span>
+                            <span class="tier-value" id="arbitrum-slow">-- Gwei</span>
+                            <span class="tier-time">~10 min</span>
+                        </div>
+                        <div class="gas-tier standard">
+                            <span class="tier-label">🚗 Standard</span>
+                            <span class="tier-value" id="arbitrum-standard">-- Gwei</span>
+                            <span class="tier-time">~3 min</span>
+                        </div>
+                        <div class="gas-tier fast">
+                            <span class="tier-label">🚀 Fast</span>
+                            <span class="tier-value" id="arbitrum-fast">-- Gwei</span>
+                            <span class="tier-time">~30 sec</span>
+                        </div>
+                    </div>
+                    <div class="gas-estimate">
+                        <span>ETH Transfer: </span>
+                        <span id="arbitrum-transfer-cost">$--</span>
+                    </div>
+                </div>
+                
+                <!-- Base -->
+                <div class="gas-card base">
+                    <div class="gas-card-header">
+                        <div class="network-info">
+                            <img src="https://avatars.githubusercontent.com/u/108554348?s=200&v=4" alt="BASE" class="network-logo">
+                            <span class="network-name">Base</span>
+                        </div>
+                        <span class="network-status" id="base-status">●</span>
+                    </div>
+                    <div class="gas-prices">
+                        <div class="gas-tier slow">
+                            <span class="tier-label">🐢 Slow</span>
+                            <span class="tier-value" id="base-slow">-- Gwei</span>
+                            <span class="tier-time">~10 min</span>
+                        </div>
+                        <div class="gas-tier standard">
+                            <span class="tier-label">🚗 Standard</span>
+                            <span class="tier-value" id="base-standard">-- Gwei</span>
+                            <span class="tier-time">~3 min</span>
+                        </div>
+                        <div class="gas-tier fast">
+                            <span class="tier-label">🚀 Fast</span>
+                            <span class="tier-value" id="base-fast">-- Gwei</span>
+                            <span class="tier-time">~30 sec</span>
+                        </div>
+                    </div>
+                    <div class="gas-estimate">
+                        <span>ETH Transfer: </span>
+                        <span id="base-transfer-cost">$--</span>
+                    </div>
+                </div>
+                
+                <!-- Solana -->
+                <div class="gas-card solana">
+                    <div class="gas-card-header">
+                        <div class="network-info">
+                            <img src="https://cryptologos.cc/logos/solana-sol-logo.png" alt="SOL" class="network-logo">
+                            <span class="network-name">Solana</span>
+                        </div>
+                        <span class="network-status" id="solana-status">●</span>
+                    </div>
+                    <div class="gas-prices solana-fees">
+                        <div class="gas-tier standard">
+                            <span class="tier-label">💸 Base Fee</span>
+                            <span class="tier-value" id="solana-base">-- SOL</span>
+                            <span class="tier-time">~0.4 sec</span>
+                        </div>
+                        <div class="gas-tier fast">
+                            <span class="tier-label">⚡ Priority</span>
+                            <span class="tier-value" id="solana-priority">-- SOL</span>
+                            <span class="tier-time">Instant</span>
+                        </div>
+                    </div>
+                    <div class="gas-estimate">
+                        <span>SOL Transfer: </span>
+                        <span id="solana-transfer-cost">$--</span>
+                    </div>
+                </div>
+            </div>
+            <div class="gas-refresh">
+                <span id="gas-last-update">Last updated: --</span>
+                <button id="refresh-gas" class="refresh-btn">🔄 Refresh</button>
+            </div>
+        </div>
+        
+        <!-- Impermanent Loss Calculator -->
+        <div class="tool-panel" id="il-calculator">
+            <div class="tool-header">
+                <h3>Impermanent Loss Calculator</h3>
+                <p>Calculate potential IL when providing liquidity</p>
+            </div>
+            <div class="calculator-container">
+                <div class="calc-inputs">
+                    <div class="input-group">
+                        <label for="il-token1">Token A Name</label>
+                        <input type="text" id="il-token1" placeholder="e.g., ETH" value="ETH">
+                    </div>
+                    <div class="input-group">
+                        <label for="il-token2">Token B Name</label>
+                        <input type="text" id="il-token2" placeholder="e.g., USDC" value="USDC">
+                    </div>
+                    <div class="input-group">
+                        <label for="il-initial-price">Initial Price Ratio (A/B)</label>
+                        <input type="number" id="il-initial-price" placeholder="e.g., 2000" value="2000" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="il-current-price">Current Price Ratio (A/B)</label>
+                        <input type="number" id="il-current-price" placeholder="e.g., 2500" value="2500" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="il-investment">Total Investment (USD)</label>
+                        <input type="number" id="il-investment" placeholder="e.g., 1000" value="1000" step="any">
+                    </div>
+                    <button id="calculate-il" class="calc-btn">Calculate IL</button>
+                </div>
+                <div class="calc-results il-results">
+                    <h4>Results</h4>
+                    <div class="result-row">
+                        <span>Price Change:</span>
+                        <span id="il-price-change" class="result-value">--%</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Impermanent Loss:</span>
+                        <span id="il-percentage" class="result-value highlight">--%</span>
+                    </div>
+                    <div class="result-row">
+                        <span>IL in USD:</span>
+                        <span id="il-usd" class="result-value">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Value if HODL:</span>
+                        <span id="il-hodl-value" class="result-value">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Value in LP:</span>
+                        <span id="il-lp-value" class="result-value">$--</span>
+                    </div>
+                    <div class="il-chart-container">
+                        <canvas id="il-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="tool-info">
+                <h4>📚 What is Impermanent Loss?</h4>
+                <p>Impermanent Loss occurs when the price ratio of tokens in a liquidity pool changes compared to when you deposited them. The bigger the change, the more IL you experience. It's called "impermanent" because if prices return to the original ratio, the loss disappears.</p>
+            </div>
+        </div>
+        
+        <!-- DCA Calculator -->
+        <div class="tool-panel" id="dca-calculator">
+            <div class="tool-header">
+                <h3>DCA Calculator</h3>
+                <p>Plan your Dollar Cost Averaging strategy</p>
+            </div>
+            <div class="calculator-container">
+                <div class="calc-inputs">
+                    <div class="input-group">
+                        <label for="dca-investment">Investment per Period ($)</label>
+                        <input type="number" id="dca-investment" placeholder="e.g., 100" value="100" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="dca-frequency">Investment Frequency</label>
+                        <select id="dca-frequency">
+                            <option value="daily">Daily</option>
+                            <option value="weekly" selected>Weekly</option>
+                            <option value="biweekly">Bi-weekly</option>
+                            <option value="monthly">Monthly</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label for="dca-duration">Duration (Months)</label>
+                        <input type="number" id="dca-duration" placeholder="e.g., 12" value="12" min="1" max="120">
+                    </div>
+                    <div class="input-group">
+                        <label for="dca-expected-return">Expected Annual Return (%)</label>
+                        <input type="number" id="dca-expected-return" placeholder="e.g., 50" value="50" step="any">
+                    </div>
+                    <button id="calculate-dca" class="calc-btn">Calculate DCA</button>
+                </div>
+                <div class="calc-results dca-results">
+                    <h4>Projection Results</h4>
+                    <div class="result-row">
+                        <span>Total Invested:</span>
+                        <span id="dca-total-invested" class="result-value">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Projected Value:</span>
+                        <span id="dca-projected-value" class="result-value highlight">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Total Profit:</span>
+                        <span id="dca-profit" class="result-value">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>ROI:</span>
+                        <span id="dca-roi" class="result-value">--%</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Number of Purchases:</span>
+                        <span id="dca-purchases" class="result-value">--</span>
+                    </div>
+                    <div class="dca-chart-container">
+                        <canvas id="dca-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="tool-info">
+                <h4>📚 What is DCA?</h4>
+                <p>Dollar Cost Averaging (DCA) is an investment strategy where you invest a fixed amount at regular intervals, regardless of price. This reduces the impact of volatility and eliminates the need to time the market. It's especially popular in crypto due to high price volatility.</p>
+            </div>
+        </div>
+        
+        <!-- Profit/Loss Calculator -->
+        <div class="tool-panel" id="pnl-calculator">
+            <div class="tool-header">
+                <h3>Profit/Loss Calculator</h3>
+                <p>Calculate your trading profits and losses</p>
+            </div>
+            <div class="calculator-container">
+                <div class="calc-inputs">
+                    <div class="input-group">
+                        <label for="pnl-buy-price">Buy Price ($)</label>
+                        <input type="number" id="pnl-buy-price" placeholder="e.g., 100" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="pnl-sell-price">Sell Price ($)</label>
+                        <input type="number" id="pnl-sell-price" placeholder="e.g., 150" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="pnl-quantity">Quantity</label>
+                        <input type="number" id="pnl-quantity" placeholder="e.g., 10" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="pnl-investment">Or Total Investment ($)</label>
+                        <input type="number" id="pnl-investment" placeholder="e.g., 1000" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label for="pnl-fee">Trading Fee (%)</label>
+                        <input type="number" id="pnl-fee" placeholder="e.g., 0.1" value="0.1" step="any">
+                    </div>
+                    <button id="calculate-pnl" class="calc-btn">Calculate P/L</button>
+                </div>
+                <div class="calc-results pnl-results">
+                    <h4>Trade Results</h4>
+                    <div class="result-row">
+                        <span>Total Cost (with fees):</span>
+                        <span id="pnl-total-cost" class="result-value">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Total Revenue (after fees):</span>
+                        <span id="pnl-revenue" class="result-value">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Profit/Loss:</span>
+                        <span id="pnl-result" class="result-value highlight">$--</span>
+                    </div>
+                    <div class="result-row">
+                        <span>ROI:</span>
+                        <span id="pnl-roi" class="result-value">--%</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Total Fees Paid:</span>
+                        <span id="pnl-fees-paid" class="result-value">$--</span>
+                    </div>
+                    <div class="pnl-scenarios">
+                        <h5>Break-even & Target Prices</h5>
+                        <div class="scenario-row">
+                            <span>Break-even Price:</span>
+                            <span id="pnl-breakeven" class="result-value">$--</span>
+                        </div>
+                        <div class="scenario-row">
+                            <span>2x Target:</span>
+                            <span id="pnl-2x" class="result-value">$--</span>
+                        </div>
+                        <div class="scenario-row">
+                            <span>5x Target:</span>
+                            <span id="pnl-5x" class="result-value">$--</span>
+                        </div>
+                        <div class="scenario-row">
+                            <span>10x Target:</span>
+                            <span id="pnl-10x" class="result-value">$--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tool-info">
+                <h4>📚 Trading Tips</h4>
+                <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and stop-losses before entering a trade.</p>
+            </div>
+        </div>
+    </div>
 </section>
     </main>
 
