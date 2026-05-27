@@ -1,3 +1,17 @@
+// ============================================================
+// CoinPaprika API — ücretsiz, key gereksiz, CORS açık
+// ============================================================
+async function cpFetch(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`CoinPaprika error: ${response.status}`);
+    return response.json();
+}
+
+// Coin logo helper
+function coinLogo(id) {
+    return `https://static.coinpaprika.com/coin/${id}/logo.png`;
+}
+
 // Modal elements
 const modal = document.getElementById("postModal");
 const modalTitle = document.getElementById("modalTitle");
@@ -142,7 +156,7 @@ class MarketOverview {
     constructor() {
         // Configuration
         this.config = {
-            apiBase: '/api/crypto/coinmarketcap', // Bu satırı değiştirin
+            apiBase: 'https://api.coinpaprika.com/v1',
             perPage: 15,
             currentPage: 1,
             totalPages: 5,
@@ -361,195 +375,78 @@ class MarketOverview {
 
     async loadGlobalMarketData() {
         try {
-            const response = await fetch(`${this.config.apiBase}?endpoint=global-metrics/quotes/latest`);
-            if (!response.ok) {
-                throw new Error('Failed to fetch global market data');
-            }
+            const data = await cpFetch(`${this.config.apiBase}/global`);
 
-            const data = await response.json();
-
-            // CoinMarketCap veri yapısı farklı olduğu için erişim şeklimizi değiştiriyoruz
-            const globalData = data.data;
-
-            // Update DOM elements
-            if (this.btcDominanceEl) {
-                this.btcDominanceEl.textContent = globalData.btc_dominance.toFixed(1) + '%';
-            }
-
-            // Format market cap in billions or trillions
-            const mcapInUsd = globalData.quote.USD.total_market_cap;
-            if (this.globalMcapEl) {
-                this.globalMcapEl.textContent = this.formatLargeNumber(mcapInUsd);
-            }
-
-            // Format volume in billions
-            const volumeInUsd = globalData.quote.USD.total_volume_24h;
-            if (this.globalVolumeEl) {
-                this.globalVolumeEl.textContent = this.formatLargeNumber(volumeInUsd);
-            }
+            if (this.btcDominanceEl)
+                this.btcDominanceEl.textContent = (data.bitcoin_dominance_percentage || 0).toFixed(1) + '%';
+            if (this.globalMcapEl)
+                this.globalMcapEl.textContent = this.formatLargeNumber(data.market_cap_usd || 0);
+            if (this.globalVolumeEl)
+                this.globalVolumeEl.textContent = this.formatLargeNumber(data.volume_24h_usd || 0);
 
         } catch (error) {
             console.error('Error loading global market data:', error);
-            // Set fallback values
             if (this.btcDominanceEl) this.btcDominanceEl.textContent = '---%';
-            if (this.globalMcapEl) this.globalMcapEl.textContent = '$---B';
+            if (this.globalMcapEl)   this.globalMcapEl.textContent   = '$---B';
             if (this.globalVolumeEl) this.globalVolumeEl.textContent = '$---B';
         }
     }
 
     async loadMarketData() {
         if (!this.marketTableBody || !this.marketLoading) return;
-
         try {
-            // Show loading state
             this.showLoading(true);
-
-            // CoinMarketCap'in endpoint'i için parametreleri düzenleyelim
-            let endpoint = 'cryptocurrency/listings/latest';
-            let params = {
-                start: (this.config.currentPage - 1) * this.config.perPage + 1,
-                limit: this.config.perPage,
-                convert: 'USD'
-            };
-
-            // Sıralama parametrelerini ayarla
-            if (this.marketSortSelect?.value) {
-                // sort_dir parametresini doğru şekilde ayarla
-                const sortValue = this.marketSortSelect.value;
-                if (sortValue.includes('desc')) {
-                    params.sort = sortValue.replace('_desc', '');
-                    params.sort_dir = 'desc';
-                } else if (sortValue.includes('asc')) {
-                    params.sort = sortValue.replace('_asc', '');
-                    params.sort_dir = 'asc';
-                } else {
-                    params.sort = 'market_cap';
-                    params.sort_dir = 'desc';
-                }
-            } else {
-                params.sort = 'market_cap';
-                params.sort_dir = 'desc';
-            }
-
-            // Arama parametresi - BURASI ÖNEMLİ
             const searchTerm = this.marketSearchInput?.value.trim();
+            const limit = this.config.perPage;
 
+            // CoinPaprika top 250 ticker
+            let allData = await cpFetch(`${this.config.apiBase}/tickers?limit=250`);
+            if (!Array.isArray(allData)) throw new Error('Unexpected API response format');
+
+            let data;
             if (searchTerm) {
-                // CoinMarketCap'te doğrudan arama parametresi yok, bu yüzden daha fazla 
-                // veri çekip istemci tarafında filtreleme yapacağız
-                params.limit = 100; // Daha fazla sonuç çek
-
-                // API çağrısını yap
-                const queryString = Object.entries(params)
-                    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-                    .join('&');
-
-                const response = await fetch(`${this.config.apiBase}?endpoint=${endpoint}&${queryString}`);
-
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch market data: ${response.status} ${response.statusText}`);
-                }
-
-                const result = await response.json();
-
-                if (!result.data) {
-                    throw new Error('API response does not contain data');
-                }
-
-                // İstemci tarafında arama filtresi uygula
-                let data = Array.isArray(result.data) ? result.data : Object.values(result.data);
-
-                // Arama terimini kullanarak filtreleme yap
-                const filteredData = data.filter(coin =>
-                    coin.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    coin.symbol.toLowerCase().includes(searchTerm.toLowerCase())
+                const filtered = allData.filter(c =>
+                    c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    c.symbol.toLowerCase().includes(searchTerm.toLowerCase())
                 );
-
-                // Sayfalama bilgisini güncelle
-                this.config.totalPages = Math.ceil(filteredData.length / this.config.perPage);
-
-                // Mevcut sayfa için sonuçları al
-                const start = (this.config.currentPage - 1) * this.config.perPage;
-                const end = start + this.config.perPage;
-                const paginatedData = filteredData.slice(start, end);
-
-                // CoinMarketCap verisini uygulama formatına dönüştür
-                this.marketData = paginatedData.map(coin => ({
-                    id: coin.slug || coin.id.toString(),
-                    name: coin.name,
-                    symbol: coin.symbol,
-                    current_price: coin.quote?.USD?.price || 0,
-                    price_change_percentage_24h: coin.quote?.USD?.percent_change_24h || 0,
-                    market_cap: coin.quote?.USD?.market_cap || 0,
-                    image: `https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png`,
-                    sparkline_in_7d: {
-                        price: []  // CoinMarketCap'te varsayılan olarak sparkline verisi yok
-                    }
-                }));
+                this.config.totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+                const start = (this.config.currentPage - 1) * limit;
+                data = filtered.slice(start, start + limit);
             } else {
-                // Normal listeyi getir (arama yoksa)
-                const queryString = Object.entries(params)
-                    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-                    .join('&');
-
-                const response = await fetch(`${this.config.apiBase}?endpoint=${endpoint}&${queryString}`);
-
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch market data: ${response.status} ${response.statusText}`);
-                }
-
-                const result = await response.json();
-
-                if (!result.data) {
-                    throw new Error('API response does not contain data');
-                }
-
-                let data = Array.isArray(result.data) ? result.data : Object.values(result.data);
-
-                // CoinMarketCap verisini uygulama formatına dönüştür
-                this.marketData = data.map(coin => ({
-                    id: coin.slug || coin.id.toString(),
-                    name: coin.name,
-                    symbol: coin.symbol,
-                    current_price: coin.quote?.USD?.price || 0,
-                    price_change_percentage_24h: coin.quote?.USD?.percent_change_24h || 0,
-                    market_cap: coin.quote?.USD?.market_cap || 0,
-                    image: `https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png`,
-                    sparkline_in_7d: {
-                        price: []
-                    }
-                }));
-
-                // Sayfalama bilgisini güncelle
-                if (result.status && result.status.total_count) {
-                    this.config.totalPages = Math.ceil(result.status.total_count / this.config.perPage);
-                }
+                this.config.totalPages = Math.ceil(allData.length / limit);
+                const start = (this.config.currentPage - 1) * limit;
+                data = allData.slice(start, start + limit);
             }
 
-            // Update the UI
+            this.marketData = data.map(coin => ({
+                id:     coin.id,
+                name:   coin.name,
+                symbol: coin.symbol.toUpperCase(),
+                current_price: coin.quotes?.USD?.price || 0,
+                price_change_percentage_24h: coin.quotes?.USD?.percent_change_24h || 0,
+                market_cap: coin.quotes?.USD?.market_cap || 0,
+                image: coinLogo(coin.id),
+                sparkline_in_7d: { price: [] }
+            }));
+
             this.renderMarketTable();
             this.updatePagination();
-
-            // Hide loading state
             this.showLoading(false);
 
         } catch (error) {
             console.error('Error loading market data:', error);
             this.showLoading(false);
-
             if (this.marketTableBody) {
                 this.marketTableBody.innerHTML = `
-                <tr>
-                    <td colspan="7" class="text-center">
-                        <p>Error loading market data. Please try again later.</p>
-                        <p>Details: ${error.message}</p>
-                    </td>
-                </tr>
-            `;
+                <tr><td colspan="7" class="text-center">
+                    <p>Error loading market data. Please try again later.</p>
+                    <p>Details: ${error.message}</p>
+                </td></tr>`;
             }
         }
     }
-    async loadFearGreedIndex() {
+
+async loadFearGreedIndex() {
         if (!this.fearGreedValueEl || !this.fearGreedLabelEl) return;
 
         try {
@@ -580,27 +477,27 @@ class MarketOverview {
         }
     }
 
-    // MarketOverview sınıfı içinde, diğer metodların arasına ekleyin
-    // Örneğin loadFearGreedHistory ve updatePagination metodları arasına
-
     async loadTopGainersLosers() {
         try {
-            // Top Gainers için - Son 24 saatte en çok artanlar
-            const gainersResponse = await fetch(`${this.config.apiBase}?endpoint=cryptocurrency/listings/latest&limit=5&sort=percent_change_24h&sort_dir=desc&convert=USD`);
+            const data = await cpFetch(`${this.config.apiBase}/tickers?limit=100`);
 
-            // Top Losers için - Son 24 saatte en çok düşenler
-            const losersResponse = await fetch(`${this.config.apiBase}?endpoint=cryptocurrency/listings/latest&limit=5&sort=percent_change_24h&sort_dir=asc&convert=USD`);
+            const toCard = c => ({
+                name:   c.name,
+                symbol: c.symbol.toUpperCase(),
+                image:  coinLogo(c.id),
+                current_price: c.quotes?.USD?.price || 0,
+                price_change_percentage_24h: c.quotes?.USD?.percent_change_24h || 0
+            });
 
-            if (!gainersResponse.ok || !losersResponse.ok) {
-                throw new Error('Failed to fetch top gainers/losers data');
-            }
+            const gainers = [...data]
+                .sort((a, b) => (b.quotes?.USD?.percent_change_24h || 0) - (a.quotes?.USD?.percent_change_24h || 0))
+                .slice(0, 5).map(toCard);
+            const losers = [...data]
+                .sort((a, b) => (a.quotes?.USD?.percent_change_24h || 0) - (b.quotes?.USD?.percent_change_24h || 0))
+                .slice(0, 5).map(toCard);
 
-            const gainersData = await gainersResponse.json();
-            const losersData = await losersResponse.json();
-
-            // UI'ı güncelle
-            this.renderTopGainers(gainersData.data);
-            this.renderTopLosers(losersData.data);
+            this.renderTopGainers(gainers);
+            this.renderTopLosers(losers);
         } catch (error) {
             console.error('Error loading top gainers/losers:', error);
             this.renderErrorMessage('top-gainers-list');
@@ -612,23 +509,21 @@ class MarketOverview {
         const container = document.getElementById('top-gainers-list');
         if (!container) return;
 
-        // İçeriği temizle
         container.innerHTML = '';
 
-        // Her bir coin için öğe oluştur
         data.forEach(coin => {
-            const percentChange = coin.quote.USD.percent_change_24h;
-            const priceUsd = coin.quote.USD.price;
+            const percentChange = coin.price_change_percentage_24h || 0;
+            const priceUsd = coin.current_price || 0;
 
             const coinItem = document.createElement('div');
             coinItem.className = 'coin-item';
 
             coinItem.innerHTML = `
             <div class="coin-info">
-                <img src="https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png" alt="${coin.name}" class="coin-logo-small">
+                <img src="${coin.image}" alt="${coin.name}" class="coin-logo-small">
                 <div>
                     <span class="coin-name-small">${coin.name}</span>
-                    <span class="coin-symbol-small">${coin.symbol}</span>
+                    <span class="coin-symbol-small">${coin.symbol.toUpperCase()}</span>
                 </div>
             </div>
             <div class="coin-data">
@@ -645,23 +540,21 @@ class MarketOverview {
         const container = document.getElementById('top-losers-list');
         if (!container) return;
 
-        // İçeriği temizle
         container.innerHTML = '';
 
-        // Her bir coin için öğe oluştur
         data.forEach(coin => {
-            const percentChange = coin.quote.USD.percent_change_24h;
-            const priceUsd = coin.quote.USD.price;
+            const percentChange = coin.price_change_percentage_24h || 0;
+            const priceUsd = coin.current_price || 0;
 
             const coinItem = document.createElement('div');
             coinItem.className = 'coin-item';
 
             coinItem.innerHTML = `
             <div class="coin-info">
-                <img src="https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png" alt="${coin.name}" class="coin-logo-small">
+                <img src="${coin.image}" alt="${coin.name}" class="coin-logo-small">
                 <div>
                     <span class="coin-name-small">${coin.name}</span>
-                    <span class="coin-symbol-small">${coin.symbol}</span>
+                    <span class="coin-symbol-small">${coin.symbol.toUpperCase()}</span>
                 </div>
             </div>
             <div class="coin-data">
@@ -684,6 +577,7 @@ class MarketOverview {
         </div>
     `;
     }
+
     async loadFearGreedHistory() {
         try {
             // Alternatif API'yi 30 günlük veri için sorgula
@@ -824,8 +718,7 @@ class MarketOverview {
     generateMarketInsights() {
         if (!this.marketInsightsContainer) return;
 
-        // This would ideally be generated based on real market data analysis
-        // For now, we'll use static demo insights
+        // Demo insights
         const insights = [
             {
                 icon: '📈',
@@ -871,7 +764,6 @@ class MarketOverview {
 
     // Event Handlers
     handleViewChange(view) {
-        // Update active state in UI
         this.viewOptions.forEach(option => {
             if (option.dataset.view === view) {
                 option.classList.add('active');
@@ -880,13 +772,8 @@ class MarketOverview {
             }
         });
 
-        // Update current view
         this.config.currentView = view;
-
-        // Reset to page 1
         this.config.currentPage = 1;
-
-        // Reload market data for this view
         this.loadMarketData();
     }
 
@@ -896,7 +783,6 @@ class MarketOverview {
     }
 
     handleTimeframeChange(timeframe) {
-        // Update active state in UI
         this.timeframeButtons.forEach(button => {
             if (button.dataset.timeframe === timeframe) {
                 button.classList.add('active');
@@ -905,23 +791,16 @@ class MarketOverview {
             }
         });
 
-        // Update current timeframe
         this.config.currentTimeframe = timeframe;
-
-        // Reinitialize widget
         this.initializeTradingViewWidget();
     }
 
     handleMarketSearch() {
-        // Reset to page 1 when searching
         this.config.currentPage = 1;
-
-        // Reload data with search filter
         this.loadMarketData();
     }
 
     handleMarketSort() {
-        // Reload data with new sort order
         this.loadMarketData();
     }
 
@@ -931,32 +810,23 @@ class MarketOverview {
     }
 
     handleAddToPortfolio(coinId) {
-        // Find the coin data
         const coin = this.marketData.find(c => c.id === coinId);
 
         if (coin) {
-            // Check if portfolioManager exists (from your original code)
             if (window.portfolioManager) {
-                // Show add asset modal and pre-fill data
                 const modal = document.getElementById('addAssetModal');
                 const coinSearchInput = document.getElementById('coinSearch');
 
                 if (modal && coinSearchInput) {
-                    // Pre-fill search field
                     coinSearchInput.value = `${coin.name} (${coin.symbol.toUpperCase()})`;
 
-                    // Set selectedCoin (as in your original portfolioManager)
                     const selectedCoin = {
                         id: coin.id,
                         name: coin.name,
                         symbol: coin.symbol
                     };
 
-                    // We need to make the selectedCoin globally available 
-                    // This should connect with your existing portfolio code
                     window.portfolioManager.selectedCoin = selectedCoin;
-
-                    // Show the modal
                     modal.style.display = 'block';
                 }
             } else {
@@ -968,18 +838,15 @@ class MarketOverview {
     // Utility Methods
     formatNumber(num) {
         if (num === null || num === undefined) return '0.00';
-
-        // For small numbers (less than 1)
         if (num < 1) {
             return num.toFixed(6);
         }
-
-        // For larger numbers, format with commas and 2 decimal places
         return num.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
     }
+
     formatLargeNumber(num) {
         if (num === null || num === undefined) return '$0';
 
@@ -1011,32 +878,26 @@ class MarketOverview {
     }
 
     createMiniChartSvg(data, isPositive) {
-        // If no data, return empty SVG
         if (!data || data.length === 0) {
             return '<div class="mini-chart">No data</div>';
         }
 
-        // Scale down the data to fit in the SVG
         const width = 80;
         const height = 30;
         const padding = 2;
 
-        // Normalize data to fit in the SVG
         const minValue = Math.min(...data);
         const maxValue = Math.max(...data);
         const range = maxValue - minValue;
 
-        // Create the path data
         const pathData = data.map((value, index) => {
             const x = (index / (data.length - 1)) * (width - 2 * padding) + padding;
             const y = height - padding - ((value - minValue) / range) * (height - 2 * padding);
             return `${index === 0 ? 'M' : 'L'}${x},${y}`;
         }).join(' ');
 
-        // Color for the line based on positive or negative change
         const lineColor = isPositive ? 'var(--secondary-color)' : '#ef4444';
 
-        // Create SVG html
         return `
             <svg width="${width}" height="${height}" class="mini-chart">
                 <path d="${pathData}" stroke="${lineColor}" stroke-width="1.5" fill="none" />
@@ -1045,7 +906,6 @@ class MarketOverview {
     }
 
     generateMockFearGreedHistory(days) {
-        // Generate mock data for demo purposes
         const history = [];
         const today = new Date();
 
@@ -1053,13 +913,10 @@ class MarketOverview {
             const date = new Date(today);
             date.setDate(today.getDate() - i);
 
-            // Generate a somewhat realistic pattern
-            // Starting with current value and varying within a reasonable range
-            const baseValue = 45; // Neutral
+            const baseValue = 45;
             const variation = Math.sin(i * 0.3) * 20 + Math.random() * 10 - 5;
             let value = Math.round(baseValue + variation);
 
-            // Ensure value is within 0-100 range
             value = Math.max(0, Math.min(100, value));
 
             history.push({
@@ -1083,7 +940,6 @@ class MarketOverview {
 // Portfolio Management
 class PortfolioManager {
     constructor() {
-        // Singleton pattern implementation
         if (window.portfolioManagerInstance) {
             return window.portfolioManagerInstance;
         }
@@ -1092,19 +948,18 @@ class PortfolioManager {
         this.transactions = JSON.parse(localStorage.getItem('transactions')) || [];
         this.prices = {};
         this.charts = {};
-        this.selectedCoin = null;  // Add selectedCoin property for integration with MarketOverview
+        this.selectedCoin = null;
 
-        // Initialize with a slight delay to ensure DOM is ready
         setTimeout(() => {
             this.initializeUI();
             this.setupEventListeners();
+            this.setupTransactionFilters();
             this.initializeCharts();
             this.refreshPrices();
 
-            // Her 1 dakikada bir fiyatları güncelle
             setInterval(() => {
                 this.refreshPrices();
-            }, 60000); // 60000 ms = 1 dakika
+            }, 60000);
         }, 100);
 
         window.portfolioManagerInstance = this;
@@ -1123,7 +978,6 @@ class PortfolioManager {
             };
         }
 
-        // Initialize other UI elements
         const importBtn = document.getElementById('importBtn');
         const exportBtn = document.getElementById('exportBtn');
         const refreshBtn = document.getElementById('refreshBtn');
@@ -1134,12 +988,17 @@ class PortfolioManager {
     }
 
     initializeCharts() {
-        // Destroy existing charts if they exist
         if (this.charts.distribution) {
             this.charts.distribution.destroy();
         }
         if (this.charts.performance) {
             this.charts.performance.destroy();
+        }
+
+        // Chart.js global dark theme defaults
+        if (typeof Chart !== 'undefined') {
+            Chart.defaults.color = '#848E9C';
+            Chart.defaults.borderColor = '#2B3139';
         }
 
         const distributionCanvas = document.getElementById('portfolioDistribution');
@@ -1150,28 +1009,27 @@ class PortfolioManager {
             this.charts.distribution = new Chart(distributionCtx, {
                 type: 'doughnut',
                 data: {
-                    labels: [],
+                    labels: ['No assets yet'],
                     datasets: [{
-                        data: [],
-                        backgroundColor: [
-                            '#2563eb',
-                            '#10b981',
-                            '#f59e0b',
-                            '#ef4444',
-                            '#8b5cf6',
-                            '#ec4899'
-                        ]
+                        data: [1],
+                        backgroundColor: ['#2B3139'],
+                        borderColor: ['#1E2328'],
+                        borderWidth: 2
                     }]
                 },
                 options: {
                     responsive: true,
+                    maintainAspectRatio: true,
                     plugins: {
                         legend: {
                             position: 'right',
+                            labels: { color: '#848E9C', font: { size: 11 } }
                         },
                         title: {
                             display: true,
-                            text: 'Portfolio Distribution'
+                            text: 'Portfolio Distribution',
+                            color: '#EAECEF',
+                            font: { size: 13, weight: '600' }
                         }
                     }
                 }
@@ -1187,21 +1045,50 @@ class PortfolioManager {
                     datasets: [{
                         label: 'Portfolio Value',
                         data: [],
-                        borderColor: '#2563eb',
-                        fill: false
+                        borderColor: '#F0B90B',
+                        backgroundColor: 'rgba(240,185,11,0.08)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#F0B90B'
                     }]
                 },
                 options: {
                     responsive: true,
+                    maintainAspectRatio: true,
                     plugins: {
+                        legend: {
+                            labels: { color: '#848E9C', font: { size: 11 } }
+                        },
                         title: {
                             display: true,
-                            text: 'Portfolio Performance'
+                            text: 'Portfolio Performance',
+                            color: '#EAECEF',
+                            font: { size: 13, weight: '600' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `Value: $${context.raw.toLocaleString()}`;
+                                }
+                            }
                         }
                     },
                     scales: {
+                        x: {
+                            grid: { color: '#2B3139' },
+                            ticks: { color: '#848E9C', font: { size: 10 } }
+                        },
                         y: {
-                            beginAtZero: false
+                            beginAtZero: false,
+                            grid: { color: '#2B3139' },
+                            ticks: {
+                                color: '#848E9C',
+                                font: { size: 10 },
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            }
                         }
                     }
                 }
@@ -1211,15 +1098,12 @@ class PortfolioManager {
 
     async searchCoin(query) {
         try {
-            const response = await fetch(`/api/crypto/coinmarketcap?endpoint=cryptocurrency/map&symbol=${query}`);
-            const data = await response.json();
-
-            // CoinMarketCap API sonuçlarını CoinGecko formatında döndürme
-            return data.data.slice(0, 5).map(coin => ({
-                id: coin.slug,
-                name: coin.name,
-                symbol: coin.symbol,
-                thumb: `https://s2.coinmarketcap.com/static/img/coins/64x64/${coin.id}.png`
+            const data = await cpFetch(`https://api.coinpaprika.com/v1/search?q=${encodeURIComponent(query)}&c=currencies&limit=5`);
+            return (data.currencies || []).map(a => ({
+                id:     a.id,
+                name:   a.name,
+                symbol: a.symbol,
+                thumb:  coinLogo(a.id)
             }));
         } catch (error) {
             console.error('Error searching coins:', error);
@@ -1230,52 +1114,43 @@ class PortfolioManager {
     async refreshPrices() {
         try {
             const coins = Object.keys(this.portfolio);
-            if (coins.length === 0) {
-                this.prices = {};
-                this.updateUI();
-                return;
-            }
+            if (coins.length === 0) { this.prices = {}; this.updateUI(); return; }
 
-            console.log('Fiyatlar güncelleniyor...', new Date().toLocaleTimeString());
+            console.log('Refreshing prices...', new Date().toLocaleTimeString());
 
-            // CoinMarketCap API formatına göre güncelle
-            const response = await fetch(`/api/crypto/coinmarketcap?endpoint=cryptocurrency/quotes/latest&slug=${coins.join(',')}&convert=USD`);
+            // CoinPaprika: top 500 ticker tek seferde, sonra eşleştir
+            // Bu, hem yeni paprika ID'leri (btc-bitcoin) hem eski (bitcoin) ile uyumlu
+            const allTickers = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=500');
 
-            if (!response.ok) {
-                throw new Error('API response was not ok');
-            }
-
-            const data = await response.json();
-
-            // CoinMarketCap verilerini yeniden yapılandır
             this.prices = {};
-
-            // data.data bir object olacak, ids'e göre gruplandırılmış
-            Object.values(data.data).forEach(coin => {
-                if (coins.includes(coin.slug)) {
-                    this.prices[coin.slug] = {
-                        usd: coin.quote.USD.price,
-                        usd_24h_change: coin.quote.USD.percent_change_24h,
-                        usd_7d_change: coin.quote.USD.percent_change_7d || 0,
+            coins.forEach(coinId => {
+                const lower = coinId.toLowerCase();
+                const ticker = allTickers.find(t =>
+                    t.id === coinId ||
+                    t.id.endsWith('-' + lower) ||
+                    t.id.replace(/^[a-z0-9]+-/, '') === lower ||
+                    t.symbol.toLowerCase() === lower ||
+                    t.name.toLowerCase() === lower
+                );
+                if (ticker?.quotes?.USD) {
+                    this.prices[coinId] = {
+                        usd: ticker.quotes.USD.price || 0,
+                        usd_24h_change: ticker.quotes.USD.percent_change_24h || 0,
+                        usd_7d_change:  ticker.quotes.USD.percent_change_7d  || 0,
                         last_updated: new Date().toISOString()
                     };
                 }
             });
 
-            // Fiyatları localStorage'a kaydet
             this.saveToStorage();
-
-            // UI'ı güncelle
             this.updateUI();
+            console.log('Prices updated:', this.prices);
 
-            console.log('Fiyatlar güncellendi:', this.prices);
         } catch (error) {
             console.error('Error fetching prices:', error);
-
-            // Hata durumunda önbellekteki fiyatları kullan
             const cachedPrices = localStorage.getItem('prices');
             if (cachedPrices) {
-                this.prices = JSON.parse(cachedPrices);
+                try { this.prices = JSON.parse(cachedPrices); } catch(e) { this.prices = {}; }
                 this.updateUI();
             }
         }
@@ -1288,7 +1163,7 @@ class PortfolioManager {
         }, 0);
     }
 
-    updateUI() {
+updateUI() {
         const totalValue = this.calculateTotalValue();
         const totalValueElement = document.getElementById('totalPortfolioValue');
         if (totalValueElement) {
@@ -1362,42 +1237,34 @@ class PortfolioManager {
 
     updateCharts() {
         if (!this.charts.distribution || !this.charts.performance) return;
-        // Distribution Chart
-        const distributionData = Object.entries(this.portfolio).map(([coinId, amount]) => ({
-            coinId,
-            value: amount * (this.prices[coinId]?.usd || 0)
-        })).filter(d => d.value > 0);  // Sadece pozitif değerleri göster
 
-        this.charts.distribution.data.labels = distributionData.map(d => d.coinId);
-        this.charts.distribution.data.datasets[0].data = distributionData.map(d => d.value);
+        // Distribution Chart
+        const distributionData = Object.entries(this.portfolio)
+            .map(([coinId, amount]) => ({
+                coinId,
+                value: amount * (this.prices[coinId]?.usd || 0)
+            }))
+            .filter(d => d.value > 0);
+
+        if (distributionData.length > 0) {
+            const colors = ['#F0B90B','#0ECB81','#3B82F6','#F6465D','#8B5CF6','#EC4899','#14B8A6','#F59E0B'];
+            this.charts.distribution.data.labels = distributionData.map(d => d.coinId);
+            this.charts.distribution.data.datasets[0].data = distributionData.map(d => d.value);
+            this.charts.distribution.data.datasets[0].backgroundColor = colors.slice(0, distributionData.length);
+            this.charts.distribution.data.datasets[0].borderColor = colors.slice(0, distributionData.length).map(c => c + '88');
+        } else {
+            // No price data yet — show placeholder
+            this.charts.distribution.data.labels = ['Loading...'];
+            this.charts.distribution.data.datasets[0].data = [1];
+            this.charts.distribution.data.datasets[0].backgroundColor = ['#2B3139'];
+            this.charts.distribution.data.datasets[0].borderColor = ['#1E2328'];
+        }
         this.charts.distribution.update();
 
         // Performance Chart
         const historicalData = this.calculateHistoricalPerformance();
-
         this.charts.performance.data.labels = historicalData.labels;
         this.charts.performance.data.datasets[0].data = historicalData.values;
-
-        // Y ekseni ayarları
-        this.charts.performance.options.scales.y = {
-            beginAtZero: true,
-            ticks: {
-                callback: function (value) {
-                    return '$' + value.toLocaleString();
-                }
-            }
-        };
-
-        // Grafik ayarları
-        this.charts.performance.options.plugins.tooltip = {
-            callbacks: {
-                label: function (context) {
-                    const value = context.raw;
-                    return `Portfolio Value: $${value.toLocaleString()}`;
-                }
-            }
-        };
-
         this.charts.performance.update();
     }
 
@@ -1589,32 +1456,141 @@ class PortfolioManager {
         this.refreshPrices();
     }
 
+    setupTransactionFilters() {
+        const buttons = document.querySelectorAll('.tx-filter-btn');
+        const list = document.getElementById('transactionList');
+        if (!list) return;
+
+        buttons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                buttons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                list.dataset.filter = btn.dataset.filter;
+                this.updateTransactionHistory();
+            });
+        });
+    }
+
     updateTransactionHistory() {
         const container = document.getElementById('transactionList');
         if (!container) return;
 
-        container.innerHTML = '';
-        const sortedTransactions = [...this.transactions]
-            .sort((a, b) => new Date(b.date) - new Date(a.date));
+        const sorted = [...this.transactions].sort((a, b) =>
+            (b.timestamp || new Date(b.date).getTime()) - (a.timestamp || new Date(a.date).getTime())
+        );
 
-        sortedTransactions.forEach(transaction => {
-            const item = document.createElement('div');
-            item.className = 'transaction-item';
+        // Filter
+        const activeFilter = container.dataset.filter || 'all';
+        const filtered = activeFilter === 'all'
+            ? sorted
+            : sorted.filter(t => (t.type || '').toLowerCase() === activeFilter);
 
-            const date = new Date(transaction.date).toLocaleDateString();
-            const price = transaction.price ? `$${transaction.price.toFixed(2)}` : 'N/A';
+        // Empty state
+        if (filtered.length === 0) {
+            container.innerHTML = `
+                <div class="tx-empty">
+                    <div class="tx-empty-icon">📋</div>
+                    <div class="tx-empty-text">No transactions yet</div>
+                    <div class="tx-empty-sub">${activeFilter === 'all' ? 'Add an asset to record your first transaction' : 'No ' + activeFilter + ' transactions found'}</div>
+                </div>`;
+            return;
+        }
 
-            item.innerHTML = `
-                <div>
-                    <strong>${transaction.type.toUpperCase()}</strong> ${transaction.coinId}
-                </div>
-                <div>
-                    Amount: ${transaction.amount} | Price: ${price} | Date: ${date}
-                </div>
-            `;
+        // Render
+        container.innerHTML = filtered.map((t, idx) => {
+            const type = (t.type || 'buy').toLowerCase();
+            const isBuy = type === 'buy';
+            const isSell = type === 'sell';
+            const isAvg = type === 'average' || type === 'avg';
 
-            container.appendChild(item);
-        });
+            const coinName = this.formatCoinName(t.coinId);
+            const symbol = this.extractSymbol(t.coinId);
+            const amount = parseFloat(t.amount) || 0;
+            const price = parseFloat(t.price) || 0;
+            const total = amount * price;
+            const relativeTime = this.formatRelativeTime(t.date || t.timestamp);
+            const fullDate = new Date(t.date || t.timestamp).toLocaleString();
+
+            const typeLabel = isBuy ? 'BUY' : isSell ? 'SELL' : 'AVG';
+            const typeClass = isBuy ? 'buy' : isSell ? 'sell' : 'avg';
+            const arrow = isBuy ? '↓' : isSell ? '↑' : '⟳';
+            const amountPrefix = isBuy ? '+' : isSell ? '−' : '';
+
+            return `
+                <div class="tx-item">
+                    <div class="tx-left">
+                        <div class="tx-icon tx-icon-${typeClass}">${arrow}</div>
+                        <div class="tx-info">
+                            <div class="tx-row1">
+                                <span class="tx-type tx-type-${typeClass}">${typeLabel}</span>
+                                <span class="tx-coin">${coinName}</span>
+                                <span class="tx-symbol">${symbol}</span>
+                            </div>
+                            <div class="tx-row2">
+                                <span class="tx-date" title="${fullDate}">${relativeTime}</span>
+                                <span class="tx-sep">·</span>
+                                <span class="tx-price">@ $${this.formatPrice(price)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tx-right">
+                        <div class="tx-amount tx-amount-${typeClass}">${amountPrefix}${this.formatAmount(amount)} ${symbol}</div>
+                        <div class="tx-total">$${this.formatPrice(total)}</div>
+                    </div>
+                </div>`;
+        }).join('');
+    }
+
+    // Helper: relative time formatting
+    formatRelativeTime(dateInput) {
+        if (!dateInput) return 'unknown';
+        const date = typeof dateInput === 'number' ? new Date(dateInput) : new Date(dateInput);
+        const diff = Date.now() - date.getTime();
+        const sec = Math.floor(diff / 1000);
+        const min = Math.floor(sec / 60);
+        const hr  = Math.floor(min / 60);
+        const day = Math.floor(hr / 24);
+        if (sec < 60)   return 'just now';
+        if (min < 60)   return `${min} min ago`;
+        if (hr < 24)    return `${hr} hour${hr === 1 ? '' : 's'} ago`;
+        if (day < 30)   return `${day} day${day === 1 ? '' : 's'} ago`;
+        return date.toLocaleDateString();
+    }
+
+    // Helper: prettify coin name
+    formatCoinName(coinId) {
+        if (!coinId) return 'Unknown';
+        // CoinPaprika format "btc-bitcoin" → "Bitcoin"
+        if (coinId.includes('-')) {
+            const parts = coinId.split('-');
+            const name = parts.slice(1).join(' ');
+            return name.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        }
+        return coinId.charAt(0).toUpperCase() + coinId.slice(1);
+    }
+
+    // Helper: extract symbol
+    extractSymbol(coinId) {
+        if (!coinId) return '';
+        if (coinId.includes('-')) {
+            return coinId.split('-')[0].toUpperCase();
+        }
+        return coinId.toUpperCase().substring(0, 5);
+    }
+
+    // Helper: format price with appropriate decimals
+    formatPrice(value) {
+        if (!value || isNaN(value)) return '0.00';
+        if (value >= 1000) return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (value >= 1)    return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        return value.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 8 });
+    }
+
+    // Helper: format amount
+    formatAmount(value) {
+        if (!value || isNaN(value)) return '0';
+        if (value >= 1)    return value.toLocaleString(undefined, { maximumFractionDigits: 4 });
+        return value.toLocaleString(undefined, { maximumFractionDigits: 8 });
     }
 
     importCSV() {
@@ -1753,47 +1729,14 @@ class PortfolioManager {
     }
 }
 
-// Hata yönetimi
-window.onerror = function (msg, url, lineNo, columnNo, error) {
-    console.error('Error: ', msg, '\nURL: ', url, '\nLine: ', lineNo, '\nColumn: ', columnNo, '\nError object: ', error);
-    return false;
-};
-
-// DOM yüklendiğinde başlat
-let initialized = false;
-document.addEventListener('DOMContentLoaded', function () {
-    if (!initialized) {
-        initialized = true;
-
-        initTheme();
-        initTradingViewWidget();
-        fetchFearGreedIndex();
-
-        setInterval(fetchFearGreedIndex, 300000);
-
-        // Initialize Portfolio Manager
-        window.portfolioManager = new PortfolioManager();
-
-        // Initialize Market Overview if the element exists
-        if (document.getElementById('market-data')) {
-            window.marketOverview = new MarketOverview();
-
-            setInterval(() => {
-                window.marketOverview.loadTopGainersLosers();
-            }, 300000); // Her 5 dakikada bir (300000 ms)
-        }
-    }
-});
-
-
-// ==========================================
-// CRYPTO TOOLS MODULE
-// ==========================================
+// ============================================================================
+// CRYPTO TOOLS MODULE (Enhanced with Gas Tracker & Contract Security Scanner)
+// ============================================================================
 
 class CryptoTools {
     constructor() {
         this.gasPrices = {};
-        this.tokenPrices = {};
+        this.tokenPrices = { eth: 2500, bnb: 600, matic: 0.5, sol: 170 };
         this.charts = {};
 
         this.initializeTabNavigation();
@@ -1801,9 +1744,10 @@ class CryptoTools {
         this.initializeILCalculator();
         this.initializeDCACalculator();
         this.initializePnLCalculator();
+        this.initializeSecurityScanner(); // Aktivasyon fonksiyonu eklendi
     }
 
-    // Tab Navigation
+    // Sekme Geçiş Navigasyonu
     initializeTabNavigation() {
         const tabs = document.querySelectorAll('.tool-tab');
         const panels = document.querySelectorAll('.tool-panel');
@@ -1812,11 +1756,11 @@ class CryptoTools {
             tab.addEventListener('click', () => {
                 const targetTool = tab.dataset.tool;
 
-                // Update active tab
+                // Aktif sekmeyi güncelle
                 tabs.forEach(t => t.classList.remove('active'));
                 tab.classList.add('active');
 
-                // Update active panel
+                // Aktif paneli güncelle
                 panels.forEach(panel => {
                     panel.classList.remove('active');
                     if (panel.id === targetTool) {
@@ -1828,37 +1772,41 @@ class CryptoTools {
     }
 
     // ==========================================
-    // GAS FEE TRACKER
+    // GAS FEE TRACKER (DOM Bağlantıları Aktifleştirildi)
     // ==========================================
 
     async initializeGasTracker() {
         await this.fetchTokenPrices();
         await this.fetchAllGasPrices();
 
-        // Refresh button
+        // Yenileme butonu tetikleyicisi
         const refreshBtn = document.getElementById('refresh-gas');
         if (refreshBtn) {
             refreshBtn.addEventListener('click', () => this.fetchAllGasPrices());
         }
 
-        // Auto refresh every 30 seconds
+        // Her 30 saniyede bir otomatik yenileme
         setInterval(() => this.fetchAllGasPrices(), 30000);
     }
 
     async fetchTokenPrices() {
         try {
-            const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,binancecoin,matic-network,solana&vs_currencies=usd');
-            const data = await response.json();
+            // CoinPaprika ID'leri
+            const [ethD, bnbD, polD, solD] = await Promise.all([
+                cpFetch('https://api.coinpaprika.com/v1/tickers/eth-ethereum').catch(() => null),
+                cpFetch('https://api.coinpaprika.com/v1/tickers/bnb-binance-coin').catch(() => null),
+                cpFetch('https://api.coinpaprika.com/v1/tickers/pol-polygon-ecosystem-token').catch(() => null),
+                cpFetch('https://api.coinpaprika.com/v1/tickers/sol-solana').catch(() => null)
+            ]);
             this.tokenPrices = {
-                eth: data.ethereum?.usd || 3500,
-                bnb: data.binancecoin?.usd || 600,
-                matic: data['matic-network']?.usd || 0.8,
-                sol: data.solana?.usd || 150
+                eth:   ethD?.quotes?.USD?.price || 2500,
+                bnb:   bnbD?.quotes?.USD?.price || 600,
+                matic: polD?.quotes?.USD?.price || 0.5,
+                sol:   solD?.quotes?.USD?.price || 170
             };
         } catch (error) {
             console.error('Error fetching token prices:', error);
-            // Fallback prices
-            this.tokenPrices = { eth: 3500, bnb: 600, matic: 0.8, sol: 150 };
+            this.tokenPrices = { eth: 2500, bnb: 600, matic: 0.5, sol: 170 };
         }
     }
 
@@ -1910,58 +1858,87 @@ class CryptoTools {
     }
 
     async fetchEthereumGas() {
-        // Using Etherscan API (free tier)
+        // Etherscan (key'siz, rate-limited ama çalışır)
         try {
-            const response = await fetch('https://api.etherscan.io/api?module=gastracker&action=gasoracle');
-            const data = await response.json();
-            if (data.status === '1') {
+            const r = await fetch('https://api.etherscan.io/api?module=gastracker&action=gasoracle');
+            const d = await r.json();
+            if (d.status === '1') {
                 return {
-                    slow: parseFloat(data.result.SafeGasPrice),
-                    standard: parseFloat(data.result.ProposeGasPrice),
-                    fast: parseFloat(data.result.FastGasPrice)
+                    slow:     parseFloat(d.result.SafeGasPrice),
+                    standard: parseFloat(d.result.ProposeGasPrice),
+                    fast:     parseFloat(d.result.FastGasPrice)
                 };
             }
-        } catch (e) {
-            // Fallback: estimate based on typical values
-        }
-        return { slow: 15, standard: 20, fast: 30 };
+        } catch (e) {}
+        // Fallback: makul sabit değerler (beaconcha.in CORS engelliyor)
+        return { slow: 8, standard: 12, fast: 18 };
     }
 
     async fetchBSCGas() {
-        // BSC has relatively stable gas prices
-        return { slow: 3, standard: 5, fast: 7 };
+        try {
+            const r = await fetch('https://api.bscscan.com/api?module=gastracker&action=gasoracle');
+            const d = await r.json();
+            if (d.status === '1') {
+                return {
+                    slow:     parseFloat(d.result.SafeGasPrice),
+                    standard: parseFloat(d.result.ProposeGasPrice),
+                    fast:     parseFloat(d.result.FastGasPrice)
+                };
+            }
+        } catch (e) {}
+        return { slow: 1, standard: 3, fast: 5 };
     }
 
     async fetchPolygonGas() {
         try {
-            const response = await fetch('https://gasstation.polygon.technology/v2');
-            const data = await response.json();
+            const r = await fetch('https://gasstation.polygon.technology/v2');
+            const d = await r.json();
+            const safe = d.safeLow?.maxFee ?? d.safeLow ?? 30;
+            const std  = d.standard?.maxFee ?? d.standard ?? 50;
+            const fast = d.fast?.maxFee    ?? d.fast    ?? 80;
             return {
-                slow: Math.round(data.safeLow.maxFee),
-                standard: Math.round(data.standard.maxFee),
-                fast: Math.round(data.fast.maxFee)
+                slow:     Math.round(safe),
+                standard: Math.round(std),
+                fast:     Math.round(fast)
             };
-        } catch (e) {
-            return { slow: 30, standard: 50, fast: 100 };
-        }
+        } catch (e) {}
+        return { slow: 30, standard: 50, fast: 80 };
     }
 
     async fetchArbitrumGas() {
-        // Arbitrum typically has very low gas
-        return { slow: 0.01, standard: 0.1, fast: 0.25 };
+        try {
+            const r = await fetch('https://api.arbiscan.io/api?module=gastracker&action=gasoracle');
+            const d = await r.json();
+            if (d.status === '1') {
+                return {
+                    slow:     parseFloat(d.result.SafeGasPrice),
+                    standard: parseFloat(d.result.ProposeGasPrice),
+                    fast:     parseFloat(d.result.FastGasPrice)
+                };
+            }
+        } catch (e) {}
+        return { slow: 0.01, standard: 0.05, fast: 0.1 };
     }
 
     async fetchBaseGas() {
-        // Base is an L2 with low fees
-        return { slow: 0.001, standard: 0.005, fast: 0.01 };
+        try {
+            const r = await fetch('https://api.basescan.org/api?module=gastracker&action=gasoracle');
+            const d = await r.json();
+            if (d.status === '1') {
+                return {
+                    slow:     parseFloat(d.result.SafeGasPrice),
+                    standard: parseFloat(d.result.ProposeGasPrice),
+                    fast:     parseFloat(d.result.FastGasPrice)
+                };
+            }
+        } catch (e) {}
+        return { slow: 0.001, standard: 0.003, fast: 0.008 };
     }
 
     async fetchSolanaFee() {
-        // Solana has a fixed base fee + priority fee
-        return {
-            base: 0.000005, // 5000 lamports
-            priority: 0.00001 // Average priority fee
-        };
+        // Tüm public Solana RPC'leri browser CORS engelliyor.
+        // Solana base fee sabittir (5000 lamport = 0.000005 SOL), priority fee tipik değer.
+        return { base: 0.000005, priority: 0.000025 };
     }
 
     getDefaultGasData(network) {
@@ -2008,7 +1985,7 @@ class CryptoTools {
     }
 
     calculateTransferCost(network, gasPrice) {
-        const gasLimit = 21000; // Standard transfer
+        const gasLimit = 21000; 
         const gweiToEth = 1e-9;
 
         switch (network) {
@@ -2054,30 +2031,18 @@ class CryptoTools {
             return;
         }
 
-        // Calculate price ratio
         const priceRatio = currentPrice / initialPrice;
-
-        // IL formula: IL = 2 * sqrt(priceRatio) / (1 + priceRatio) - 1
         const ilPercentage = (2 * Math.sqrt(priceRatio) / (1 + priceRatio) - 1) * 100;
 
-        // Calculate values
         const halfInvestment = investment / 2;
         const initialTokenA = halfInvestment / initialPrice;
         const initialTokenB = halfInvestment;
 
-        // HODL value
         const hodlValue = (initialTokenA * currentPrice) + initialTokenB;
-
-        // LP value (after IL)
         const lpValue = hodlValue * (1 + ilPercentage / 100);
-
-        // IL in USD
         const ilUsd = hodlValue - lpValue;
-
-        // Price change percentage
         const priceChange = ((currentPrice - initialPrice) / initialPrice) * 100;
 
-        // Update UI
         document.getElementById('il-price-change').textContent = `${priceChange.toFixed(2)}%`;
         document.getElementById('il-percentage').textContent = `${ilPercentage.toFixed(2)}%`;
         document.getElementById('il-percentage').className = `result-value highlight ${ilPercentage < 0 ? 'negative' : ''}`;
@@ -2085,7 +2050,6 @@ class CryptoTools {
         document.getElementById('il-hodl-value').textContent = `$${hodlValue.toFixed(2)}`;
         document.getElementById('il-lp-value').textContent = `$${lpValue.toFixed(2)}`;
 
-        // Draw chart
         this.drawILChart();
     }
 
@@ -2093,12 +2057,10 @@ class CryptoTools {
         const ctx = document.getElementById('il-chart');
         if (!ctx) return;
 
-        // Destroy existing chart
         if (this.charts.il) {
             this.charts.il.destroy();
         }
 
-        // Generate IL curve data
         const labels = [];
         const ilData = [];
 
@@ -2125,9 +2087,7 @@ class CryptoTools {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        labels: { color: '#94a3b8' }
-                    }
+                    legend: { labels: { color: '#94a3b8' } }
                 },
                 scales: {
                     x: {
@@ -2167,7 +2127,6 @@ class CryptoTools {
             return;
         }
 
-        // Calculate number of purchases
         let purchasesPerMonth;
         switch (frequency) {
             case 'daily': purchasesPerMonth = 30; break;
@@ -2179,7 +2138,6 @@ class CryptoTools {
         const totalPurchases = purchasesPerMonth * durationMonths;
         const totalInvested = investmentPerPeriod * totalPurchases;
 
-        // Calculate projected value with compound growth
         const monthlyReturn = expectedReturn / 100 / 12;
         let projectedValue = 0;
 
@@ -2191,7 +2149,6 @@ class CryptoTools {
             const monthlyInvestment = investmentPerPeriod * purchasesPerMonth;
             runningInvested += monthlyInvestment;
 
-            // All previous investments grow, plus half the new investment grows (average timing)
             projectedValue = (projectedValue + monthlyInvestment / 2) * (1 + monthlyReturn) + monthlyInvestment / 2;
 
             monthlyData.push(projectedValue);
@@ -2201,7 +2158,6 @@ class CryptoTools {
         const profit = projectedValue - totalInvested;
         const roi = (profit / totalInvested) * 100;
 
-        // Update UI
         document.getElementById('dca-total-invested').textContent = `$${totalInvested.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         document.getElementById('dca-projected-value').textContent = `$${projectedValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         document.getElementById('dca-profit').textContent = `$${profit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -2210,7 +2166,6 @@ class CryptoTools {
         document.getElementById('dca-roi').className = `result-value ${roi >= 0 ? 'positive' : 'negative'}`;
         document.getElementById('dca-purchases').textContent = totalPurchases;
 
-        // Draw chart
         this.drawDCAChart(durationMonths, monthlyData, investedData);
     }
 
@@ -2251,9 +2206,7 @@ class CryptoTools {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        labels: { color: '#94a3b8' }
-                    }
+                    legend: { labels: { color: '#94a3b8' } }
                 },
                 scales: {
                     x: {
@@ -2282,7 +2235,6 @@ class CryptoTools {
             calcBtn.addEventListener('click', () => this.calculatePnL());
         }
 
-        // Auto-calculate quantity from investment
         const investmentInput = document.getElementById('pnl-investment');
         const quantityInput = document.getElementById('pnl-quantity');
         const buyPriceInput = document.getElementById('pnl-buy-price');
@@ -2310,7 +2262,6 @@ class CryptoTools {
             return;
         }
 
-        // Calculate quantity from investment if not provided
         if (!quantity && investment) {
             quantity = investment / buyPrice;
         }
@@ -2320,7 +2271,6 @@ class CryptoTools {
             return;
         }
 
-        // Calculate costs and revenue
         const grossCost = buyPrice * quantity;
         const buyFee = grossCost * (feePercent / 100);
         const totalCost = grossCost + buyFee;
@@ -2333,13 +2283,11 @@ class CryptoTools {
         const profitLoss = netRevenue - totalCost;
         const roi = (profitLoss / totalCost) * 100;
 
-        // Calculate break-even and targets
         const breakeven = (totalCost / quantity) * (1 + feePercent / 100);
         const target2x = breakeven * 2;
         const target5x = breakeven * 5;
         const target10x = breakeven * 10;
 
-        // Update UI
         document.getElementById('pnl-total-cost').textContent = `$${totalCost.toFixed(2)}`;
         document.getElementById('pnl-revenue').textContent = `$${netRevenue.toFixed(2)}`;
 
@@ -2357,41 +2305,60 @@ class CryptoTools {
         document.getElementById('pnl-5x').textContent = `$${target5x.toFixed(4)}`;
         document.getElementById('pnl-10x').textContent = `$${target10x.toFixed(4)}`;
     }
+
+    // ==========================================
+    // SMART CONTRACT SECURITY SCANNER (GoPlus API Entegrasyonu)
+    // ==========================================
+    initializeSecurityScanner() {
+        const scanBtn = document.getElementById('run-security-scan');
+        if (!scanBtn) return;
+
+        scanBtn.addEventListener('click', async () => {
+            const chainId = document.getElementById('scan-chain').value;
+            const address = document.getElementById('scan-address').value.trim();
+            const resultsBox = document.getElementById('security-scan-results');
+
+            if (!address.startsWith('0x') || address.length !== 42) {
+                alert('Please enter a valid EVM contract address!');
+                return;
+            }
+
+            resultsBox.innerHTML = `<h4>Analyzing Contract...</h4><div class="loading-spinner"></div>`;
+
+            try {
+                const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${address}`);
+                const resData = await response.json();
+                
+                if (resData.code === 1 && resData.result[address.toLowerCase()]) {
+                    const data = resData.result[address.toLowerCase()];
+                    
+                    const honeypot = data.is_honeypot === "1" ? "⚠️ Honeypot Risk!" : "✅ Safe";
+                    const buyTax = data.buy_tax ? (parseFloat(data.buy_tax) * 100).toFixed(1) + '%' : '0%';
+                    const sellTax = data.sell_tax ? (parseFloat(data.sell_tax) * 100).toFixed(1) + '%' : '0%';
+                    const openSource = data.is_open_source === "1" ? "✅ Verified Source Code" : "⚠️ Unverified Code Structure";
+
+                    resultsBox.innerHTML = `
+                        <h4>Scan Findings</h4>
+                        <div class="result-row"><span>Honeypot Check:</span><span class="result-value" style="color:${data.is_honeypot === "1" ? '#ef4444' : '#10b981'}">${honeypot}</span></div>
+                        <div class="result-row"><span>Slippage Tax (Buy/Sell):</span><span class="result-value">${buyTax} / ${sellTax}</span></div>
+                        <div class="result-row"><span>Contract Source:</span><span class="result-value">${openSource}</span></div>
+                    `;
+                } else {
+                    resultsBox.innerHTML = `<h4>Scan Findings</h4><p style="color:#ef4444;">No metadata available for this contract on the chosen network.</p>`;
+                }
+            } catch (err) {
+                resultsBox.innerHTML = `<h4>Scan Findings</h4><p style="color:#ef4444;">Scan API connection failed.</p>`;
+            }
+        });
+    }
 }
 
 // Initialize Crypto Tools when DOM is ready
 document.addEventListener('DOMContentLoaded', function () {
-    // Check if crypto-tools section exists
     if (document.getElementById('crypto-tools')) {
         window.cryptoTools = new CryptoTools();
     }
 });
-
-async function convertCrypto() {
-    const amount = document.getElementById('conv-amount').value;
-    const from = document.getElementById('conv-from').value.toLowerCase();
-    const to = document.getElementById('conv-to').value;
-    const resultEl = document.getElementById('conv-result');
-
-    resultEl.textContent = "Calculating...";
-
-    try {
-        const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${from}&vs_currencies=${to}`);
-        const data = await response.json();
-
-        if (data[from]) {
-            const price = data[from][to];
-            const total = price * amount;
-            resultEl.textContent = `${amount} ${from.toUpperCase()} = ${total.toLocaleString()} ${to.toUpperCase()}`;
-            resultEl.style.color = 'var(--secondary-color)';
-        } else {
-            resultEl.textContent = "Coin not found. Try 'bitcoin' or 'ethereum'.";
-            resultEl.style.color = '#ef4444';
-        }
-    } catch (e) {
-        resultEl.textContent = "Error fetching data.";
-    }
-}
 
 // ============================================
 // ADVANCED ANALYTICS CLASS
@@ -2402,7 +2369,7 @@ class AdvancedAnalytics {
         this.config = {
             binanceBaseUrl: 'https://fapi.binance.com',
             symbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
-            refreshInterval: 60000, // 1 minute
+            refreshInterval: 60000, 
             oiHistoryLimit: 24
         };
 
@@ -2419,12 +2386,10 @@ class AdvancedAnalytics {
     }
 
     initializeElements() {
-        // Funding Rates elements
         this.fundingTableBody = document.getElementById('funding-table-body');
         this.fundingLastUpdate = document.getElementById('funding-last-update');
         this.refreshFundingBtn = document.getElementById('refresh-funding');
 
-        // Open Interest elements
         this.oiSymbolSelect = document.getElementById('oi-symbol-select');
         this.currentOiEl = document.getElementById('current-oi');
         this.oiChangeEl = document.getElementById('oi-change');
@@ -2467,7 +2432,6 @@ class AdvancedAnalytics {
         if (!this.fundingTableBody) return;
 
         try {
-            // Show loading
             if (this.refreshFundingBtn) {
                 this.refreshFundingBtn.classList.add('loading');
             }
@@ -2500,31 +2464,39 @@ class AdvancedAnalytics {
 
     async fetchFundingRate(symbol) {
         try {
-            // Get current funding rate
             const fundingResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/fundingRate?symbol=${symbol}&limit=2`
             );
             const fundingData = await fundingResponse.json();
 
-            // Get mark price for predicted funding
             const markPriceResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/premiumIndex?symbol=${symbol}`
             );
             const markPriceData = await markPriceResponse.json();
 
             if (fundingData.length > 0 && markPriceData) {
-                const currentRate = parseFloat(fundingData[0].fundingRate);
-                const previousRate = fundingData.length > 1 ? parseFloat(fundingData[1].fundingRate) : currentRate;
-                const predictedRate = parseFloat(markPriceData.lastFundingRate || currentRate);
+                // Binance API eskiden yeniye sıralar — en son eleman current
+                const currentRate  = parseFloat(fundingData[fundingData.length - 1].fundingRate);
+                const previousRate = fundingData.length > 1
+                    ? parseFloat(fundingData[fundingData.length - 2].fundingRate)
+                    : currentRate;
+
+                // Tahmin edilen rate: mark/index premium'dan hesaplanır
+                const markPrice  = parseFloat(markPriceData.markPrice);
+                const indexPrice = parseFloat(markPriceData.indexPrice);
+                const interestRate = parseFloat(markPriceData.interestRate || 0.0001);
+                const premium = indexPrice > 0 ? (markPrice - indexPrice) / indexPrice : 0;
+                const predictedRate = Math.max(-0.0075, Math.min(0.0075, premium + interestRate));
+
                 const nextFundingTime = parseInt(markPriceData.nextFundingTime);
 
                 return {
-                    symbol: symbol,
-                    currentRate: currentRate,
-                    previousRate: previousRate,
-                    predictedRate: predictedRate,
-                    nextFundingTime: nextFundingTime,
-                    annualized: currentRate * 3 * 365 * 100 // 3 fundings per day * 365 days
+                    symbol,
+                    currentRate,
+                    previousRate,
+                    predictedRate,
+                    nextFundingTime,
+                    annualized: currentRate * 3 * 365 * 100
                 };
             }
             return null;
@@ -2606,19 +2578,16 @@ class AdvancedAnalytics {
 
     async loadOpenInterest(symbol) {
         try {
-            // Get current Open Interest
             const oiResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/openInterest?symbol=${symbol}`
             );
             const oiData = await oiResponse.json();
 
-            // Get current price for USD value
             const priceResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/ticker/price?symbol=${symbol}`
             );
             const priceData = await priceResponse.json();
 
-            // Get OI history
             const historyResponse = await fetch(
                 `${this.config.binanceBaseUrl}/futures/data/openInterestHist?symbol=${symbol}&period=1h&limit=${this.config.oiHistoryLimit}`
             );
@@ -2628,7 +2597,6 @@ class AdvancedAnalytics {
             const price = parseFloat(priceData.price);
             const oiValue = currentOI * price;
 
-            // Calculate 24h change
             let oiChange = 0;
             if (historyData.length > 1) {
                 const oldestOI = parseFloat(historyData[0].sumOpenInterest);
@@ -2636,7 +2604,6 @@ class AdvancedAnalytics {
                 oiChange = ((latestOI - oldestOI) / oldestOI) * 100;
             }
 
-            // Update UI
             this.updateOIStats(currentOI, oiChange, oiValue, symbol);
             this.renderOIChart(historyData, symbol);
 
@@ -2668,7 +2635,6 @@ class AdvancedAnalytics {
 
         const ctx = this.oiChartCanvas.getContext('2d');
 
-        // Destroy existing chart
         if (this.oiChart) {
             this.oiChart.destroy();
         }
@@ -2678,7 +2644,7 @@ class AdvancedAnalytics {
             return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
         });
 
-        const values = historyData.map(item => parseFloat(item.sumOpenInterestValue) / 1e9); // In billions
+        const values = historyData.map(item => parseFloat(item.sumOpenInterestValue) / 1e9); 
 
         this.oiChart = new Chart(ctx, {
             type: 'line',
@@ -2700,9 +2666,7 @@ class AdvancedAnalytics {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        display: false
-                    },
+                    legend: { display: false },
                     tooltip: {
                         mode: 'index',
                         intersect: false,
@@ -2715,17 +2679,11 @@ class AdvancedAnalytics {
                 },
                 scales: {
                     x: {
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            maxTicksLimit: 6
-                        }
+                        grid: { display: false },
+                        ticks: { maxTicksLimit: 6 }
                     },
                     y: {
-                        grid: {
-                            color: 'rgba(255, 255, 255, 0.05)'
-                        },
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
                         ticks: {
                             callback: function (value) {
                                 return '$' + value.toFixed(1) + 'B';
@@ -2769,10 +2727,1283 @@ class AdvancedAnalytics {
     }
 }
 
+// ============================================
+// MOBILE MENU TOGGLE
+// ============================================
+document.addEventListener('DOMContentLoaded', () => {
+    const toggle = document.querySelector('.mobile-menu-toggle');
+    const nav = document.getElementById('main-nav');
+    if (!toggle || !nav) return;
+
+    toggle.addEventListener('click', () => {
+        const isOpen = nav.classList.toggle('open');
+        toggle.classList.toggle('open', isOpen);
+        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    // Close on link click
+    nav.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => {
+            nav.classList.remove('open');
+            toggle.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+        });
+    });
+
+    // Close on outside click
+    document.addEventListener('click', (e) => {
+        if (!nav.contains(e.target) && !toggle.contains(e.target) && nav.classList.contains('open')) {
+            nav.classList.remove('open');
+            toggle.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+        }
+    });
+});
+
+// ============================================
+// BITCOIN HALVING COUNTDOWN
+// Block-based: every 210,000 blocks ≈ 4 years
+// ============================================
+class HalvingCountdown {
+    constructor() {
+        // Halving block heights (next is at 1,050,000)
+        this.halvingInterval = 210000;
+        this.refreshInterval = null;
+        this.tickerInterval = null;
+        this.targetBlock = null;
+        this.currentBlock = null;
+        this.init();
+    }
+
+    async init() {
+        await this.fetchBlockHeight();
+        this.render();
+        // Refresh block height every 60 sec
+        this.refreshInterval = setInterval(() => {
+            this.fetchBlockHeight().then(() => this.render());
+        }, 60 * 1000);
+        // Tick countdown every second for live feel
+        this.tickerInterval = setInterval(() => this.renderCountdown(), 1000);
+    }
+
+    async fetchBlockHeight() {
+        try {
+            const height = parseInt(
+                await fetch('https://mempool.space/api/blocks/tip/height').then(r => r.text())
+            );
+            if (!isNaN(height)) {
+                this.currentBlock = height;
+                // Find next halving block
+                this.targetBlock = Math.ceil((height + 1) / this.halvingInterval) * this.halvingInterval;
+                // Compute halving number for reward
+                this.halvingNumber = this.targetBlock / this.halvingInterval;
+            }
+        } catch (e) {
+            console.warn('Halving fetch failed');
+        }
+    }
+
+    render() {
+        if (!this.currentBlock || !this.targetBlock) return;
+
+        const blocksRemaining = this.targetBlock - this.currentBlock;
+        const secondsRemaining = blocksRemaining * 600; // ~10 min per block
+        const eta = new Date(Date.now() + secondsRemaining * 1000);
+
+        // ETA text
+        const etaEl = document.getElementById('halving-eta');
+        if (etaEl) {
+            etaEl.textContent = eta.toLocaleDateString('en-US', {
+                month: 'long', day: 'numeric', year: 'numeric'
+            });
+        }
+
+        const metaEl = document.getElementById('halving-meta');
+        if (metaEl) metaEl.textContent = `at block ${this.targetBlock.toLocaleString()} · ${blocksRemaining.toLocaleString()} blocks remaining`;
+
+        // Progress bar (% within current halving cycle)
+        const cycleStart = this.targetBlock - this.halvingInterval;
+        const progress = ((this.currentBlock - cycleStart) / this.halvingInterval) * 100;
+        const progressEl = document.getElementById('halving-progress');
+        if (progressEl) progressEl.style.width = Math.max(0, Math.min(100, progress)).toFixed(2) + '%';
+
+        // Rewards (halving 4 = 3.125 BTC, halving 5 = 1.5625 BTC, etc.)
+        const currentReward = 50 / Math.pow(2, this.halvingNumber - 1);
+        const nextReward = currentReward / 2;
+        const currentRewardEl = document.getElementById('halving-current-reward');
+        const nextRewardEl = document.getElementById('halving-next-reward');
+        if (currentRewardEl) currentRewardEl.textContent = currentReward.toFixed(4) + ' BTC';
+        if (nextRewardEl) nextRewardEl.textContent = nextReward.toFixed(4) + ' BTC';
+
+        this.renderCountdown();
+    }
+
+    renderCountdown() {
+        if (!this.currentBlock || !this.targetBlock) return;
+        const blocksRemaining = this.targetBlock - this.currentBlock;
+        const totalSec = blocksRemaining * 600 - Math.floor((Date.now() / 1000) % 600);
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+
+        const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val).padStart(2, '0'); };
+        set('halving-days', days);
+        set('halving-hours', hours);
+        set('halving-mins', mins);
+    }
+}
+
+// Initialize Halving Countdown when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('halving-eta')) {
+        window.halvingCountdown = new HalvingCountdown();
+    }
+});
+
+// ============================================
+// BTC ON-CHAIN METRICS CLASS
+// mempool.space + blockchain.info + CoinPaprika (all free, no key, CORS open)
+// ============================================
+class BTCMetrics {
+    constructor() {
+        this.refreshInterval = null;
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.loadAll();
+        // 60 saniyede bir yenile (mempool + fees sürekli değişiyor)
+        this.refreshInterval = setInterval(() => this.loadAll(), 60 * 1000);
+    }
+
+    bindEvents() {
+        document.getElementById('btc-refresh-btn')?.addEventListener('click', () => this.loadAll());
+    }
+
+    async loadAll() {
+        await Promise.all([
+            this.loadNetworkPower(),
+            this.loadActivity(),
+            this.loadMarketStatus(),
+            this.loadFees()
+        ]);
+        this.updateTimestamp();
+    }
+
+    // ──────────────────────────────────────────────────
+    // 1. NETWORK POWER — hashrate, difficulty, block height, retarget
+    // ──────────────────────────────────────────────────
+    async loadNetworkPower() {
+        try {
+            // Hash rate + difficulty
+            const hashData = await fetch('https://mempool.space/api/v1/mining/hashrate/3d').then(r => r.json());
+            const currentHashrate = hashData.currentHashrate;  // H/s
+            const currentDifficulty = hashData.currentDifficulty;
+
+            // EH/s formatlama
+            const hrEh = currentHashrate / 1e18;
+            this.setText('btc-hashrate', hrEh.toFixed(2));
+            this.setText('btc-hashrate-unit', 'EH/s · network secured');
+
+            // Difficulty formatla
+            this.setText('btc-difficulty', this.formatBig(currentDifficulty));
+
+            // Block height
+            const height = parseInt(await fetch('https://mempool.space/api/blocks/tip/height').then(r => r.text()));
+            this.setText('btc-block-height', height.toLocaleString());
+            this.setText('btc-block-time', 'avg block time ~10 min');
+
+            // Difficulty adjustment
+            const diffAdj = await fetch('https://mempool.space/api/v1/difficulty-adjustment').then(r => r.json());
+            const remainingDays = diffAdj.remainingTime / (1000 * 60 * 60 * 24);
+            const changePercent = diffAdj.difficultyChange;
+
+            this.setText('btc-next-retarget', remainingDays < 1
+                ? `${Math.round(diffAdj.remainingTime / 3600000)}h`
+                : `${remainingDays.toFixed(1)}d`);
+
+            const changeEl = document.getElementById('btc-retarget-blocks');
+            if (changeEl) {
+                const sign = changePercent >= 0 ? '+' : '';
+                changeEl.textContent = `${diffAdj.remainingBlocks} blocks · ${sign}${changePercent.toFixed(2)}%`;
+            }
+            const diffChangeEl = document.getElementById('btc-difficulty-change');
+            if (diffChangeEl) {
+                const sign = changePercent >= 0 ? '+' : '';
+                diffChangeEl.textContent = `next: ${sign}${changePercent.toFixed(2)}%`;
+                diffChangeEl.className = 'btc-metric-sub ' + (changePercent >= 0 ? 'pos' : 'neg');
+            }
+        } catch (e) {
+            console.error('BTC network power error:', e);
+        }
+    }
+
+    // ──────────────────────────────────────────────────
+    // 2. ACTIVITY — 24h tx count, mempool stats
+    // ──────────────────────────────────────────────────
+    async loadActivity() {
+        // Mempool stats
+        try {
+            const mp = await fetch('https://mempool.space/api/mempool').then(r => r.json());
+            this.setText('btc-mempool-count', (mp.count || 0).toLocaleString());
+
+            // vsize: bytes → MB
+            const mbSize = (mp.vsize || 0) / 1e6;
+            this.setText('btc-mempool-size', mbSize.toFixed(2) + ' MB');
+        } catch (e) {
+            console.error('Mempool error:', e);
+        }
+
+        // 24h transaction count from blockchain.info
+        try {
+            const txRes = await fetch('https://blockchain.info/q/24hrtransactioncount?cors=true');
+            const txCount = parseInt(await txRes.text());
+            if (!isNaN(txCount)) {
+                this.setText('btc-24h-tx', txCount.toLocaleString());
+            }
+        } catch (e) {
+            // Fallback: hesapla blocks/24h × avg txs
+            try {
+                const blocks24h = await fetch('https://mempool.space/api/v1/mining/blocks/24h').then(r => r.json());
+                const blockCount = blocks24h.blockCount || 144;
+                // Avg ~3000 txs/block typical
+                this.setText('btc-24h-tx', (blockCount * 3000).toLocaleString() + '~');
+            } catch (e2) {
+                this.setText('btc-24h-tx', '~432K');
+            }
+        }
+    }
+
+    // ──────────────────────────────────────────────────
+    // 3. MARKET STATUS — price, mcap, volume, ATH from CoinPaprika
+    // ──────────────────────────────────────────────────
+    async loadMarketStatus() {
+        try {
+            const btc = await fetch('https://api.coinpaprika.com/v1/tickers/btc-bitcoin').then(r => r.json());
+            const usd = btc.quotes?.USD;
+            if (!usd) return;
+
+            this.setText('btc-price', '$' + this.formatPrice(usd.price));
+            const change24h = usd.percent_change_24h || 0;
+            const priceChangeEl = document.getElementById('btc-price-change');
+            if (priceChangeEl) {
+                const sign = change24h >= 0 ? '+' : '';
+                priceChangeEl.textContent = `${sign}${change24h.toFixed(2)}% (24h)`;
+                priceChangeEl.className = 'btc-metric-sub ' + (change24h >= 0 ? 'pos' : 'neg');
+            }
+
+            this.setText('btc-mcap', this.formatUsd(usd.market_cap));
+            this.setText('btc-supply', this.formatBtc(btc.circulating_supply) + ' BTC');
+
+            this.setText('btc-volume', this.formatUsd(usd.volume_24h));
+            const volChange = usd.volume_24h_change_24h || 0;
+            const volChangeEl = document.getElementById('btc-volume-change');
+            if (volChangeEl) {
+                const sign = volChange >= 0 ? '+' : '';
+                volChangeEl.textContent = `${sign}${volChange.toFixed(2)}% vol`;
+                volChangeEl.className = 'btc-metric-sub ' + (volChange >= 0 ? 'pos' : 'neg');
+            }
+
+            const fromAth = usd.percent_from_price_ath || 0;
+            this.setText('btc-from-ath', fromAth.toFixed(2) + '%');
+            const fromAthEl = document.getElementById('btc-from-ath');
+            if (fromAthEl) fromAthEl.style.color = fromAth < -20 ? 'var(--red)' : fromAth < -10 ? 'var(--yellow)' : 'var(--green)';
+
+            if (usd.ath_price) this.setText('btc-ath-price', 'ATH: $' + this.formatPrice(usd.ath_price));
+        } catch (e) {
+            console.error('BTC market error:', e);
+        }
+    }
+
+    // ──────────────────────────────────────────────────
+    // 4. FEES — mempool.space recommended fees
+    // ──────────────────────────────────────────────────
+    async loadFees() {
+        try {
+            const fees = await fetch('https://mempool.space/api/v1/fees/recommended').then(r => r.json());
+            this.setText('btc-fee-fast', (fees.fastestFee || 0) + ' sat/vB');
+            this.setText('btc-fee-detail', `${fees.fastestFee || 0} sat/vB · next block`);
+
+            this.setText('btc-fee-fastest', (fees.fastestFee || 0) + ' sat/vB');
+            this.setText('btc-fee-half', (fees.halfHourFee || 0) + ' sat/vB');
+            this.setText('btc-fee-hour', (fees.hourFee || 0) + ' sat/vB');
+            this.setText('btc-fee-minimum', (fees.minimumFee || 1) + ' sat/vB');
+        } catch (e) {
+            console.error('BTC fees error:', e);
+        }
+    }
+
+    // Helpers
+    setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+
+    updateTimestamp() {
+        const el = document.getElementById('btc-last-update');
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+
+    formatBig(value) {
+        if (!value) return '0';
+        if (value >= 1e15) return (value / 1e15).toFixed(2) + 'P';
+        if (value >= 1e12) return (value / 1e12).toFixed(2) + 'T';
+        if (value >= 1e9)  return (value / 1e9).toFixed(2) + 'B';
+        if (value >= 1e6)  return (value / 1e6).toFixed(2) + 'M';
+        return value.toLocaleString();
+    }
+
+    formatUsd(value) {
+        if (!value) return '$0';
+        if (value >= 1e12) return '$' + (value / 1e12).toFixed(2) + 'T';
+        if (value >= 1e9)  return '$' + (value / 1e9).toFixed(2) + 'B';
+        if (value >= 1e6)  return '$' + (value / 1e6).toFixed(2) + 'M';
+        return '$' + value.toLocaleString();
+    }
+
+    formatBtc(value) {
+        if (!value) return '0';
+        if (value >= 1e6) return (value / 1e6).toFixed(2) + 'M';
+        if (value >= 1e3) return (value / 1e3).toFixed(1) + 'K';
+        return value.toLocaleString();
+    }
+
+    formatPrice(value) {
+        if (!value) return '0';
+        return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+}
+
+// Initialize BTC Metrics when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('btc-metrics')) {
+        window.btcMetrics = new BTCMetrics();
+    }
+});
+
+// ============================================
+// WHALE ALERT TRACKER CLASS
+// Bitcoin: mempool.space (free, no key, CORS open)
+// Ethereum: Cloudflare ETH RPC (free, no key, CORS open)
+// ============================================
+class WhaleAlertTracker {
+    constructor() {
+        this.activeChain = 'bitcoin';
+        this.threshold = 1000000;
+        this.transactions = [];
+        this.btcPrice = 100000;
+        this.ethPrice = 3500;
+        this.refreshInterval = null;
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.fetchPrices();
+        await this.loadTransactions();
+        this.refreshInterval = setInterval(() => this.loadTransactions(), 3 * 60 * 1000);
+    }
+
+    async fetchPrices() {
+        try {
+            const tickers = await fetch('https://api.coinpaprika.com/v1/tickers?limit=10').then(r => r.json());
+            const btc = tickers.find(t => t.id === 'btc-bitcoin');
+            const eth = tickers.find(t => t.id === 'eth-ethereum');
+            if (btc?.quotes?.USD?.price) this.btcPrice = btc.quotes.USD.price;
+            if (eth?.quotes?.USD?.price) this.ethPrice = eth.quotes.USD.price;
+        } catch (e) { /* fallbacks remain */ }
+    }
+
+    bindEvents() {
+        document.querySelectorAll('.whale-chain-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.whale-chain-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.activeChain = btn.dataset.chain;
+                this.loadTransactions();
+            });
+        });
+
+        document.getElementById('whale-threshold')?.addEventListener('change', e => {
+            this.threshold = parseInt(e.target.value);
+            this.loadTransactions();
+        });
+
+        document.getElementById('whale-refresh-btn')?.addEventListener('click', async () => {
+            await this.fetchPrices();
+            this.loadTransactions();
+        });
+    }
+
+    async loadTransactions() {
+        const list = document.getElementById('whale-list');
+        if (list && this.transactions.length === 0) {
+            list.innerHTML = `
+                <div class="whale-loading">
+                    <div class="loading-spinner"></div>
+                    <span>Scanning the blockchain for whales...</span>
+                </div>`;
+        }
+
+        try {
+            let transactions = [];
+            if (this.activeChain === 'all') {
+                const [btc, eth] = await Promise.all([this.fetchBitcoin(), this.fetchEthereum()]);
+                transactions = [...btc, ...eth].sort((a, b) => b.timestamp - a.timestamp);
+            } else if (this.activeChain === 'bitcoin') {
+                transactions = await this.fetchBitcoin();
+            } else if (this.activeChain === 'ethereum') {
+                transactions = await this.fetchEthereum();
+            }
+            this.transactions = transactions;
+            this.render();
+            this.updateStats();
+            this.updateTimestamp();
+        } catch (e) {
+            console.error('WhaleAlertTracker error:', e);
+            this.showError();
+        }
+    }
+
+    async fetchBitcoin() {
+        try {
+            // mempool.space: son 3 bloğun txlerini tara, USD üzerinden filtrele
+            const blocks = await fetch('https://mempool.space/api/v1/blocks').then(r => r.json());
+            const minBtc = this.threshold / this.btcPrice;
+            const largeTxs = [];
+
+            // Son 3 bloğa bak (her blok ~10 dakikada bir)
+            for (const block of blocks.slice(0, 3)) {
+                try {
+                    const txs = await fetch(`https://mempool.space/api/block/${block.id}/txs`).then(r => r.json());
+                    for (const tx of txs) {
+                        const totalSats = (tx.vout || []).reduce((s, v) => s + (v.value || 0), 0);
+                        const totalBtc = totalSats / 1e8;
+                        if (totalBtc >= minBtc) {
+                            largeTxs.push({
+                                chain: 'BTC',
+                                chainColor: '#F7931A',
+                                chainSymbol: '₿',
+                                hash: tx.txid,
+                                amount: totalBtc,
+                                amountUsd: totalBtc * this.btcPrice,
+                                timestamp: (tx.status?.block_time || block.timestamp) * 1000,
+                                explorer: `https://mempool.space/tx/${tx.txid}`
+                            });
+                        }
+                    }
+                } catch (e) { /* skip this block */ }
+            }
+            return largeTxs.sort((a, b) => b.amountUsd - a.amountUsd).slice(0, 30);
+        } catch (e) {
+            console.error('BTC whale fetch:', e);
+            return [];
+        }
+    }
+
+    async fetchEthereum() {
+        // ETH public RPC'leri — ücretsiz, key yok, CORS açık
+        // llamarpc reklam engelleyiciler tarafından bloklandığı için kaldırıldı
+        const rpcEndpoints = [
+            'https://cloudflare-eth.com',
+            'https://ethereum-rpc.publicnode.com',
+            'https://1rpc.io/eth',
+            'https://rpc.ankr.com/eth'
+        ];
+
+        for (const rpc of rpcEndpoints) {
+            try {
+                // Latest block number
+                const blockNumRes = await fetch(rpc, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
+                });
+                if (!blockNumRes.ok) continue;
+                const blockNumData = await blockNumRes.json();
+                if (!blockNumData.result) continue;
+
+                // Last 2 blocks
+                const blockNum = parseInt(blockNumData.result, 16);
+                const txsAll = [];
+
+                for (let offset = 0; offset < 2; offset++) {
+                    const hexNum = '0x' + (blockNum - offset).toString(16);
+                    const blockRes = await fetch(rpc, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'eth_getBlockByNumber', params: [hexNum, true] })
+                    });
+                    if (!blockRes.ok) continue;
+                    const blockData = await blockRes.json();
+                    const block = blockData.result;
+                    if (!block) continue;
+
+                    const blockTime = parseInt(block.timestamp, 16) * 1000;
+                    const minEth = this.threshold / this.ethPrice;
+
+                    for (const tx of (block.transactions || [])) {
+                        if (!tx.value || tx.value === '0x0') continue;
+                        const valueWei = BigInt(tx.value);
+                        const valueEth = Number(valueWei / BigInt(1e10)) / 1e8;
+                        if (valueEth >= minEth) {
+                            txsAll.push({
+                                chain: 'ETH',
+                                chainColor: '#627EEA',
+                                chainSymbol: 'Ξ',
+                                hash: tx.hash,
+                                amount: valueEth,
+                                amountUsd: valueEth * this.ethPrice,
+                                timestamp: blockTime,
+                                explorer: `https://etherscan.io/tx/${tx.hash}`
+                            });
+                        }
+                    }
+                }
+
+                // Eğer en az 1 RPC başarılı olduysa, sessizce return et
+                return txsAll.sort((a, b) => b.amountUsd - a.amountUsd).slice(0, 30);
+            } catch (e) {
+                // Sessizce sonraki RPC'ye geç (browser zaten ERR_BLOCKED_BY_CLIENT loglar)
+                continue;
+            }
+        }
+        // Tüm RPC'ler fail ettiyse sadece o zaman uyar
+        console.warn('All ETH RPC endpoints failed — whale data unavailable');
+        return [];
+    }
+
+    render() {
+        const list = document.getElementById('whale-list');
+        if (!list) return;
+
+        if (this.transactions.length === 0) {
+            list.innerHTML = `
+                <div class="whale-empty">
+                    No whale transactions found above $${this.formatNum(this.threshold)}
+                    <br><small style="color:var(--text-muted);">Try lowering the threshold or check back in a few minutes.</small>
+                </div>`;
+            return;
+        }
+
+        list.innerHTML = this.transactions.slice(0, 40).map(tx => {
+            const shortHash = tx.hash.substring(0, 8) + '...' + tx.hash.substring(tx.hash.length - 6);
+            const relTime = this.formatRelativeTime(tx.timestamp);
+            const usdF = this.formatUsd(tx.amountUsd);
+            const amountF = tx.amount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+            return `
+                <div class="whale-tx">
+                    <div class="whale-tx-icon" style="background:${tx.chainColor}">${tx.chainSymbol}</div>
+                    <div class="whale-tx-content">
+                        <div class="whale-tx-row1">
+                            <span class="whale-tx-amount">${amountF} ${tx.chain}</span>
+                            <span class="whale-tx-usd">${usdF}</span>
+                        </div>
+                        <div class="whale-tx-row2">
+                            <span class="whale-tx-time" title="${new Date(tx.timestamp).toLocaleString()}">${relTime}</span>
+                            <span class="whale-tx-sep">·</span>
+                            <a href="${tx.explorer}" target="_blank" rel="noopener" class="whale-tx-hash" title="${tx.hash}">${shortHash}</a>
+                        </div>
+                    </div>
+                    <a href="${tx.explorer}" target="_blank" rel="noopener" class="whale-tx-explore">View ↗</a>
+                </div>`;
+        }).join('');
+    }
+
+    updateStats() {
+        const count = this.transactions.length;
+        const totalVolume = this.transactions.reduce((s, t) => s + (t.amountUsd || 0), 0);
+        const largest = this.transactions.reduce((m, t) => Math.max(m, t.amountUsd || 0), 0);
+        const avg = count > 0 ? totalVolume / count : 0;
+
+        const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        set('whale-count', count);
+        set('whale-volume', this.formatUsd(totalVolume));
+        set('whale-largest', this.formatUsd(largest));
+        set('whale-avg', this.formatUsd(avg));
+    }
+
+    updateTimestamp() {
+        const el = document.getElementById('whale-last-update');
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+
+    showError() {
+        const list = document.getElementById('whale-list');
+        if (list) {
+            list.innerHTML = `
+                <div class="whale-empty">
+                    Failed to fetch whale data.
+                    <button onclick="window.whaleTracker?.loadTransactions()">Retry</button>
+                </div>`;
+        }
+    }
+
+    formatRelativeTime(ts) {
+        if (!ts) return 'unknown';
+        const diff = Date.now() - ts;
+        const sec = Math.floor(diff / 1000);
+        const min = Math.floor(sec / 60);
+        const hr  = Math.floor(min / 60);
+        if (sec < 60) return 'just now';
+        if (min < 60) return `${min} min ago`;
+        if (hr < 24) return `${hr}h ago`;
+        return new Date(ts).toLocaleDateString();
+    }
+
+    formatUsd(value) {
+        if (!value || isNaN(value)) return '$0';
+        if (value >= 1e9) return '$' + (value / 1e9).toFixed(2) + 'B';
+        if (value >= 1e6) return '$' + (value / 1e6).toFixed(2) + 'M';
+        if (value >= 1e3) return '$' + (value / 1e3).toFixed(1) + 'K';
+        return '$' + value.toFixed(2);
+    }
+
+    formatNum(value) {
+        return value.toLocaleString();
+    }
+}
+
+// Initialize Whale Alert Tracker when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('whale-alert')) {
+        window.whaleTracker = new WhaleAlertTracker();
+    }
+});
+
+// ============================================
+// LONG/SHORT RATIO TRACKER CLASS
+// ============================================
+class LongShortTracker {
+    constructor() {
+        this.apiBase = 'https://fapi.binance.com';
+        this.symbol = 'BTCUSDT';
+        this.period = '4h';
+        this.compareSymbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT'];
+        this.refreshInterval = null;
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.loadAll();
+        // 5 dakikada bir otomatik yenile
+        this.refreshInterval = setInterval(() => this.loadAll(), 5 * 60 * 1000);
+    }
+
+    bindEvents() {
+        const symSel = document.getElementById('ls-symbol-select');
+        const perSel = document.getElementById('ls-period-select');
+
+        if (symSel) symSel.addEventListener('change', e => {
+            this.symbol = e.target.value;
+            this.loadCurrentRatios();
+        });
+        if (perSel) perSel.addEventListener('change', e => {
+            this.period = e.target.value;
+            this.loadAll();
+        });
+    }
+
+    async loadAll() {
+        await Promise.all([
+            this.loadCurrentRatios(),
+            this.loadComparisonTable()
+        ]);
+        this.updateTimestamp();
+    }
+
+    async fetchRatio(endpoint, symbol = this.symbol) {
+        try {
+            const url = `${this.apiBase}/futures/data/${endpoint}?symbol=${symbol}&period=${this.period}&limit=2`;
+            const r = await fetch(url);
+            if (!r.ok) return null;
+            const data = await r.json();
+            if (!Array.isArray(data) || data.length === 0) return null;
+            return {
+                latest: data[data.length - 1],
+                previous: data.length > 1 ? data[data.length - 2] : data[data.length - 1]
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async loadCurrentRatios() {
+        try {
+            const [global, topAcc, topPos] = await Promise.all([
+                this.fetchRatio('globalLongShortAccountRatio'),
+                this.fetchRatio('topLongShortAccountRatio'),
+                this.fetchRatio('topLongShortPositionRatio')
+            ]);
+            this.renderCard('global', global);
+            this.renderCard('top-acc', topAcc);
+            this.renderCard('top-pos', topPos);
+        } catch (e) {
+            console.error('LongShortTracker error:', e);
+        }
+    }
+
+    renderCard(type, data) {
+        const card = document.querySelector(`.ls-card[data-type="${type}"]`);
+        if (!card) return;
+
+        if (!data) {
+            card.dataset.trend = 'flat';
+            return;
+        }
+
+        const { latest, previous } = data;
+        const long  = parseFloat(latest.longAccount)  * 100;
+        const short = parseFloat(latest.shortAccount) * 100;
+        const ratio = parseFloat(latest.longShortRatio);
+        const prevRatio = parseFloat(previous.longShortRatio);
+
+        const trendDiff = ratio - prevRatio;
+        const trend = trendDiff > 0.01 ? 'up' : trendDiff < -0.01 ? 'down' : 'flat';
+        card.dataset.trend = trend;
+
+        card.querySelector('.ls-trend').textContent = trend === 'up' ? '↑' : trend === 'down' ? '↓' : '→';
+        card.querySelector('.ls-pct-long .ls-pct-value').textContent  = long.toFixed(1) + '%';
+        card.querySelector('.ls-pct-short .ls-pct-value').textContent = short.toFixed(1) + '%';
+        card.querySelector('.ls-bar-long').style.width  = long + '%';
+        card.querySelector('.ls-bar-short').style.width = short + '%';
+        card.querySelector('.ls-ratio-value').textContent = ratio.toFixed(2);
+    }
+
+    async loadComparisonTable() {
+        const results = await Promise.all(
+            this.compareSymbols.map(async sym => {
+                const data = await this.fetchRatio('globalLongShortAccountRatio', sym);
+                return { symbol: sym, data };
+            })
+        );
+        this.renderComparisonTable(results.filter(r => r.data));
+    }
+
+    renderComparisonTable(results) {
+        const tbody = document.getElementById('ls-comparison-tbody');
+        if (!tbody) return;
+
+        if (results.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:1.5rem;color:var(--text-secondary)">No data available</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = results.map(r => {
+            const t = r.data.latest;
+            const long  = parseFloat(t.longAccount)  * 100;
+            const short = parseFloat(t.shortAccount) * 100;
+            const ratio = parseFloat(t.longShortRatio);
+
+            let biasClass, biasText;
+            if (ratio > 1.3)       { biasClass = 'long';    biasText = 'Long Heavy'; }
+            else if (ratio > 1.05) { biasClass = 'long';    biasText = 'Long'; }
+            else if (ratio < 0.77) { biasClass = 'short';   biasText = 'Short Heavy'; }
+            else if (ratio < 0.95) { biasClass = 'short';   biasText = 'Short'; }
+            else                   { biasClass = 'neutral'; biasText = 'Neutral'; }
+
+            return `
+            <tr>
+                <td style="font-weight:600;font-family:'JetBrains Mono',monospace">${r.symbol.replace('USDT', '/USDT')}</td>
+                <td class="long-cell">${long.toFixed(1)}%</td>
+                <td class="short-cell">${short.toFixed(1)}%</td>
+                <td>
+                    <div class="ls-mini-bar">
+                        <div class="ls-mini-bar-long" style="width:${long}%"></div>
+                        <div class="ls-mini-bar-short" style="width:${short}%"></div>
+                    </div>
+                </td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--yellow)">${ratio.toFixed(2)}</td>
+                <td><span class="ls-bias-badge ${biasClass}">${biasText}</span></td>
+            </tr>`;
+        }).join('');
+    }
+
+    updateTimestamp() {
+        const el = document.getElementById('ls-last-update');
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+}
+
+// Initialize Long/Short Tracker when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('long-short')) {
+        window.longShortTracker = new LongShortTracker();
+    }
+});
+
+// ============================================
+// DEFI LIQUIDITY TRACKER CLASS
+// ============================================
+class DeFiTracker {
+    constructor() {
+        this.apiBase = 'https://api.llama.fi';
+        this.protocols = [];
+        this.chains = [];
+        this.activeCategory = 'all';
+        this.refreshInterval = null;
+
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.loadAll();
+        // Her 5 dakikada bir otomatik yenile
+        this.refreshInterval = setInterval(() => this.loadAll(), 5 * 60 * 1000);
+    }
+
+    bindEvents() {
+        const categoryFilter = document.getElementById('defi-category-filter');
+        if (categoryFilter) {
+            categoryFilter.addEventListener('change', (e) => {
+                this.activeCategory = e.target.value;
+                this.renderProtocols();
+            });
+        }
+
+        const refreshBtn = document.getElementById('defi-refresh-btn');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', () => this.loadAll());
+        }
+    }
+
+    async loadAll() {
+        try {
+            const [protocolsRes, chainsRes] = await Promise.all([
+                fetch(`${this.apiBase}/protocols`),
+                fetch(`${this.apiBase}/chains`)
+            ]);
+
+            if (!protocolsRes.ok || !chainsRes.ok) throw new Error('API error');
+
+            const [protocols, chains] = await Promise.all([
+                protocolsRes.json(),
+                chainsRes.json()
+            ]);
+
+            // TVL'e göre sırala, CEX ve geçersiz kayıtları filtrele
+            const EXCLUDED_CATEGORIES = ['CEX', 'Centralized Exchange'];
+            this.protocols = protocols
+                .filter(p => p.tvl > 0 && p.name && !EXCLUDED_CATEGORIES.includes(p.category))
+                .sort((a, b) => b.tvl - a.tvl);
+
+            this.chains = chains
+                .filter(c => c.tvl > 0 && c.name)
+                .sort((a, b) => b.tvl - a.tvl);
+
+            this.updateSummaryCards();
+            this.renderProtocols();
+            this.renderChains();
+            this.updateTimestamp();
+
+        } catch (err) {
+            console.error('DeFiTracker error:', err);
+            this.showError();
+        }
+    }
+
+    updateSummaryCards() {
+        // Total TVL
+        const totalTvl = this.protocols.reduce((sum, p) => sum + (p.tvl || 0), 0);
+        const tvlEl = document.getElementById('defi-total-tvl');
+        if (tvlEl) tvlEl.textContent = this.formatTvl(totalTvl);
+
+        // 24h change — ağırlıklı ortalama
+        const totalChange1d = this.protocols
+            .slice(0, 20)
+            .reduce((sum, p) => sum + (p.change_1d || 0), 0) / 20;
+        const tvlChangeEl = document.getElementById('defi-tvl-change');
+        if (tvlChangeEl) {
+            tvlChangeEl.textContent = (totalChange1d >= 0 ? '+' : '') + totalChange1d.toFixed(2) + '% (24h)';
+            tvlChangeEl.className = 'defi-stat-change ' + (totalChange1d >= 0 ? 'pos' : 'neg');
+        }
+
+        // Top protocol
+        const top = this.protocols[0];
+        const topProtoEl = document.getElementById('defi-top-protocol');
+        const topProtoTvlEl = document.getElementById('defi-top-protocol-tvl');
+        if (topProtoEl && top) topProtoEl.textContent = top.name;
+        if (topProtoTvlEl && top) topProtoTvlEl.textContent = this.formatTvl(top.tvl);
+
+        // Protocol & chain count
+        const countEl = document.getElementById('defi-protocol-count');
+        if (countEl) countEl.textContent = this.protocols.length.toLocaleString();
+        const chainCountEl = document.getElementById('defi-chain-count');
+        if (chainCountEl) chainCountEl.textContent = `${this.chains.length} chains`;
+
+        // Top chain
+        const topChain = this.chains[0];
+        const topChainEl = document.getElementById('defi-top-chain');
+        const topChainTvlEl = document.getElementById('defi-top-chain-tvl');
+        if (topChainEl && topChain) topChainEl.textContent = topChain.name;
+        if (topChainTvlEl && topChain) topChainTvlEl.textContent = this.formatTvl(topChain.tvl);
+    }
+
+    renderProtocols() {
+        const tbody = document.getElementById('defi-protocol-tbody');
+        if (!tbody) return;
+
+        let filtered = this.activeCategory === 'all'
+            ? this.protocols
+            : this.protocols.filter(p =>
+                p.category?.toLowerCase() === this.activeCategory.toLowerCase()
+            );
+
+        const top = filtered.slice(0, 20);
+
+        if (top.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">No protocols found</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = top.map((p, i) => {
+            const change1d = p.change_1d || 0;
+            const change7d = p.change_7d || 0;
+            const cat = p.category || 'Other';
+            const badgeClass = this.getCategoryClass(cat);
+            const logo = p.logo || `https://icons.llama.fi/${p.name?.toLowerCase().replace(/\s+/g, '-')}.png`;
+
+            return `
+            <tr>
+                <td style="color:var(--text-muted);font-family:'JetBrains Mono',monospace">${i + 1}</td>
+                <td>
+                    <div class="defi-protocol-cell">
+                        <img class="defi-protocol-logo" src="${logo}"
+                             onerror="this.src='https://icons.llama.fi/default.png'"
+                             alt="${p.name}">
+                        <span class="defi-protocol-name">${p.name}</span>
+                    </div>
+                </td>
+                <td><span class="defi-category-badge ${badgeClass}">${cat}</span></td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:600">${this.formatTvl(p.tvl)}</td>
+                <td class="${change1d >= 0 ? 'positive-change' : 'negative-change'}">
+                    ${change1d >= 0 ? '+' : ''}${change1d.toFixed(2)}%
+                </td>
+                <td class="${change7d >= 0 ? 'positive-change' : 'negative-change'}">
+                    ${change7d >= 0 ? '+' : ''}${change7d.toFixed(2)}%
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    renderChains() {
+        const container = document.getElementById('defi-chain-list');
+        if (!container) return;
+
+        const top = this.chains.slice(0, 15);
+        const maxTvl = top[0]?.tvl || 1;
+
+        const chainColors = [
+            '#627EEA', // Ethereum - blue
+            '#F7931A', // Bitcoin - orange
+            '#9945FF', // Solana - purple
+            '#F3BA2F', // BSC - yellow
+            '#E84142', // Avalanche - red
+            '#28A0F0', // Arbitrum - light blue
+            '#0052FF', // Base - dark blue
+            '#8247E5', // Polygon - violet
+            '#25A3E1', // Cosmos - sky
+            '#00D395', // Optimism green (actually red but let's vary)
+            '#FF0420', // Optimism - red
+            '#F0B90B', // default yellow
+            '#0ECB81', // green
+            '#14B8A6', // teal
+            '#A78BFA', // purple
+        ];
+
+        container.innerHTML = top.map((chain, i) => {
+            const pct = ((chain.tvl / maxTvl) * 100).toFixed(1);
+            const color = chainColors[i] || '#F0B90B';
+            const dominance = ((chain.tvl / this.chains.reduce((s, c) => s + c.tvl, 0)) * 100).toFixed(1);
+
+            return `
+            <div class="defi-chain-item">
+                <div class="defi-chain-header">
+                    <div class="defi-chain-name">
+                        <span class="defi-chain-rank">${i + 1}</span>
+                        ${chain.name}
+                    </div>
+                    <span class="defi-chain-tvl">${this.formatTvl(chain.tvl)}</span>
+                </div>
+                <div class="defi-chain-bar-wrap">
+                    <div class="defi-chain-bar" style="width:${pct}%;background:${color}"></div>
+                </div>
+                <div class="defi-chain-meta">
+                    <span>Dominance: ${dominance}%</span>
+                    <span>${chain.protocols ? chain.protocols + ' protocols' : ''}</span>
+                </div>
+            </div>`;
+        }).join('');
+
+        const updateEl = document.getElementById('defi-chain-update');
+        if (updateEl) updateEl.textContent = `${this.chains.length} chains tracked`;
+    }
+
+    getCategoryClass(category) {
+        const map = {
+            'Lending': 'lending',
+            'DEX': 'dex',
+            'Liquid Staking': 'staking',
+            'Bridge': 'bridge',
+            'CDP': 'cdp',
+            'Yield': 'yield',
+        };
+        return map[category] || '';
+    }
+
+    formatTvl(value) {
+        if (!value || isNaN(value)) return '$0';
+        if (value >= 1e12) return '$' + (value / 1e12).toFixed(2) + 'T';
+        if (value >= 1e9)  return '$' + (value / 1e9).toFixed(2) + 'B';
+        if (value >= 1e6)  return '$' + (value / 1e6).toFixed(2) + 'M';
+        return '$' + value.toLocaleString();
+    }
+
+    updateTimestamp() {
+        const el = document.getElementById('defi-last-update');
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+
+    showError() {
+        const tbody = document.getElementById('defi-protocol-tbody');
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">
+                Failed to load data. <button onclick="window.defiTracker?.loadAll()" style="background:transparent;border:1px solid var(--border);color:var(--text-secondary);padding:0.25rem 0.75rem;border-radius:4px;cursor:pointer;font-size:0.78rem;">Retry</button>
+            </td></tr>`;
+        }
+    }
+}
+
+// Initialize DeFi Tracker when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('defi-tracker')) {
+        window.defiTracker = new DeFiTracker();
+    }
+});
+
+// Initialize Market Overview when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('market-data')) {
+        window.marketOverview = new MarketOverview();
+    }
+});
+
+// Initialize Portfolio Manager when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('portfolio')) {
+        window.portfolioManager = new PortfolioManager();
+    }
+});
+
 // Initialize Advanced Analytics when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
-    // Check if Advanced Analytics section exists
     if (document.getElementById('advanced-analytics')) {
         const advancedAnalytics = new AdvancedAnalytics();
     }
 });
+// ============================================================================
+// ALPHA NEXUS - SMART CONTRACT SECURITY SCANNER PATCH
+// ============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    const scanBtn = document.getElementById('run-security-scan');
+    const resultsBox = document.getElementById('security-scan-results');
+
+    if (!scanBtn || !resultsBox) return;
+
+    scanBtn.addEventListener('click', async () => {
+        const chainId = document.getElementById('scan-chain').value;
+        const address = document.getElementById('scan-address').value.trim();
+
+        if (!address.startsWith('0x') || address.length !== 42) {
+            alert('Please enter a valid EVM contract address!');
+            return;
+        }
+
+        // Yükleniyor durumunu siberpunk temasına uygun şekilde basıyoruz
+        resultsBox.innerHTML = `
+            <h4>Analyzing Contract...</h4>
+            <div class="loading-spinner" style="margin: 1.5rem auto; width: 35px; height: 35px; border: 3px solid rgba(255,107,0,0.1); border-top-color: #ff6b00; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+        `;
+
+        try {
+            const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${address}`);
+            const resData = await response.json();
+            
+            if (resData.code === 1 && resData.result[address.toLowerCase()]) {
+                const data = resData.result[address.toLowerCase()];
+                
+                // Risk parametrelerini dinamik analiz et
+                const honeypot = data.is_honeypot === "1" ? "⚠️ Honeypot Risk!" : "✅ Safe";
+                const honeypotColor = data.is_honeypot === "1" ? "#ef4444" : "#10b981";
+                const buyTax = data.buy_tax ? (parseFloat(data.buy_tax) * 100).toFixed(1) + '%' : '0%';
+                const sellTax = data.sell_tax ? (parseFloat(data.sell_tax) * 100).toFixed(1) + '%' : '0%';
+                const openSource = data.is_open_source === "1" ? "✅ Verified Source" : "⚠️ Unverified Code";
+
+                resultsBox.innerHTML = `
+                    <h4>Scan Findings</h4>
+                    <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
+                        <span>Honeypot Check:</span>
+                        <span style="font-weight: 700; color: ${honeypotColor};">${honeypot}</span>
+                    </div>
+                    <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
+                        <span>Slippage Tax (Buy/Sell):</span>
+                        <span style="font-weight: 700; color: #ffffff;">${buyTax} / ${sellTax}</span>
+                    </div>
+                    <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0;">
+                        <span>Contract Source:</span>
+                        <span style="font-weight: 700; color: #ffffff;">${openSource}</span>
+                    </div>
+                `;
+            } else {
+                resultsBox.innerHTML = `
+                    <h4>Scan Findings</h4>
+                    <p style="color: #ef4444; font-size: 0.9rem;">No metadata found. Please check if you selected the right blockchain network.</p>
+                `;
+            }
+        } catch (err) {
+            resultsBox.innerHTML = `
+                <h4>Scan Findings</h4>
+                <p style="color: #ef4444; font-size: 0.9rem;">Scan request failed. Network connection error.</p>
+            `;
+        }
+    });
+});
+// ============================================================================
+// ALPHA NEXUS - TOOLS INTERACTION PATCH (CONVERTER & SECURITY SCANNER)
+// ============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. GoPlus Akıllı Sözleşme Güvenlik Tarayıcısı İşleyicisi
+    const scanBtn = document.getElementById('run-security-scan');
+    const resultsBox = document.getElementById('security-scan-results');
+
+    if (scanBtn && resultsBox) {
+        scanBtn.addEventListener('click', async () => {
+            const chainId = document.getElementById('scan-chain').value;
+            const address = document.getElementById('scan-address').value.trim();
+
+            if (!address.startsWith('0x') || address.length !== 42) {
+                alert('Please enter a valid EVM contract address!');
+                return;
+            }
+
+            resultsBox.innerHTML = `
+                <h4>Analyzing Contract...</h4>
+                <div class="loading-spinner" style="margin: 1.5rem auto; width: 35px; height: 35px; border: 3px solid rgba(255,107,0,0.1); border-top-color: #ff6b00; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+            `;
+
+            try {
+                const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${address}`);
+                const resData = await response.json();
+                
+                if (resData.code === 1 && resData.result[address.toLowerCase()]) {
+                    const data = resData.result[address.toLowerCase()];
+                    
+                    const honeypot = data.is_honeypot === "1" ? "⚠️ Honeypot Risk!" : "✅ Safe";
+                    const honeypotColor = data.is_honeypot === "1" ? "#ef4444" : "#10b981";
+                    const buyTax = data.buy_tax ? (parseFloat(data.buy_tax) * 100).toFixed(1) + '%' : '0%';
+                    const sellTax = data.sell_tax ? (parseFloat(data.sell_tax) * 100).toFixed(1) + '%' : '0%';
+                    const openSource = data.is_open_source === "1" ? "✅ Verified Source" : "⚠️ Unverified Code";
+
+                    resultsBox.innerHTML = `
+                        <h4>Scan Findings</h4>
+                        <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
+                            <span>Honeypot Check:</span>
+                            <span style="font-weight: 700; color: ${honeypotColor};">${honeypot}</span>
+                        </div>
+                        <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
+                            <span>Slippage Tax (Buy/Sell):</span>
+                            <span style="font-weight: 700; color: #ffffff;">${buyTax} / ${sellTax}</span>
+                        </div>
+                        <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0;">
+                            <span>Contract Source:</span>
+                            <span style="font-weight: 700; color: #ffffff;">${openSource}</span>
+                        </div>
+                    `;
+                } else {
+                    resultsBox.innerHTML = `
+                        <h4>Scan Findings</h4>
+                        <p style="color: #ef4444; font-size: 0.9rem;">No metadata found. Please check network selection.</p>
+                    `;
+                }
+            } catch (err) {
+                resultsBox.innerHTML = `
+                    <h4>Scan Findings</h4>
+                    <p style="color: #ef4444; font-size: 0.9rem;">API request failed. Network connection error.</p>
+                `;
+            }
+        });
+    }
+});
+
+// Crypto Converter — CoinPaprika ile
+async function convertCrypto() {
+    const amount = parseFloat(document.getElementById('conv-amount').value);
+    const from = document.getElementById('conv-from').value.toLowerCase().trim();
+    const to = document.getElementById('conv-to').value.toLowerCase();
+    const resultEl = document.getElementById('conv-result');
+
+    if (!amount || !from) {
+        alert("Please enter both amount and coin ID");
+        return;
+    }
+
+    resultEl.innerHTML = "Calculating...";
+
+    try {
+        // CoinPaprika top 500 ticker'da ara
+        const tickers = await fetch('https://api.coinpaprika.com/v1/tickers?limit=500').then(r => r.json());
+
+        const ticker = tickers.find(t =>
+            t.id === from ||
+            t.id.endsWith('-' + from) ||
+            t.id.replace(/^[a-z0-9]+-/, '') === from ||
+            t.symbol.toLowerCase() === from ||
+            t.name.toLowerCase() === from
+        );
+
+        if (!ticker?.quotes?.USD) {
+            resultEl.innerHTML = "<span style='color: var(--red, #ef4444);'>Coin not found. Try symbol (e.g., 'btc') or name (e.g., 'bitcoin').</span>";
+            return;
+        }
+
+        const usdPrice = ticker.quotes.USD.price;
+        const totalUsd = usdPrice * amount;
+        let finalValue = totalUsd;
+        let toLabel = 'USD';
+
+        // EUR ve TRY için USD üzerinden çevir (alternative.me Fear & Greed gibi free FX API)
+        if (to === 'eur' || to === 'try') {
+            try {
+                const fxResponse = await fetch(`https://open.er-api.com/v6/latest/USD`);
+                const fxData = await fxResponse.json();
+                if (fxData.result === 'success' && fxData.rates) {
+                    if (to === 'eur') {
+                        finalValue = totalUsd * (fxData.rates.EUR || 0.92);
+                        toLabel = 'EUR';
+                    } else if (to === 'try') {
+                        finalValue = totalUsd * (fxData.rates.TRY || 34);
+                        toLabel = 'TRY';
+                    }
+                }
+            } catch (fxErr) {
+                console.error('FX API error:', fxErr);
+            }
+        } else if (to === 'usd') {
+            toLabel = 'USD';
+        }
+
+        resultEl.innerHTML = `
+            <div style="font-size: 1rem; color: var(--text-secondary, #94a3b8); margin-bottom: 0.5rem;">Total Value:</div>
+            <div style="font-size: 1.4rem; font-weight: 700; color: var(--green, #10b981); font-family: 'JetBrains Mono', monospace;">
+                ${amount.toLocaleString()} ${ticker.symbol} = ${finalValue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${toLabel}
+            </div>
+            <div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.4rem;">
+                1 ${ticker.symbol} = $${usdPrice.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 6})}
+            </div>
+        `;
+    } catch (e) {
+        console.error('Converter error:', e);
+        resultEl.innerHTML = "<span style='color: var(--red, #ef4444);'>Error fetching conversion data.</span>";
+    }
+}
