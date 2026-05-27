@@ -11,12 +11,14 @@
     <meta name="keywords" content="crypto, bitcoin, ethereum, defi, derivatives, on-chain, whale alerts, portfolio tracker, market data">
     <meta name="theme-color" content="#0B0E11">
 
+    <!-- Open Graph -->
     <meta property="og:title" content="Nexus Scope — Crypto Data Terminal">
     <meta property="og:description" content="Real-time market data, on-chain metrics, whale alerts, and derivatives analytics in one dashboard.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://alphanexus.vercel.app/">
     <meta property="og:site_name" content="Nexus Scope">
 
+    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Nexus Scope — Crypto Data Terminal">
     <meta name="twitter:description" content="Real-time market data, on-chain metrics, and whale alerts.">
@@ -24,10 +26,12 @@
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://alphanexus.vercel.app/">
 
+    <!-- Favicon (inline SVG, no external file needed) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230B0E11'/><text x='50' y='68' font-family='system-ui,sans-serif' font-size='62' font-weight='800' text-anchor='middle' fill='%23F0B90B'>N</text></svg>">
 
     <title>Nexus Scope — Crypto Data Terminal</title>
 
+    <!-- Performance: preconnect to API origins -->
     <link rel="preconnect" href="https://api.coinpaprika.com" crossorigin>
     <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
     <link rel="preconnect" href="https://mempool.space" crossorigin>
@@ -85,6 +89,7 @@
                     <div class="fear-greed-label" id="fear-greed-label">---</div>
                 </div>
             </div>
+
 
             <div class="market-data-container">
                 <div class="market-panel chart-panel">
@@ -191,7 +196,6 @@
                 </div>
             </div>
         </section>
-        
         <section id="market-heatmap" style="margin-top: 2rem;">
             <h2>Market Heatmap</h2>
             <div
@@ -296,6 +300,7 @@
             <h2>Long/Short Ratio</h2>
             <p class="section-description">Track trader sentiment on Binance Futures — global vs top traders</p>
 
+            <!-- Controls -->
             <div class="ls-controls">
                 <select id="ls-symbol-select">
                     <option value="BTCUSDT">BTC/USDT</option>
@@ -315,6 +320,7 @@
                 <span id="ls-last-update" style="font-size:0.72rem;color:var(--text-muted);margin-left:auto"></span>
             </div>
 
+            <!-- 3 Ratio Cards -->
             <div class="ls-cards">
                 <div class="ls-card" data-type="global">
                     <div class="ls-card-header">
@@ -401,6 +407,7 @@
                 </div>
             </div>
 
+            <!-- Cross-Symbol Comparison -->
             <div class="ls-comparison">
                 <div class="panel-header">
                     <h3>Cross-Symbol Comparison</h3>
@@ -430,6 +437,7 @@
             <h2>Whale Alert Tracker</h2>
             <p class="section-description">Large on-chain transactions — powered by mempool.space &amp; Ethereum RPC</p>
 
+            <!-- Stats Cards -->
             <div class="whale-stats">
                 <div class="whale-stat-card">
                     <div class="whale-stat-label">Transfers Loaded</div>
@@ -449,6 +457,7 @@
                 </div>
             </div>
 
+            <!-- Controls -->
             <div class="whale-controls">
                 <div class="whale-chain-tabs">
                     <button class="whale-chain-btn active" data-chain="bitcoin">
@@ -478,6 +487,7 @@
 
             <span id="whale-last-update" style="display:block; font-size:0.72rem; color:var(--text-muted); margin-bottom:0.625rem; text-align:right"></span>
 
+            <!-- Transaction List -->
             <div class="whale-panel">
                 <div class="whale-list" id="whale-list">
                     <div class="whale-loading">
@@ -492,6 +502,7 @@
             <h2>BTC On-Chain Metrics</h2>
             <p class="section-description">Real-time Bitcoin network data — powered by mempool.space &amp; blockchain.info</p>
 
+            <!-- Network Power -->
             <h3 class="btc-section-title">⚡ Network Power</h3>
             <div class="btc-metrics-grid">
                 <div class="btc-metric-card">
@@ -516,6 +527,7 @@
                 </div>
             </div>
 
+            <!-- On-Chain Activity -->
             <h3 class="btc-section-title">🔗 On-Chain Activity</h3>
             <div class="btc-metrics-grid">
                 <div class="btc-metric-card">
@@ -540,6 +552,7 @@
                 </div>
             </div>
 
+            <!-- Market Status -->
             <h3 class="btc-section-title">💰 Market Status</h3>
             <div class="btc-metrics-grid">
                 <div class="btc-metric-card">
@@ -564,6 +577,7 @@
                 </div>
             </div>
 
+            <!-- Fee Estimates Detail -->
             <h3 class="btc-section-title">⛽ Fee Estimates</h3>
             <div class="btc-fee-grid">
                 <div class="btc-fee-card">
@@ -593,6 +607,7 @@
                 <button id="btc-refresh-btn" class="refresh-btn">🔄 Refresh</button>
             </div>
 
+            <!-- Bitcoin Halving Countdown -->
             <h3 class="btc-section-title">🎯 Next Halving</h3>
             <div class="halving-card">
                 <div class="halving-info">
@@ -628,6 +643,7 @@
             <h2>DeFi Liquidity Tracker</h2>
             <p class="section-description">Real-time TVL data across protocols and chains — powered by DeFiLlama</p>
 
+            <!-- Summary Cards -->
             <div class="defi-summary">
                 <div class="defi-stat-card">
                     <div class="defi-stat-label">Total DeFi TVL (Excl. CEX)</div>
@@ -652,6 +668,7 @@
             </div>
 
             <div class="defi-grid">
+                <!-- Protocol Table -->
                 <div class="defi-panel">
                     <div class="panel-header">
                         <h3>Top Protocols by TVL</h3>
@@ -692,6 +709,7 @@
                     </div>
                 </div>
 
+                <!-- Chain Breakdown -->
                 <div class="defi-panel">
                     <div class="panel-header">
                         <h3>Top Chains by TVL</h3>
@@ -1197,42 +1215,6 @@
             <button id="scrollToTop" class="scroll-top">↑</button>
         </div>
     </footer>
-
-    <div id="terminal-status-bar" class="terminal-status-bar">
-        <div class="status-group">
-            <span class="status-item" id="sys-status">
-                <span class="status-indicator online"></span>
-                SYSTEM ONLINE
-            </span>
-            <span class="status-divider">|</span>
-            <span class="status-item" title="Binance API Ping">
-                BINANCE: <span id="ping-binance" class="metric-value">--ms</span>
-            </span>
-            <span class="status-item" title="CoinPaprika API Ping">
-                PAPRIKA: <span id="ping-paprika" class="metric-value">--ms</span>
-            </span>
-        </div>
-
-        <div class="status-group center-group">
-            <span class="status-item" title="Browser Memory Usage">
-                MEM: <span id="sys-memory" class="metric-value">-- MB</span>
-            </span>
-            <span class="status-divider">|</span>
-            <span class="status-item" title="DOM Load Time">
-                LOAD: <span id="sys-load" class="metric-value">--ms</span>
-            </span>
-            <span class="status-divider">|</span>
-            <span class="status-item" title="Network Type">
-                NET: <span id="sys-network" class="metric-value">--</span>
-            </span>
-        </div>
-
-        <div class="status-group">
-            <span class="status-item">
-                <span id="sys-time" class="metric-value">00:00:00</span>
-            </span>
-        </div>
-    </div>
 
     <script src="script.js"></script>
 </body>
