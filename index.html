@@ -3,72 +3,69 @@
 
 <head>
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline';">
+        content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https:;">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Mevcut meta etiketlerine eklenecek -->
     <meta name="description"
-        content="Stay ahead in the crypto world with Alpha Nexus. Latest airdrops, testnet opportunities, and crypto news.">
-    <meta name="keywords" content="crypto, airdrop, testnet, blockchain, cryptocurrency, alpha">
+        content="Nexus Scope — real-time crypto data terminal with on-chain metrics, derivatives analytics, whale alerts, DeFi TVL tracking, and portfolio management.">
+    <meta name="keywords" content="crypto, bitcoin, ethereum, defi, derivatives, on-chain, whale alerts, portfolio tracker, market data">
+    <meta name="theme-color" content="#0B0E11">
 
-    <!-- Open Graph / Twitter Cards -->
-    <meta property="og:title" content="Alpha Nexus - Crypto Opportunities">
-    <meta property="og:description" content="Your gateway to the best crypto opportunities.">
-    <meta property="og:image" content="https://www.nexusalphas.com/og-image.png">
-    <meta property="og:url" content="https://www.nexusalphas.com">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="robots" content="index, follow">
+    <meta property="og:title" content="Nexus Scope — Crypto Data Terminal">
+    <meta property="og:description" content="Real-time market data, on-chain metrics, whale alerts, and derivatives analytics in one dashboard.">
     <meta property="og:type" content="website">
-    <meta name="twitter:creator" content="@alphanexus21">
-    <title>Alpha Nexus - Crypto Opportunities</title>
+    <meta property="og:url" content="https://alphanexus.vercel.app/">
+    <meta property="og:site_name" content="Nexus Scope">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Nexus Scope — Crypto Data Terminal">
+    <meta name="twitter:description" content="Real-time market data, on-chain metrics, and whale alerts.">
+
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://alphanexus.vercel.app/">
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230B0E11'/><text x='50' y='68' font-family='system-ui,sans-serif' font-size='62' font-weight='800' text-anchor='middle' fill='%23F0B90B'>N</text></svg>">
+
+    <title>Nexus Scope — Crypto Data Terminal</title>
+
+    <link rel="preconnect" href="https://api.coinpaprika.com" crossorigin>
+    <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
+    <link rel="preconnect" href="https://mempool.space" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link rel="stylesheet" href="style.css">
-    <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Cryptocurrency Price Widgets -->
-    <script src="https://widgets.coingecko.com/coingecko-coin-price-marquee-widget.js"></script>
-    <!-- TradingView Widget JavaScript -->
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
-    <!-- Crypto Price Ticker -->
-    <script type="text/javascript" src="https://files.coinmarketcap.com/static/widget/coinMarquee.js"></script>
-    <div id="coinmarketcap-widget-marquee" coins="1,1027,5426" currency="USD" theme="dark" transparent="true"
-        show-symbol-logo="true"></div>
-
     <header>
-        <div class="logo-container">
-            <a href="/">
-                <img src="logo.png" alt="Alpha Nexus Logo" class="logo">
-            </a>
-        </div>
         <div class="header-content">
-            <h1>Alpha Nexus</h1>
-            <p>Discover the Best Crypto Opportunities!</p>
-            <nav>
+            <h1>Nexus Scope</h1>
+            <p>Crypto Data Terminal</p>
+            <button class="mobile-menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
+                <span></span><span></span><span></span>
+            </button>
+            <nav id="main-nav">
                 <a href="#market-data">Market Overview</a>
                 <a href="#advanced-analytics">Advanced Analytics</a>
+                <a href="#long-short">Long/Short Ratio</a>
+                <a href="#whale-alert">Whale Alerts</a>
+                <a href="#btc-metrics">BTC Metrics</a>
+                <a href="#defi-tracker">DeFi Tracker</a>
                 <a href="#opportunities">Crypto Alphas</a>
                 <a href="#portfolio">Portfolio Tracker</a>
                 <a href="#crypto-tools">Crypto Tools</a>
             </nav>
-            <div class="theme-toggle">
-                <button id="themeToggle" class="theme-btn">
-                    <span class="light-icon">🌞</span>
-                    <span class="dark-icon">🌙</span>
-                </button>
-            </div>
         </div>
     </header>
 
     <main>
-        <!-- Updated Market Overview Section -->
         <section id="market-data">
             <h2>Market Overview</h2>
 
-            <!-- Market Stats Summary Cards -->
             <div class="market-summary">
                 <div class="market-card">
                     <div class="market-card-title">BTC Dominance</div>
@@ -89,10 +86,7 @@
                 </div>
             </div>
 
-
-            <!-- Main Market Data Container -->
             <div class="market-data-container">
-                <!-- Chart View Container -->
                 <div class="market-panel chart-panel">
                     <div class="panel-header">
                         <h3>Price Chart</h3>
@@ -117,7 +111,6 @@
                     </div>
                 </div>
 
-                <!-- Market Table Container -->
                 <div class="market-panel table-panel">
                     <div class="panel-header">
                         <h3 id="market-table-title">Top Cryptocurrencies</h3>
@@ -144,7 +137,6 @@
                                     </tr>
                                 </thead>
                                 <tbody id="market-table-body">
-                                    <!-- This content will be generated by JavaScript -->
                                     <tr>
                                         <td colspan="7" class="text-center">
                                             <p>Loading cryptocurrency data...</p>
@@ -166,10 +158,7 @@
                 </div>
             </div>
 
-            <!-- Fear & Greed Chart -->
-            <!-- Fear & Greed Chart ve Top Gainers/Losers -->
             <div class="market-secondary-row">
-                <!-- Fear & Greed Panel -->
                 <div class="market-panel fear-greed-panel">
                     <div class="panel-header">
                         <h3>Fear & Greed Index History</h3>
@@ -179,7 +168,6 @@
                     </div>
                 </div>
 
-                <!-- Top Gainers/Losers Panel - YENİ EKLENEN -->
                 <div class="market-panel gainers-losers-panel">
                     <div class="panel-header">
                         <h3>Top Gainers & Losers (24h)</h3>
@@ -203,6 +191,7 @@
                 </div>
             </div>
         </section>
+        
         <section id="market-heatmap" style="margin-top: 2rem;">
             <h2>Market Heatmap</h2>
             <div
@@ -213,29 +202,27 @@
                         src="https://s3.tradingview.com/external-embedding/embed-widget-crypto-coins-heatmap.js" async>
                             {
                                 "dataSource": "Crypto",
-                                    "blockSize": "market_cap_calc",
-                                        "blockColor": "change",
-                                            "locale": "en",
-                                                "symbolUrl": "",
-                                                    "colorTheme": "dark",
-                                                        "hasTopBar": false,
-                                                            "isDataSetEnabled": false,
-                                                                "isZoomEnabled": true,
-                                                                    "hasSymbolTooltip": true,
-                                                                        "width": "100%",
-                                                                            "height": "100%"
+                                "blockSize": "market_cap_calc",
+                                "blockColor": "change",
+                                "locale": "en",
+                                "symbolUrl": "",
+                                "colorTheme": "dark",
+                                "hasTopBar": false,
+                                "isDataSetEnabled": false,
+                                "isZoomEnabled": true,
+                                "hasSymbolTooltip": true,
+                                "width": "100%",
+                                "height": "100%"
                             }
                         </script>
                 </div>
             </div>
         </section>
 
-        <!-- Advanced Analytics Section -->
         <section id="advanced-analytics">
             <h2>Advanced Analytics</h2>
             <p class="section-description">Real-time derivatives market data powered by Binance Futures API</p>
 
-            <!-- Funding Rates Panel -->
             <div class="analytics-panel funding-rates-panel">
                 <div class="panel-header">
                     <h3>💰 Funding Rates</h3>
@@ -272,7 +259,6 @@
                 </div>
             </div>
 
-            <!-- Open Interest Panel - Full Width -->
             <div class="analytics-panel oi-panel full-width">
                 <div class="panel-header">
                     <h3>📈 Open Interest</h3>
@@ -306,6 +292,425 @@
             </div>
         </section>
 
+        <section id="long-short">
+            <h2>Long/Short Ratio</h2>
+            <p class="section-description">Track trader sentiment on Binance Futures — global vs top traders</p>
+
+            <div class="ls-controls">
+                <select id="ls-symbol-select">
+                    <option value="BTCUSDT">BTC/USDT</option>
+                    <option value="ETHUSDT">ETH/USDT</option>
+                    <option value="SOLUSDT">SOL/USDT</option>
+                    <option value="BNBUSDT">BNB/USDT</option>
+                    <option value="XRPUSDT">XRP/USDT</option>
+                    <option value="DOGEUSDT">DOGE/USDT</option>
+                </select>
+                <select id="ls-period-select">
+                    <option value="5m">5 min</option>
+                    <option value="15m">15 min</option>
+                    <option value="1h">1 hour</option>
+                    <option value="4h" selected>4 hours</option>
+                    <option value="1d">1 day</option>
+                </select>
+                <span id="ls-last-update" style="font-size:0.72rem;color:var(--text-muted);margin-left:auto"></span>
+            </div>
+
+            <div class="ls-cards">
+                <div class="ls-card" data-type="global">
+                    <div class="ls-card-header">
+                        <div>
+                            <div class="ls-card-title">All Traders</div>
+                            <div class="ls-card-subtitle">Global account ratio</div>
+                        </div>
+                        <span class="ls-trend">→</span>
+                    </div>
+                    <div class="ls-percentages">
+                        <div class="ls-pct-long">
+                            <span class="ls-pct-label">LONG</span>
+                            <span class="ls-pct-value">--%</span>
+                        </div>
+                        <div class="ls-pct-short">
+                            <span class="ls-pct-label">SHORT</span>
+                            <span class="ls-pct-value">--%</span>
+                        </div>
+                    </div>
+                    <div class="ls-bar">
+                        <div class="ls-bar-long" style="width:50%"></div>
+                        <div class="ls-bar-short" style="width:50%"></div>
+                    </div>
+                    <div class="ls-ratio-row">
+                        <span class="ls-ratio-label">L/S Ratio</span>
+                        <span class="ls-ratio-value">--</span>
+                    </div>
+                </div>
+
+                <div class="ls-card" data-type="top-acc">
+                    <div class="ls-card-header">
+                        <div>
+                            <div class="ls-card-title">Top Traders</div>
+                            <div class="ls-card-subtitle">Top 20% by account</div>
+                        </div>
+                        <span class="ls-trend">→</span>
+                    </div>
+                    <div class="ls-percentages">
+                        <div class="ls-pct-long">
+                            <span class="ls-pct-label">LONG</span>
+                            <span class="ls-pct-value">--%</span>
+                        </div>
+                        <div class="ls-pct-short">
+                            <span class="ls-pct-label">SHORT</span>
+                            <span class="ls-pct-value">--%</span>
+                        </div>
+                    </div>
+                    <div class="ls-bar">
+                        <div class="ls-bar-long" style="width:50%"></div>
+                        <div class="ls-bar-short" style="width:50%"></div>
+                    </div>
+                    <div class="ls-ratio-row">
+                        <span class="ls-ratio-label">L/S Ratio</span>
+                        <span class="ls-ratio-value">--</span>
+                    </div>
+                </div>
+
+                <div class="ls-card" data-type="top-pos">
+                    <div class="ls-card-header">
+                        <div>
+                            <div class="ls-card-title">Top Positions</div>
+                            <div class="ls-card-subtitle">Top 20% by position size</div>
+                        </div>
+                        <span class="ls-trend">→</span>
+                    </div>
+                    <div class="ls-percentages">
+                        <div class="ls-pct-long">
+                            <span class="ls-pct-label">LONG</span>
+                            <span class="ls-pct-value">--%</span>
+                        </div>
+                        <div class="ls-pct-short">
+                            <span class="ls-pct-label">SHORT</span>
+                            <span class="ls-pct-value">--%</span>
+                        </div>
+                    </div>
+                    <div class="ls-bar">
+                        <div class="ls-bar-long" style="width:50%"></div>
+                        <div class="ls-bar-short" style="width:50%"></div>
+                    </div>
+                    <div class="ls-ratio-row">
+                        <span class="ls-ratio-label">L/S Ratio</span>
+                        <span class="ls-ratio-value">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ls-comparison">
+                <div class="panel-header">
+                    <h3>Cross-Symbol Comparison</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">Global account ratio</span>
+                </div>
+                <div class="panel-body" style="padding:0;overflow-x:auto">
+                    <table class="ls-table">
+                        <thead>
+                            <tr>
+                                <th>Symbol</th>
+                                <th>Long</th>
+                                <th>Short</th>
+                                <th>Distribution</th>
+                                <th>L/S Ratio</th>
+                                <th>Bias</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ls-comparison-tbody">
+                            <tr><td colspan="6" class="text-center"><div class="loading-spinner" style="margin:1.5rem auto"></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="whale-alert">
+            <h2>Whale Alert Tracker</h2>
+            <p class="section-description">Large on-chain transactions — powered by mempool.space &amp; Ethereum RPC</p>
+
+            <div class="whale-stats">
+                <div class="whale-stat-card">
+                    <div class="whale-stat-label">Transfers Loaded</div>
+                    <div class="whale-stat-value" id="whale-count">--</div>
+                </div>
+                <div class="whale-stat-card">
+                    <div class="whale-stat-label">Total Volume</div>
+                    <div class="whale-stat-value" id="whale-volume">$--</div>
+                </div>
+                <div class="whale-stat-card">
+                    <div class="whale-stat-label">Largest Transfer</div>
+                    <div class="whale-stat-value" id="whale-largest">$--</div>
+                </div>
+                <div class="whale-stat-card">
+                    <div class="whale-stat-label">Avg. Size</div>
+                    <div class="whale-stat-value" id="whale-avg">$--</div>
+                </div>
+            </div>
+
+            <div class="whale-controls">
+                <div class="whale-chain-tabs">
+                    <button class="whale-chain-btn active" data-chain="bitcoin">
+                        <span class="whale-chain-icon" style="background:#F7931A">₿</span>
+                        Bitcoin
+                    </button>
+                    <button class="whale-chain-btn" data-chain="ethereum">
+                        <span class="whale-chain-icon" style="background:#627EEA">Ξ</span>
+                        Ethereum
+                    </button>
+                    <button class="whale-chain-btn" data-chain="all">
+                        <span class="whale-chain-icon" style="background:var(--yellow);color:#000">🐋</span>
+                        All Chains
+                    </button>
+                </div>
+                <div class="whale-filter-group">
+                    <select id="whale-threshold">
+                        <option value="500000">$500K+</option>
+                        <option value="1000000" selected>$1M+</option>
+                        <option value="5000000">$5M+</option>
+                        <option value="10000000">$10M+</option>
+                        <option value="50000000">$50M+</option>
+                    </select>
+                    <button id="whale-refresh-btn" class="refresh-btn" aria-label="Refresh whale data">🔄</button>
+                </div>
+            </div>
+
+            <span id="whale-last-update" style="display:block; font-size:0.72rem; color:var(--text-muted); margin-bottom:0.625rem; text-align:right"></span>
+
+            <div class="whale-panel">
+                <div class="whale-list" id="whale-list">
+                    <div class="whale-loading">
+                        <div class="loading-spinner"></div>
+                        <span>Scanning the blockchain for whales...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="btc-metrics">
+            <h2>BTC On-Chain Metrics</h2>
+            <p class="section-description">Real-time Bitcoin network data — powered by mempool.space &amp; blockchain.info</p>
+
+            <h3 class="btc-section-title">⚡ Network Power</h3>
+            <div class="btc-metrics-grid">
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Hash Rate</div>
+                    <div class="btc-metric-value" id="btc-hashrate">--</div>
+                    <div class="btc-metric-sub" id="btc-hashrate-unit">EH/s</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Difficulty</div>
+                    <div class="btc-metric-value" id="btc-difficulty">--</div>
+                    <div class="btc-metric-sub" id="btc-difficulty-change">--</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Block Height</div>
+                    <div class="btc-metric-value" id="btc-block-height">--</div>
+                    <div class="btc-metric-sub" id="btc-block-time">avg block time --</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Next Retarget</div>
+                    <div class="btc-metric-value" id="btc-next-retarget">--</div>
+                    <div class="btc-metric-sub" id="btc-retarget-blocks">-- blocks left</div>
+                </div>
+            </div>
+
+            <h3 class="btc-section-title">🔗 On-Chain Activity</h3>
+            <div class="btc-metrics-grid">
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">24h Transactions</div>
+                    <div class="btc-metric-value" id="btc-24h-tx">--</div>
+                    <div class="btc-metric-sub">network volume</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Mempool TX Count</div>
+                    <div class="btc-metric-value" id="btc-mempool-count">--</div>
+                    <div class="btc-metric-sub">pending txs</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Mempool Size</div>
+                    <div class="btc-metric-value" id="btc-mempool-size">--</div>
+                    <div class="btc-metric-sub">total vBytes</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Recommended Fee</div>
+                    <div class="btc-metric-value" id="btc-fee-fast">--</div>
+                    <div class="btc-metric-sub" id="btc-fee-detail">sat/vB · ~10 min</div>
+                </div>
+            </div>
+
+            <h3 class="btc-section-title">💰 Market Status</h3>
+            <div class="btc-metrics-grid">
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Price</div>
+                    <div class="btc-metric-value" id="btc-price">--</div>
+                    <div class="btc-metric-sub" id="btc-price-change">--</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">Market Cap</div>
+                    <div class="btc-metric-value" id="btc-mcap">--</div>
+                    <div class="btc-metric-sub" id="btc-supply">-- BTC</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">24h Volume</div>
+                    <div class="btc-metric-value" id="btc-volume">--</div>
+                    <div class="btc-metric-sub" id="btc-volume-change">--</div>
+                </div>
+                <div class="btc-metric-card">
+                    <div class="btc-metric-label">% from ATH</div>
+                    <div class="btc-metric-value" id="btc-from-ath">--</div>
+                    <div class="btc-metric-sub" id="btc-ath-price">ATH: --</div>
+                </div>
+            </div>
+
+            <h3 class="btc-section-title">⛽ Fee Estimates</h3>
+            <div class="btc-fee-grid">
+                <div class="btc-fee-card">
+                    <div class="btc-fee-priority">Priority</div>
+                    <div class="btc-fee-value" id="btc-fee-fastest">--</div>
+                    <div class="btc-fee-time">~10 min</div>
+                </div>
+                <div class="btc-fee-card">
+                    <div class="btc-fee-priority">Standard</div>
+                    <div class="btc-fee-value" id="btc-fee-half">--</div>
+                    <div class="btc-fee-time">~30 min</div>
+                </div>
+                <div class="btc-fee-card">
+                    <div class="btc-fee-priority">Economy</div>
+                    <div class="btc-fee-value" id="btc-fee-hour">--</div>
+                    <div class="btc-fee-time">~60 min</div>
+                </div>
+                <div class="btc-fee-card">
+                    <div class="btc-fee-priority">Minimum</div>
+                    <div class="btc-fee-value" id="btc-fee-minimum">--</div>
+                    <div class="btc-fee-time">>1 hour</div>
+                </div>
+            </div>
+
+            <div class="btc-refresh-row">
+                <span id="btc-last-update" style="font-size:0.72rem;color:var(--text-muted)"></span>
+                <button id="btc-refresh-btn" class="refresh-btn">🔄 Refresh</button>
+            </div>
+
+            <h3 class="btc-section-title">🎯 Next Halving</h3>
+            <div class="halving-card">
+                <div class="halving-info">
+                    <div class="halving-label">Next Bitcoin Halving</div>
+                    <div class="halving-eta" id="halving-eta">--</div>
+                    <div class="halving-meta" id="halving-meta">at block --</div>
+                </div>
+                <div class="halving-countdown">
+                    <div class="countdown-box">
+                        <div class="countdown-num" id="halving-days">--</div>
+                        <div class="countdown-label">days</div>
+                    </div>
+                    <div class="countdown-box">
+                        <div class="countdown-num" id="halving-hours">--</div>
+                        <div class="countdown-label">hours</div>
+                    </div>
+                    <div class="countdown-box">
+                        <div class="countdown-num" id="halving-mins">--</div>
+                        <div class="countdown-label">mins</div>
+                    </div>
+                </div>
+                <div class="halving-progress-wrap">
+                    <div class="halving-progress" id="halving-progress" style="width:0%"></div>
+                </div>
+                <div class="halving-stats">
+                    <span>Current reward: <strong id="halving-current-reward">3.125 BTC</strong></span>
+                    <span>Next reward: <strong id="halving-next-reward">1.5625 BTC</strong></span>
+                </div>
+            </div>
+        </section>
+
+        <section id="defi-tracker">
+            <h2>DeFi Liquidity Tracker</h2>
+            <p class="section-description">Real-time TVL data across protocols and chains — powered by DeFiLlama</p>
+
+            <div class="defi-summary">
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Total DeFi TVL (Excl. CEX)</div>
+                    <div class="defi-stat-value" id="defi-total-tvl">$---</div>
+                    <div class="defi-stat-change" id="defi-tvl-change">---</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Largest Protocol</div>
+                    <div class="defi-stat-value" id="defi-top-protocol">---</div>
+                    <div class="defi-stat-change" id="defi-top-protocol-tvl">---</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Protocols Tracked</div>
+                    <div class="defi-stat-value" id="defi-protocol-count">---</div>
+                    <div class="defi-stat-change" id="defi-chain-count">--- chains</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Top Chain</div>
+                    <div class="defi-stat-value" id="defi-top-chain">---</div>
+                    <div class="defi-stat-change" id="defi-top-chain-tvl">---</div>
+                </div>
+            </div>
+
+            <div class="defi-grid">
+                <div class="defi-panel">
+                    <div class="panel-header">
+                        <h3>Top Protocols by TVL</h3>
+                        <div class="defi-filter-row">
+                            <select id="defi-category-filter">
+                                <option value="all">All Categories</option>
+                                <option value="Lending">Lending</option>
+                                <option value="DEX">DEX</option>
+                                <option value="Liquid Staking">Liquid Staking</option>
+                                <option value="Bridge">Bridge</option>
+                                <option value="CDP">CDP</option>
+                                <option value="Yield">Yield</option>
+                                <option value="Staking Pool">Staking Pool</option>
+                                <option value="RWA">RWA</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="panel-body defi-table-body">
+                        <table class="defi-table" id="defi-protocol-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Protocol</th>
+                                    <th>Category</th>
+                                    <th>TVL</th>
+                                    <th>24h</th>
+                                    <th>7d</th>
+                                </tr>
+                            </thead>
+                            <tbody id="defi-protocol-tbody">
+                                <tr>
+                                    <td colspan="6" class="text-center">
+                                        <div class="loading-spinner"></div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="defi-panel">
+                    <div class="panel-header">
+                        <h3>Top Chains by TVL</h3>
+                        <span id="defi-chain-update" style="font-size:0.72rem; color:var(--text-muted)"></span>
+                    </div>
+                    <div class="panel-body" style="padding:1rem; overflow-y:auto; max-height:520px;">
+                        <div id="defi-chain-list">
+                            <div class="loading-spinner" style="margin:2rem auto;display:block;width:28px;height:28px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="defi-refresh-row">
+                <span id="defi-last-update" style="font-size:0.75rem; color:var(--text-muted)"></span>
+                <button id="defi-refresh-btn" class="refresh-btn">🔄 Refresh</button>
+            </div>
+        </section>
+
         <section id="opportunities">
             <h2>Latest Opportunities</h2>
             <div class="twitter-feed-container">
@@ -313,10 +718,10 @@
                 </iframe>
             </div>
         </section>
+
         <section id="portfolio">
             <h2>Portfolio Tracker</h2>
             <div class="portfolio-container">
-                <!-- Portfolio Summary -->
                 <div class="portfolio-summary">
                     <div class="summary-card total-value">
                         <h3>Total Portfolio Value</h3>
@@ -333,13 +738,11 @@
                     </div>
                 </div>
 
-                <!-- Portfolio Actions -->
                 <div class="portfolio-actions">
                     <button id="addAssetBtn" class="action-btn">Add Asset</button>
                     <button id="exportBtn" class="action-btn">Export CSV</button>
                 </div>
 
-                <!-- Asset Table -->
                 <div class="asset-table-container">
                     <table class="asset-table">
                         <thead>
@@ -358,7 +761,6 @@
                     </table>
                 </div>
 
-                <!-- Charts Section -->
                 <div class="portfolio-charts">
                     <div class="chart-container">
                         <canvas id="portfolioDistribution"></canvas>
@@ -368,18 +770,23 @@
                     </div>
                 </div>
 
-                <!-- Transaction History -->
                 <div class="transaction-history">
-                    <h3>Transaction History</h3>
-                    <div class="transaction-list" id="transactionList">
+                    <div class="tx-header">
+                        <h3>Transaction History</h3>
+                        <div class="tx-filters">
+                            <button class="tx-filter-btn active" data-filter="all">All</button>
+                            <button class="tx-filter-btn" data-filter="buy">Buys</button>
+                            <button class="tx-filter-btn" data-filter="sell">Sells</button>
+                        </div>
+                    </div>
+                    <div class="transaction-list" id="transactionList" data-filter="all">
                     </div>
                 </div>
             </div>
 
-            <!-- Add Asset Modal -->
             <div id="addAssetModal" class="modal simple-modal">
                 <div class="modal-content">
-                    <span class="close-modal" role="button" tabindex="0">&times;</span>
+                    <span class="close-modal" role="button" tabindex="0" aria-label="Close modal">&times;</span>
                     <form id="addAssetForm" class="asset-form">
                         <div class="form-input-group">
                             <label for="coinSearch">Search Coin:</label>
@@ -400,45 +807,164 @@
             </div>
         </section>
 
-        <!-- Crypto Tools Section -->
         <section id="crypto-tools">
             <h2>Crypto Tools</h2>
             <p class="section-description">Essential calculators and trackers for your crypto journey</p>
 
-            <!-- Tools Navigation -->
             <div class="tools-nav">
-                <button class="tool-tab active" data-tool="il-calculator">
-                    <span class="tool-icon">📊</span>
-                    IL Calculator
+                <button class="tool-tab active" data-tool="gas-tracker-panel">
+                    <span class="tool-icon">⛽</span> Gas Tracker
+                </button>
+                <button class="tool-tab" data-tool="security-scan-panel">
+                    <span class="tool-icon">🛡️</span> Security Scan
+                </button>
+                <button class="tool-tab" data-tool="il-calculator">
+                    <span class="tool-icon">📊</span> IL Calculator
                 </button>
                 <button class="tool-tab" data-tool="dca-calculator">
-                    <span class="tool-icon">📈</span>
-                    DCA Calculator
+                    <span class="tool-icon">📈</span> DCA Calculator
                 </button>
                 <button class="tool-tab" data-tool="pnl-calculator">
-                    <span class="tool-icon">💰</span>
-                    P/L Calculator
+                    <span class="tool-icon">💰</span> P/L Calculator
                 </button>
                 <button class="tool-tab" data-tool="converter">
                     <span class="tool-icon">🔄</span> Converter
                 </button>
+            </div>
 
-                <div class="tool-panel" id="converter">
+            <div class="tools-content">
+
+                <div class="tool-panel active" id="gas-tracker-panel">
                     <div class="tool-header">
-                        <h3>Crypto Converter</h3>
+                        <h3>Live Gas Fee Tracker</h3>
+                        <p>Real-time gas metrics for EVM and alternative networks</p>
+                    </div>
+                    <div class="gas-networks-grid">
+                        <div class="gas-card ethereum">
+                            <div class="gas-card-header">
+                                <span class="network-name">Ethereum</span>
+                                <span class="network-status" id="eth-status">● Active</span>
+                            </div>
+                            <div class="gas-prices">
+                                <div class="gas-tier slow"><span>Slow</span><span id="eth-slow">-- Gwei</span></div>
+                                <div class="gas-tier standard"><span>Standard</span><span id="eth-standard">-- Gwei</span></div>
+                                <div class="gas-tier fast"><span>Fast</span><span id="eth-fast">-- Gwei</span></div>
+                            </div>
+                            <div class="gas-estimate"><span>Standard Transfer:</span><span id="eth-transfer-cost">$--</span></div>
+                        </div>
+                        <div class="gas-card bsc">
+                            <div class="gas-card-header">
+                                <span class="network-name">BNB Chain</span>
+                                <span class="network-status" id="bsc-status">● Active</span>
+                            </div>
+                            <div class="gas-prices">
+                                <div class="gas-tier slow"><span>Slow</span><span id="bsc-slow">-- Gwei</span></div>
+                                <div class="gas-tier standard"><span>Standard</span><span id="bsc-standard">-- Gwei</span></div>
+                                <div class="gas-tier fast"><span>Fast</span><span id="bsc-fast">-- Gwei</span></div>
+                            </div>
+                            <div class="gas-estimate"><span>Standard Transfer:</span><span id="bsc-transfer-cost">$--</span></div>
+                        </div>
+                        <div class="gas-card polygon">
+                            <div class="gas-card-header">
+                                <span class="network-name">Polygon</span>
+                                <span class="network-status" id="polygon-status">● Active</span>
+                            </div>
+                            <div class="gas-prices">
+                                <div class="gas-tier slow"><span>Slow</span><span id="polygon-slow">-- Gwei</span></div>
+                                <div class="gas-tier standard"><span>Standard</span><span id="polygon-standard">-- Gwei</span></div>
+                                <div class="gas-tier fast"><span>Fast</span><span id="polygon-fast">-- Gwei</span></div>
+                            </div>
+                            <div class="gas-estimate"><span>Standard Transfer:</span><span id="polygon-transfer-cost">$--</span></div>
+                        </div>
+                        <div class="gas-card arbitrum">
+                            <div class="gas-card-header">
+                                <span class="network-name">Arbitrum</span>
+                                <span class="network-status" id="arbitrum-status">● Active</span>
+                            </div>
+                            <div class="gas-prices">
+                                <div class="gas-tier slow"><span>Slow</span><span id="arbitrum-slow">-- Gwei</span></div>
+                                <div class="gas-tier standard"><span>Standard</span><span id="arbitrum-standard">-- Gwei</span></div>
+                                <div class="gas-tier fast"><span>Fast</span><span id="arbitrum-fast">-- Gwei</span></div>
+                            </div>
+                            <div class="gas-estimate"><span>Standard Transfer:</span><span id="arbitrum-transfer-cost">$--</span></div>
+                        </div>
+                        <div class="gas-card base">
+                            <div class="gas-card-header">
+                                <span class="network-name">Base</span>
+                                <span class="network-status" id="base-status">● Active</span>
+                            </div>
+                            <div class="gas-prices">
+                                <div class="gas-tier slow"><span>Slow</span><span id="base-slow">-- Gwei</span></div>
+                                <div class="gas-tier standard"><span>Standard</span><span id="base-standard">-- Gwei</span></div>
+                                <div class="gas-tier fast"><span>Fast</span><span id="base-fast">-- Gwei</span></div>
+                            </div>
+                            <div class="gas-estimate"><span>Standard Transfer:</span><span id="base-transfer-cost">$--</span></div>
+                        </div>
+                        <div class="gas-card solana">
+                            <div class="gas-card-header">
+                                <span class="network-name">Solana</span>
+                                <span class="network-status" id="solana-status">● Active</span>
+                            </div>
+                            <div class="gas-prices">
+                                <div class="gas-tier standard"><span>Base Fee</span><span id="solana-base">-- SOL</span></div>
+                                <div class="gas-tier fast"><span>Priority Fee</span><span id="solana-priority">-- SOL</span></div>
+                            </div>
+                            <div class="gas-estimate"><span>Est. Tx Cost:</span><span id="solana-transfer-cost">$--</span></div>
+                        </div>
+                    </div>
+                    <div class="gas-refresh">
+                        <span id="gas-last-update">Last updated: --</span>
+                        <button class="refresh-btn" id="refresh-gas">🔄 Refresh Gas</button>
+                    </div>
+                </div>
+
+                <div class="tool-panel" id="security-scan-panel">
+                    <div class="tool-header">
+                        <h3>Smart Contract Security Scan</h3>
+                        <p>Analyze token security parameters instantly using GoPlus Security network</p>
                     </div>
                     <div class="calculator-container">
                         <div class="calc-inputs">
                             <div class="input-group">
-                                <label>Amount</label>
+                                <label for="scan-chain">Select Blockchain Network</label>
+                                <select id="scan-chain">
+                                    <option value="1">Ethereum</option>
+                                    <option value="56">BNB Smart Chain</option>
+                                    <option value="137">Polygon</option>
+                                    <option value="42161">Arbitrum</option>
+                                    <option value="8453">Base</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label for="scan-address">Contract Address</label>
+                                <input type="text" id="scan-address" placeholder="0x...">
+                            </div>
+                            <button id="run-security-scan" class="calc-btn">🛡️ Scan Contract</button>
+                        </div>
+                        <div class="calc-results" id="security-scan-results">
+                            <h4>Scan Findings</h4>
+                            <p style="color: var(--text-gray); font-size:0.9rem;">Provide a contract token address and run analysis.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tool-panel" id="converter">
+                    <div class="tool-header">
+                        <h3>Crypto Converter</h3>
+                        <p>Convert crypto assets to fiat or other major tokens instantly</p>
+                    </div>
+                    <div class="calculator-container">
+                        <div class="calc-inputs">
+                            <div class="input-group">
+                                <label for="conv-amount">Amount</label>
                                 <input type="number" id="conv-amount" value="1">
                             </div>
                             <div class="input-group">
-                                <label>From (Coin ID)</label>
+                                <label for="conv-from">From (Coin ID)</label>
                                 <input type="text" id="conv-from" value="bitcoin" placeholder="bitcoin, ethereum...">
                             </div>
                             <div class="input-group">
-                                <label>To (Currency)</label>
+                                <label for="conv-to">To (Currency)</label>
                                 <select id="conv-to">
                                     <option value="usd">USD</option>
                                     <option value="eur">EUR</option>
@@ -452,13 +978,8 @@
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Tools Content Container -->
-            <div class="tools-content">
-
-                <!-- Impermanent Loss Calculator -->
-                <div class="tool-panel active" id="il-calculator">
+                <div class="tool-panel" id="il-calculator">
                     <div class="tool-header">
                         <h3>Impermanent Loss Calculator</h3>
                         <p>Calculate potential IL when providing liquidity</p>
@@ -475,18 +996,15 @@
                             </div>
                             <div class="input-group">
                                 <label for="il-initial-price">Initial Price Ratio (A/B)</label>
-                                <input type="number" id="il-initial-price" placeholder="e.g., 2000" value="2000"
-                                    step="any">
+                                <input type="number" id="il-initial-price" placeholder="e.g., 2000" value="2000" step="any">
                             </div>
                             <div class="input-group">
                                 <label for="il-current-price">Current Price Ratio (A/B)</label>
-                                <input type="number" id="il-current-price" placeholder="e.g., 2500" value="2500"
-                                    step="any">
+                                <input type="number" id="il-current-price" placeholder="e.g., 2500" value="2500" step="any">
                             </div>
                             <div class="input-group">
                                 <label for="il-investment">Total Investment (USD)</label>
-                                <input type="number" id="il-investment" placeholder="e.g., 1000" value="1000"
-                                    step="any">
+                                <input type="number" id="il-investment" placeholder="e.g., 1000" value="1000" step="any">
                             </div>
                             <button id="calculate-il" class="calc-btn">Calculate IL</button>
                         </div>
@@ -519,13 +1037,10 @@
                     </div>
                     <div class="tool-info">
                         <h4>📚 What is Impermanent Loss?</h4>
-                        <p>Impermanent Loss occurs when the price ratio of tokens in a liquidity pool changes compared
-                            to when you deposited them. The bigger the change, the more IL you experience. It's called
-                            "impermanent" because if prices return to the original ratio, the loss disappears.</p>
+                        <p>Impermanent Loss occurs when the price ratio of tokens in a liquidity pool changes compared to when you deposited them. The bigger the change, the more IL you experience. It's called "impermanent" because if prices return to the original ratio, the loss disappears.</p>
                     </div>
                 </div>
 
-                <!-- DCA Calculator -->
                 <div class="tool-panel" id="dca-calculator">
                     <div class="tool-header">
                         <h3>DCA Calculator</h3>
@@ -548,13 +1063,11 @@
                             </div>
                             <div class="input-group">
                                 <label for="dca-duration">Duration (Months)</label>
-                                <input type="number" id="dca-duration" placeholder="e.g., 12" value="12" min="1"
-                                    max="120">
+                                <input type="number" id="dca-duration" placeholder="e.g., 12" value="12" min="1" max="120">
                             </div>
                             <div class="input-group">
                                 <label for="dca-expected-return">Expected Annual Return (%)</label>
-                                <input type="number" id="dca-expected-return" placeholder="e.g., 50" value="50"
-                                    step="any">
+                                <input type="number" id="dca-expected-return" placeholder="e.g., 50" value="50" step="any">
                             </div>
                             <button id="calculate-dca" class="calc-btn">Calculate DCA</button>
                         </div>
@@ -587,14 +1100,10 @@
                     </div>
                     <div class="tool-info">
                         <h4>📚 What is DCA?</h4>
-                        <p>Dollar Cost Averaging (DCA) is an investment strategy where you invest a fixed amount at
-                            regular intervals, regardless of price. This reduces the impact of volatility and eliminates
-                            the need to time the market. It's especially popular in crypto due to high price volatility.
-                        </p>
+                        <p>Dollar Cost Averaging (DCA) is an investment strategy where you invest a fixed amount at regular intervals, regardless of price. This reduces the impact of volatility and eliminates the need to time the market. It's especially popular in crypto due to high price volatility.</p>
                     </div>
                 </div>
 
-                <!-- Profit/Loss Calculator -->
                 <div class="tool-panel" id="pnl-calculator">
                     <div class="tool-header">
                         <h3>Profit/Loss Calculator</h3>
@@ -669,9 +1178,7 @@
                     </div>
                     <div class="tool-info">
                         <h4>📚 Trading Tips</h4>
-                        <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per
-                            trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and
-                            stop-losses before entering a trade.</p>
+                        <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and stop-losses before entering a trade.</p>
                     </div>
                 </div>
             </div>
@@ -685,15 +1192,49 @@
             <a href="https://discord.gg/ShEhe3Fe" target="_blank">Discord</a>
         </div>
         <div class="footer-content">
-            <p>© Alpha Nexus - Your Gateway to Crypto Opportunities</p>
+            <p>© Nexus Scope</p>
             <small>Disclaimer: Not financial advice. DYOR.</small>
             <button id="scrollToTop" class="scroll-top">↑</button>
         </div>
     </footer>
 
-    <!-- JavaScript dosyasını en sonda yükleyelim -->
+    <div id="terminal-status-bar" class="terminal-status-bar">
+        <div class="status-group">
+            <span class="status-item" id="sys-status">
+                <span class="status-indicator online"></span>
+                SYSTEM ONLINE
+            </span>
+            <span class="status-divider">|</span>
+            <span class="status-item" title="Binance API Ping">
+                BINANCE: <span id="ping-binance" class="metric-value">--ms</span>
+            </span>
+            <span class="status-item" title="CoinPaprika API Ping">
+                PAPRIKA: <span id="ping-paprika" class="metric-value">--ms</span>
+            </span>
+        </div>
+
+        <div class="status-group center-group">
+            <span class="status-item" title="Browser Memory Usage">
+                MEM: <span id="sys-memory" class="metric-value">-- MB</span>
+            </span>
+            <span class="status-divider">|</span>
+            <span class="status-item" title="DOM Load Time">
+                LOAD: <span id="sys-load" class="metric-value">--ms</span>
+            </span>
+            <span class="status-divider">|</span>
+            <span class="status-item" title="Network Type">
+                NET: <span id="sys-network" class="metric-value">--</span>
+            </span>
+        </div>
+
+        <div class="status-group">
+            <span class="status-item">
+                <span id="sys-time" class="metric-value">00:00:00</span>
+            </span>
+        </div>
+    </div>
+
     <script src="script.js"></script>
 </body>
 
 </html>
-
