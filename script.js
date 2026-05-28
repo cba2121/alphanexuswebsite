@@ -1,5 +1,5 @@
 // ============================================================
-// CoinPaprika API — ücretsiz, key gereksiz, CORS açık
+// CoinPaprika API — free, no key, CORS open
 // ============================================================
 async function cpFetch(url) {
     const response = await fetch(url);
@@ -2726,6 +2726,274 @@ class AdvancedAnalytics {
         return '$' + num.toFixed(2);
     }
 }
+
+// ============================================
+// ALTCOIN SEASON INDEX
+// Binance klines — free, no key, CORS open
+// ============================================
+class AltcoinSeasonIndex {
+    constructor() {
+        // Top coins (Binance USDT pairs), stablecoins excluded
+        this.coins = [
+            'ETH', 'BNB', 'SOL', 'XRP', 'ADA', 'AVAX', 'DOGE', 'DOT', 'LINK', 'TRX',
+            'LTC', 'BCH', 'ATOM', 'UNI', 'XLM', 'NEAR', 'ICP', 'FIL', 'APT', 'ARB',
+            'OP', 'INJ', 'SUI', 'SEI', 'TIA', 'AAVE', 'RUNE', 'ALGO', 'VET', 'GRT',
+            'FTM', 'SAND', 'MANA', 'AXS', 'EGLD', 'FLOW', 'XTZ', 'CHZ', 'ENA', 'ONDO'
+        ];
+        this.refreshInterval = null;
+        this.init();
+    }
+
+    async init() {
+        await this.calculate();
+        // 1 saatte bir yenile (90 günlük veri sık değişmez)
+        this.refreshInterval = setInterval(() => this.calculate(), 60 * 60 * 1000);
+    }
+
+    async getPerformance(symbol) {
+        try {
+            const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}USDT&interval=1d&limit=90`;
+            const data = await fetch(url).then(r => r.json());
+            if (!Array.isArray(data) || data.length < 2) return null;
+            const firstOpen = parseFloat(data[0][1]);   // 90 gün önceki open
+            const lastClose = parseFloat(data[data.length - 1][4]); // bugünkü close
+            if (!firstOpen || !lastClose) return null;
+            return ((lastClose - firstOpen) / firstOpen) * 100;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async calculate() {
+        try {
+            // BTC performansı
+            const btcPerf = await this.getPerformance('BTC');
+            if (btcPerf === null) { this.showError(); return; }
+
+            // Tüm altcoin'lerin performansı (paralel, gruplar halinde)
+            const results = await Promise.all(
+                this.coins.map(sym => this.getPerformance(sym))
+            );
+
+            const valid = results.filter(p => p !== null);
+            const outperformed = valid.filter(p => p > btcPerf).length;
+            const total = valid.length;
+
+            // Index = altcoin'lerin yüzde kaçı BTC'yi geçti
+            const index = total > 0 ? Math.round((outperformed / total) * 100) : 50;
+
+            this.render(index, outperformed, total, btcPerf);
+        } catch (e) {
+            console.error('AltcoinSeasonIndex error:', e);
+            this.showError();
+        }
+    }
+
+    render(index, outperformed, total, btcPerf) {
+        const scoreEl = document.getElementById('alt-season-score');
+        const statusEl = document.getElementById('alt-season-status');
+        const markerEl = document.getElementById('alt-gauge-marker');
+        const outperformEl = document.getElementById('alt-outperform');
+        const btcPerfEl = document.getElementById('alt-btc-perf');
+        const updateEl = document.getElementById('alt-season-update');
+
+        if (scoreEl) scoreEl.textContent = index;
+
+        let status, statusClass;
+        if (index >= 75)      { status = '🚀 Altcoin Season'; statusClass = 'alt-season'; }
+        else if (index <= 25) { status = '₿ Bitcoin Season';  statusClass = 'btc-season'; }
+        else                  { status = '⚖️ Neutral';        statusClass = 'neutral'; }
+
+        if (statusEl) {
+            statusEl.textContent = status;
+            statusEl.className = 'alt-season-status ' + statusClass;
+        }
+
+        if (markerEl) markerEl.style.left = index + '%';
+        if (outperformEl) outperformEl.textContent = `${outperformed} / ${total}`;
+        if (btcPerfEl) {
+            const sign = btcPerf >= 0 ? '+' : '';
+            btcPerfEl.textContent = `${sign}${btcPerf.toFixed(1)}%`;
+            btcPerfEl.style.color = btcPerf >= 0 ? 'var(--green)' : 'var(--red)';
+        }
+        if (updateEl) updateEl.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+
+    showError() {
+        const statusEl = document.getElementById('alt-season-status');
+        if (statusEl) {
+            statusEl.textContent = 'Data temporarily unavailable';
+            statusEl.className = 'alt-season-status neutral';
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('altcoin-season')) {
+        window.altcoinSeasonIndex = new AltcoinSeasonIndex();
+    }
+});
+
+// ============================================
+// CRYPTO NEWS FEED
+// CryptoCompare news API — free, no key, CORS open
+// ============================================
+class CryptoNewsFeed {
+    constructor() {
+        // ════════════════════════════════════════════════════
+        // CryptoCompare ücretsiz API key buraya:
+        // Key al: https://www.cryptocompare.com/cryptopian/api-keys
+        // ════════════════════════════════════════════════════
+        this.apiKey = 'd25d849916ae628ee528f037a0701d16acf134f4cc0990b0030c4163ffbc58f9'; // CryptoCompare free key
+
+        this.allNews = [];
+        this.activeCat = 'all';
+        this.refreshInterval = null;
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.loadNews();
+        this.refreshInterval = setInterval(() => this.loadNews(), 5 * 60 * 1000);
+    }
+
+    bindEvents() {
+        document.querySelectorAll('.news-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.news-filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.activeCat = btn.dataset.cat;
+                this.render();
+            });
+        });
+        document.getElementById('news-refresh-btn')?.addEventListener('click', () => this.loadNews());
+    }
+
+    async loadNews() {
+        // Key yoksa nazik kurulum mesajı göster
+        if (!this.apiKey) {
+            this.showSetupMessage();
+            return;
+        }
+
+        try {
+            const url = `https://min-api.cryptocompare.com/data/v2/news/?lang=EN&api_key=${this.apiKey}`;
+            const r = await fetch(url);
+            const data = await r.json();
+
+            let newsArray = null;
+            if (Array.isArray(data.Data)) newsArray = data.Data;
+            else if (Array.isArray(data)) newsArray = data;
+
+            if (!newsArray || newsArray.length === 0) {
+                console.error('[News] No data. Message:', data.Message);
+                this.showError();
+                return;
+            }
+
+            this.allNews = newsArray;
+            this.render();
+        } catch (e) {
+            console.error('CryptoNewsFeed error:', e);
+            this.showError();
+        }
+    }
+
+    showSetupMessage() {
+        const grid = document.getElementById('news-grid');
+        if (!grid) return;
+        grid.innerHTML = `
+            <div class="news-empty">
+                <div style="font-size:2rem;margin-bottom:0.5rem;opacity:0.4;">📰</div>
+                <div style="font-weight:600;color:var(--text-primary);margin-bottom:0.5rem;">News feed needs a free API key</div>
+                <div style="font-size:0.82rem;max-width:420px;margin:0 auto;line-height:1.5;">
+                    Get a free CryptoCompare API key (100k requests/month) and add it to script.js.
+                </div>
+                <a href="https://www.cryptocompare.com/cryptopian/api-keys" target="_blank" rel="noopener"
+                   style="display:inline-block;margin-top:1rem;padding:0.5rem 1.25rem;background:var(--yellow-dim);color:var(--yellow);border:1px solid rgba(240,185,11,0.3);border-radius:var(--radius-sm);text-decoration:none;font-size:0.82rem;font-weight:600;">
+                    Get Free API Key →
+                </a>
+            </div>`;
+    }
+
+    filterNews() {
+        if (this.activeCat === 'all') return this.allNews;
+        return this.allNews.filter(n => {
+            const cats = (n.categories || '').toUpperCase();
+            if (this.activeCat === 'BTC') return cats.includes('BTC') || cats.includes('BITCOIN');
+            if (this.activeCat === 'ETH') return cats.includes('ETH') || cats.includes('ETHEREUM');
+            if (this.activeCat === 'Altcoin') return cats.includes('ALTCOIN') || cats.includes('ALT');
+            if (this.activeCat === 'Trading') return cats.includes('TRADING') || cats.includes('MARKET');
+            return true;
+        });
+    }
+
+    render() {
+        const grid = document.getElementById('news-grid');
+        if (!grid) return;
+
+        const news = this.filterNews().slice(0, 24);
+
+        if (news.length === 0) {
+            grid.innerHTML = `<div class="news-empty">No news found in this category.</div>`;
+            return;
+        }
+
+        grid.innerHTML = news.map(item => {
+            const time = this.formatRelativeTime(item.published_on * 1000);
+            const img = item.imageurl || 'https://images.cryptocompare.com/news/default/default.png';
+            const title = this.escapeHtml(item.title || '');
+            const source = this.escapeHtml(item.source_info?.name || item.source || 'Unknown');
+
+            return `
+                <a href="${item.url}" target="_blank" rel="noopener" class="news-card">
+                    <img class="news-card-img" src="${img}" alt="" loading="lazy"
+                         onerror="this.src='https://images.cryptocompare.com/news/default/default.png'">
+                    <div class="news-card-body">
+                        <div class="news-card-title">${title}</div>
+                        <div class="news-card-meta">
+                            <span class="news-card-source">${source}</span>
+                            <span>${time}</span>
+                        </div>
+                    </div>
+                </a>`;
+        }).join('');
+    }
+
+    showError() {
+        const grid = document.getElementById('news-grid');
+        if (grid) {
+            grid.innerHTML = `
+                <div class="news-empty">
+                    Failed to load news.
+                    <button onclick="window.cryptoNewsFeed?.loadNews()">Retry</button>
+                </div>`;
+        }
+    }
+
+    formatRelativeTime(ts) {
+        const diff = Date.now() - ts;
+        const min = Math.floor(diff / 60000);
+        const hr = Math.floor(min / 60);
+        const day = Math.floor(hr / 24);
+        if (min < 60) return `${min}m ago`;
+        if (hr < 24) return `${hr}h ago`;
+        return `${day}d ago`;
+    }
+
+    escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('crypto-news')) {
+        window.cryptoNewsFeed = new CryptoNewsFeed();
+    }
+});
 
 // ============================================
 // MOBILE MENU TOGGLE
