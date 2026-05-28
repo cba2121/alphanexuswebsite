@@ -48,18 +48,19 @@
     <header>
         <div class="header-content">
             <h1>Nexus Scope</h1>
-            <p>Crypto Data Terminal</p>
+            <p>Discover the Best Crypto Opportunities!</p>
             <button class="mobile-menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
                 <span></span><span></span><span></span>
             </button>
             <nav id="main-nav">
                 <a href="#market-data">Market Overview</a>
+                <a href="#altcoin-season">Alt Season</a>
                 <a href="#advanced-analytics">Advanced Analytics</a>
                 <a href="#long-short">Long/Short Ratio</a>
                 <a href="#whale-alert">Whale Alerts</a>
                 <a href="#btc-metrics">BTC Metrics</a>
                 <a href="#defi-tracker">DeFi Tracker</a>
-                <a href="#opportunities">Crypto Alphas</a>
+                <a href="#crypto-news">News</a>
                 <a href="#portfolio">Portfolio Tracker</a>
                 <a href="#crypto-tools">Crypto Tools</a>
             </nav>
@@ -220,6 +221,49 @@
                             }
                         </script>
                 </div>
+            </div>
+        </section>
+
+        <section id="altcoin-season">
+            <h2>Altcoin Season Index</h2>
+            <p class="section-description">Are we in Altcoin Season or Bitcoin Season? Based on top coins' 90-day performance vs BTC</p>
+
+            <div class="alt-season-card">
+                <div class="alt-season-main">
+                    <div class="alt-season-score" id="alt-season-score">--</div>
+                    <div class="alt-season-status" id="alt-season-status">Calculating...</div>
+                </div>
+
+                <div class="alt-season-gauge">
+                    <div class="alt-gauge-track">
+                        <div class="alt-gauge-zone alt-zone-btc">Bitcoin Season</div>
+                        <div class="alt-gauge-zone alt-zone-neutral">Neutral</div>
+                        <div class="alt-gauge-zone alt-zone-alt">Altcoin Season</div>
+                    </div>
+                    <div class="alt-gauge-marker" id="alt-gauge-marker" style="left:50%">
+                        <div class="alt-gauge-pointer"></div>
+                    </div>
+                    <div class="alt-gauge-labels">
+                        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+                    </div>
+                </div>
+
+                <div class="alt-season-detail">
+                    <div class="alt-detail-item">
+                        <span class="alt-detail-label">Coins outperforming BTC</span>
+                        <span class="alt-detail-value" id="alt-outperform">-- / --</span>
+                    </div>
+                    <div class="alt-detail-item">
+                        <span class="alt-detail-label">Period</span>
+                        <span class="alt-detail-value">90 days</span>
+                    </div>
+                    <div class="alt-detail-item">
+                        <span class="alt-detail-label">BTC 90d performance</span>
+                        <span class="alt-detail-value" id="alt-btc-perf">--</span>
+                    </div>
+                </div>
+
+                <span id="alt-season-update" style="display:block;text-align:right;font-size:0.72rem;color:var(--text-muted);margin-top:0.75rem"></span>
             </div>
         </section>
 
@@ -729,11 +773,26 @@
             </div>
         </section>
 
-        <section id="opportunities">
-            <h2>Latest Opportunities</h2>
-            <div class="twitter-feed-container">
-                <iframe src="https://rss.app/embed/v1/wall/0uWoMik58Ov1oLOf" width="100%" height="600" frameborder="0">
-                </iframe>
+        <section id="crypto-news">
+            <h2>Crypto News</h2>
+            <p class="section-description">Latest headlines from across the crypto world — powered by CryptoCompare</p>
+
+            <div class="news-controls">
+                <div class="news-filter-tabs">
+                    <button class="news-filter-btn active" data-cat="all">All</button>
+                    <button class="news-filter-btn" data-cat="BTC">Bitcoin</button>
+                    <button class="news-filter-btn" data-cat="ETH">Ethereum</button>
+                    <button class="news-filter-btn" data-cat="Altcoin">Altcoins</button>
+                    <button class="news-filter-btn" data-cat="Trading">Trading</button>
+                </div>
+                <button id="news-refresh-btn" class="refresh-btn" aria-label="Refresh news">🔄</button>
+            </div>
+
+            <div class="news-grid" id="news-grid">
+                <div class="news-loading">
+                    <div class="loading-spinner"></div>
+                    <span>Loading latest news...</span>
+                </div>
             </div>
         </section>
 
@@ -1210,7 +1269,7 @@
             <a href="https://discord.gg/ShEhe3Fe" target="_blank">Discord</a>
         </div>
         <div class="footer-content">
-            <p>© Nexus Scope</p>
+            <p>© Nexus Scope - Your Gateway to Crypto Opportunities</p>
             <small>Disclaimer: Not financial advice. DYOR.</small>
             <button id="scrollToTop" class="scroll-top">↑</button>
         </div>
