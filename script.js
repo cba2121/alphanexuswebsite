@@ -2996,35 +2996,56 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================
-// MOBILE MENU TOGGLE
+// SIDEBAR NAVIGATION (page switching + mobile toggle)
 // ============================================
 document.addEventListener('DOMContentLoaded', () => {
-    const toggle = document.querySelector('.mobile-menu-toggle');
-    const nav = document.getElementById('main-nav');
-    if (!toggle || !nav) return;
+    const links = document.querySelectorAll('.sidebar-link');
+    const pages = document.querySelectorAll('.page');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebar-overlay');
+    const toggle = document.querySelector('.sidebar-toggle');
 
-    toggle.addEventListener('click', () => {
-        const isOpen = nav.classList.toggle('open');
-        toggle.classList.toggle('open', isOpen);
-        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
+    // Page switching
+    function showSection(sectionId) {
+        pages.forEach(p => p.classList.toggle('active', p.id === sectionId));
+        links.forEach(l => l.classList.toggle('active', l.dataset.section === sectionId));
 
-    // Close on link click
-    nav.querySelectorAll('a').forEach(link => {
+        // Charts/widgets hidden at init need a resize nudge to render correctly
+        setTimeout(() => {
+            window.dispatchEvent(new Event('resize'));
+            // Chart.js instances stored on window
+            ['fearGreedChart', 'oiChart', 'portfolioChart', 'performanceChart'].forEach(name => {
+                try { window[name]?.resize?.(); } catch (e) {}
+            });
+        }, 50);
+
+        // Scroll main content to top
+        const main = document.querySelector('.main-content');
+        if (main) main.scrollTop = 0;
+        window.scrollTo(0, 0);
+    }
+
+    links.forEach(link => {
         link.addEventListener('click', () => {
-            nav.classList.remove('open');
-            toggle.classList.remove('open');
-            toggle.setAttribute('aria-expanded', 'false');
+            showSection(link.dataset.section);
+            // Close mobile sidebar after selection
+            sidebar?.classList.remove('open');
+            overlay?.classList.remove('open');
         });
     });
 
-    // Close on outside click
-    document.addEventListener('click', (e) => {
-        if (!nav.contains(e.target) && !toggle.contains(e.target) && nav.classList.contains('open')) {
-            nav.classList.remove('open');
-            toggle.classList.remove('open');
-            toggle.setAttribute('aria-expanded', 'false');
-        }
+    // Mobile toggle
+    if (toggle && sidebar) {
+        toggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            overlay?.classList.toggle('open');
+        });
+    }
+
+    // Close on overlay click
+    overlay?.addEventListener('click', () => {
+        sidebar?.classList.remove('open');
+        overlay.classList.remove('open');
     });
 });
 
