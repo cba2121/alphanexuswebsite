@@ -45,30 +45,45 @@
 </head>
 
 <body>
-    <header>
-        <div class="header-content">
-            <h1>Nexus Scope</h1>
-            <p>Discover the Best Crypto Opportunities!</p>
-            <button class="mobile-menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
-                <span></span><span></span><span></span>
-            </button>
-            <nav id="main-nav">
-                <a href="#market-data">Market Overview</a>
-                <a href="#altcoin-season">Alt Season</a>
-                <a href="#advanced-analytics">Advanced Analytics</a>
-                <a href="#long-short">Long/Short Ratio</a>
-                <a href="#whale-alert">Whale Alerts</a>
-                <a href="#btc-metrics">BTC Metrics</a>
-                <a href="#defi-tracker">DeFi Tracker</a>
-                <a href="#crypto-news">News</a>
-                <a href="#portfolio">Portfolio Tracker</a>
-                <a href="#crypto-tools">Crypto Tools</a>
-            </nav>
-        </div>
-    </header>
+    <!-- Mobile topbar -->
+    <div class="mobile-topbar">
+        <button class="sidebar-toggle" aria-label="Toggle menu">☰</button>
+        <span class="mobile-title">Nexus Scope</span>
+    </div>
 
-    <main>
-        <section id="market-data">
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1>Nexus Scope</h1>
+                <span class="sidebar-subtitle">Crypto Data Terminal</span>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="sidebar-link active" data-section="market-data">📊 <span>Market Overview</span></button>
+                <button class="sidebar-link" data-section="market-heatmap">🔥 <span>Heatmap</span></button>
+                <button class="sidebar-link" data-section="altcoin-season">🚀 <span>Alt Season</span></button>
+                <button class="sidebar-link" data-section="advanced-analytics">📈 <span>Advanced Analytics</span></button>
+                <button class="sidebar-link" data-section="long-short">⚖️ <span>Long/Short Ratio</span></button>
+                <button class="sidebar-link" data-section="whale-alert">🐋 <span>Whale Alerts</span></button>
+                <button class="sidebar-link" data-section="btc-metrics">₿ <span>BTC Metrics</span></button>
+                <button class="sidebar-link" data-section="defi-tracker">💧 <span>DeFi Tracker</span></button>
+                <button class="sidebar-link" data-section="crypto-news">📰 <span>News</span></button>
+                <button class="sidebar-link" data-section="portfolio">💼 <span>Portfolio</span></button>
+                <button class="sidebar-link" data-section="crypto-tools">🛠️ <span>Crypto Tools</span></button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-social">
+                    <a href="https://t.me/alphanexuscrypto" target="_blank" rel="noopener">Telegram</a>
+                    <a href="https://x.com/alphanexus21" target="_blank" rel="noopener">Twitter</a>
+                    <a href="https://discord.gg/ShEhe3Fe" target="_blank" rel="noopener">Discord</a>
+                </div>
+                <small>Not financial advice. DYOR.</small>
+            </div>
+        </aside>
+
+        <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+    <main class="main-content">
+        <section id="market-data" class="page active">
             <h2>Market Overview</h2>
 
             <div class="market-summary">
@@ -197,7 +212,7 @@
                 </div>
             </div>
         </section>
-        <section id="market-heatmap" style="margin-top: 2rem;">
+        <section id="market-heatmap" class="page" style="margin-top: 2rem;">
             <h2>Market Heatmap</h2>
             <div
                 style="height: 600px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 4px 6px rgba(0,0,0,0.3);">
@@ -224,7 +239,7 @@
             </div>
         </section>
 
-        <section id="altcoin-season">
+        <section id="altcoin-season" class="page">
             <h2>Altcoin Season Index</h2>
             <p class="section-description">Are we in Altcoin Season or Bitcoin Season? Based on top coins' 90-day performance vs BTC</p>
 
@@ -267,7 +282,7 @@
             </div>
         </section>
 
-        <section id="advanced-analytics">
+        <section id="advanced-analytics" class="page">
             <h2>Advanced Analytics</h2>
             <p class="section-description">Real-time derivatives market data powered by Binance Futures API</p>
 
@@ -340,7 +355,7 @@
             </div>
         </section>
 
-        <section id="long-short">
+        <section id="long-short" class="page">
             <h2>Long/Short Ratio</h2>
             <p class="section-description">Track trader sentiment on Binance Futures — global vs top traders</p>
 
@@ -477,7 +492,7 @@
             </div>
         </section>
 
-        <section id="whale-alert">
+        <section id="whale-alert" class="page">
             <h2>Whale Alert Tracker</h2>
             <p class="section-description">Large on-chain transactions — powered by mempool.space &amp; Ethereum RPC</p>
 
@@ -542,7 +557,7 @@
             </div>
         </section>
 
-        <section id="btc-metrics">
+        <section id="btc-metrics" class="page">
             <h2>BTC On-Chain Metrics</h2>
             <p class="section-description">Real-time Bitcoin network data — powered by mempool.space &amp; blockchain.info</p>
 
@@ -683,7 +698,7 @@
             </div>
         </section>
 
-        <section id="defi-tracker">
+        <section id="defi-tracker" class="page">
             <h2>DeFi Liquidity Tracker</h2>
             <p class="section-description">Real-time TVL data across protocols and chains — powered by DeFiLlama</p>
 
@@ -773,7 +788,7 @@
             </div>
         </section>
 
-        <section id="crypto-news">
+        <section id="crypto-news" class="page">
             <h2>Crypto News</h2>
             <p class="section-description">Latest headlines from across the crypto world — powered by CryptoCompare</p>
 
@@ -796,7 +811,7 @@
             </div>
         </section>
 
-        <section id="portfolio">
+        <section id="portfolio" class="page">
             <h2>Portfolio Tracker</h2>
             <div class="portfolio-container">
                 <div class="portfolio-summary">
@@ -884,7 +899,7 @@
             </div>
         </section>
 
-        <section id="crypto-tools">
+        <section id="crypto-tools" class="page">
             <h2>Crypto Tools</h2>
             <p class="section-description">Essential calculators and trackers for your crypto journey</p>
 
@@ -1261,6 +1276,7 @@
             </div>
         </section>
     </main>
+    </div>
 
     <footer>
         <div class="social-links">
