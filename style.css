@@ -920,21 +920,6 @@ section#market-data {
 
 .insight-detail { font-size: 0.75rem; color: var(--text-secondary); }
 
-/* ── CoinGecko / RSS Feed ──────────────────────────── */
-.twitter-timeline-container,
-.twitter-feed-container {
-    background: var(--bg-surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-}
-
-.twitter-feed-container iframe {
-    width: 100%;
-    min-height: 600px;
-    border: none;
-}
-
 /* ══════════════════════════════════════════════════════
    PORTFOLIO TRACKER
 ══════════════════════════════════════════════════════ */
@@ -2983,3 +2968,294 @@ footer {
 }
 
 .api-error-banner::before { content: '⚠️'; }
+
+
+/* ══════════════════════════════════════════════════════
+   ALTCOIN SEASON INDEX
+══════════════════════════════════════════════════════ */
+
+#altcoin-season h2 { color: var(--text-primary); }
+
+.alt-season-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2rem;
+}
+
+.alt-season-main {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.alt-season-score {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 4rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+}
+
+.alt-season-status {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.alt-season-status.btc-season   { color: #F7931A; }
+.alt-season-status.neutral      { color: var(--text-secondary); }
+.alt-season-status.alt-season   { color: var(--green); }
+
+/* Gauge */
+.alt-season-gauge {
+    position: relative;
+    margin: 2.5rem 0 1.5rem;
+}
+
+.alt-gauge-track {
+    display: flex;
+    height: 44px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+.alt-gauge-zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #fff;
+}
+
+.alt-zone-btc {
+    width: 25%;
+    background: linear-gradient(90deg, #F7931A, #e8851a);
+}
+.alt-zone-neutral {
+    width: 50%;
+    background: var(--bg-panel);
+    color: var(--text-secondary);
+}
+.alt-zone-alt {
+    width: 25%;
+    background: linear-gradient(90deg, #0bb36f, var(--green));
+}
+
+.alt-gauge-marker {
+    position: absolute;
+    top: -8px;
+    transform: translateX(-50%);
+    transition: left 1s ease;
+    z-index: 2;
+}
+
+.alt-gauge-pointer {
+    width: 4px;
+    height: 60px;
+    background: var(--text-primary);
+    border-radius: 2px;
+    box-shadow: 0 0 0 2px var(--bg-surface), 0 2px 8px rgba(0,0,0,0.4);
+}
+
+.alt-gauge-pointer::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 8px solid var(--text-primary);
+}
+
+.alt-gauge-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.625rem;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* Detail */
+.alt-season-detail {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-top: 1.5rem;
+}
+
+@media (max-width: 600px) { .alt-season-detail { grid-template-columns: 1fr; } }
+
+.alt-detail-item {
+    background: var(--bg-panel);
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.alt-detail-label {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.alt-detail-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+/* ══════════════════════════════════════════════════════
+   CRYPTO NEWS FEED
+══════════════════════════════════════════════════════ */
+
+#crypto-news h2 { color: var(--text-primary); }
+
+.news-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+}
+
+.news-filter-tabs {
+    display: flex;
+    gap: 0.25rem;
+    background: var(--bg-surface);
+    padding: 0.375rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+
+.news-filter-btn {
+    padding: 0.4rem 0.875rem;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    transition: all 0.15s;
+}
+
+.news-filter-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.news-filter-btn.active {
+    background: var(--yellow-dim);
+    color: var(--yellow);
+    border-color: rgba(240,185,11,0.3);
+}
+
+.news-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1rem;
+}
+
+.news-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.15s, border-color 0.15s;
+    text-decoration: none;
+}
+
+.news-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--yellow);
+}
+
+.news-card-img {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    background: var(--bg-panel);
+}
+
+.news-card-body {
+    padding: 1rem 1.125rem 1.125rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 0.5rem;
+}
+
+.news-card-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.news-card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--border-light);
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+}
+
+.news-card-source {
+    font-weight: 600;
+    color: var(--yellow);
+}
+
+.news-loading {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    gap: 1rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+}
+
+.news-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 3rem 1.5rem;
+    color: var(--text-secondary);
+}
+
+.news-empty button {
+    margin-top: 0.75rem;
+    padding: 0.4rem 1rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+.news-empty button:hover { border-color: var(--yellow); color: var(--yellow); }
