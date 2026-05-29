@@ -1,9 +1,20 @@
 // ============================================================
-// CoinPaprika API — free, no key, CORS open
+// CoinPaprika API — Vercel Serverless Proxy üzerinden
 // ============================================================
 async function cpFetch(url) {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`CoinPaprika error: ${response.status}`);
+    let fetchUrl = url;
+
+    // İstek Coinpaprika'ya gidiyorsa kendi Vercel Proxy adresimize yönlendir
+    if (url.includes('api.coinpaprika.com')) {
+        const urlObj = new URL(url);
+        // Parametreleri (varsa) yakala
+        const searchParams = urlObj.search ? urlObj.search.replace('?', '&') : '';
+        // Kendi api endpoint'imize yönlendir: /api/coinpaprika?endpoint=/v1/tickers&limit=100
+        fetchUrl = `/api/coinpaprika?endpoint=${urlObj.pathname}${searchParams}`;
+    }
+
+    const response = await fetch(fetchUrl);
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
     return response.json();
 }
 
@@ -2996,6 +3007,699 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================
+// CRYPTO SCREENER (CoinPaprika data)
+// ============================================
+class CryptoScreener {
+    constructor() {
+        this.coins = [];
+        this.filtered = [];
+        this.sortKey = 'mcap';
+        this.sortDir = 'desc';
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.loadCoins();
+    }
+
+    bindEvents() {
+        document.getElementById('scr-apply')?.addEventListener('click', () => this.applyFilters());
+        document.getElementById('scr-reset')?.addEventListener('click', () => this.reset());
+        document.querySelectorAll('#screener-table th[data-sort]').forEach(th => {
+            th.addEventListener('click', () => {
+                const key = th.dataset.sort;
+                if (this.sortKey === key) this.sortDir = this.sortDir === 'desc' ? 'asc' : 'desc';
+                else { this.sortKey = key; this.sortDir = 'desc'; }
+                this.render();
+            });
+        });
+    }
+
+    async loadCoins() {
+        try {
+            const data = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=250');
+            this.coins = data.map(c => ({
+                id: c.id, name: c.name, symbol: c.symbol, rank: c.rank,
+                price: c.quotes?.USD?.price || 0,
+                change1h: c.quotes?.USD?.percent_change_1h || 0,
+                change24h: c.quotes?.USD?.percent_change_24h || 0,
+                change7d: c.quotes?.USD?.percent_change_7d || 0,
+                volume: c.quotes?.USD?.volume_24h || 0,
+                mcap: c.quotes?.USD?.market_cap || 0
+            })).filter(c => c.price > 0);
+            this.filtered = [...this.coins];
+            this.render();
+        } catch (e) {
+            console.error('Screener error:', e);
+            const tbody = document.getElementById('screener-tbody');
+            if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:2rem;color:var(--text-secondary)">Failed to load. <button onclick="window.cryptoScreener?.loadCoins()" style="background:transparent;border:1px solid var(--border);color:var(--text-secondary);padding:0.25rem 0.75rem;border-radius:4px;cursor:pointer">Retry</button></td></tr>`;
+        }
+    }
+
+    applyFilters() {
+        const minP = parseFloat(document.getElementById('scr-min-price').value) || 0;
+        const maxP = parseFloat(document.getElementById('scr-max-price').value) || Infinity;
+        const minM = parseFloat(document.getElementById('scr-min-mcap').value) || 0;
+        const minV = parseFloat(document.getElementById('scr-min-vol').value) || 0;
+        const chg = document.getElementById('scr-change').value;
+
+        this.filtered = this.coins.filter(c => {
+            if (c.price < minP || c.price > maxP) return false;
+            if (c.mcap < minM) return false;
+            if (c.volume < minV) return false;
+            if (chg === 'gainers' && c.change24h <= 0) return false;
+            if (chg === 'losers' && c.change24h >= 0) return false;
+            if (chg === 'big-gainers' && c.change24h < 10) return false;
+            if (chg === 'big-losers' && c.change24h > -10) return false;
+            return true;
+        });
+        this.render();
+    }
+
+    reset() {
+        ['scr-min-price','scr-max-price','scr-min-mcap','scr-min-vol'].forEach(id => {
+            const el = document.getElementById(id); if (el) el.value = '';
+        });
+        document.getElementById('scr-change').value = 'all';
+        this.filtered = [...this.coins];
+        this.render();
+    }
+
+    render() {
+        const tbody = document.getElementById('screener-tbody');
+        if (!tbody) return;
+
+        const sorted = [...this.filtered].sort((a, b) => {
+            const av = a[this.sortKey], bv = b[this.sortKey];
+            return this.sortDir === 'desc' ? bv - av : av - bv;
+        });
+        const top = sorted.slice(0, 100);
+
+        const info = document.getElementById('scr-result-info');
+        if (info) info.textContent = `Showing ${top.length} of ${this.filtered.length} matching coins`;
+
+        if (top.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:2rem;color:var(--text-secondary)">No coins match your filters</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = top.map(c => `
+            <tr>
+                <td style="color:var(--text-muted);font-family:'JetBrains Mono',monospace">${c.rank}</td>
+                <td><div class="coin-cell">
+                    <img src="${coinLogo(c.id)}" onerror="this.style.visibility='hidden'" alt="">
+                    <span>${c.name}</span><span class="coin-cell-sym">${c.symbol}</span>
+                </div></td>
+                <td style="font-family:'JetBrains Mono',monospace">${this.fmtPrice(c.price)}</td>
+                <td class="${c.change1h>=0?'positive-change':'negative-change'}">${c.change1h>=0?'+':''}${c.change1h.toFixed(2)}%</td>
+                <td class="${c.change24h>=0?'positive-change':'negative-change'}">${c.change24h>=0?'+':''}${c.change24h.toFixed(2)}%</td>
+                <td class="${c.change7d>=0?'positive-change':'negative-change'}">${c.change7d>=0?'+':''}${c.change7d.toFixed(2)}%</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${this.fmtBig(c.volume)}</td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:600">${this.fmtBig(c.mcap)}</td>
+            </tr>`).join('');
+    }
+
+    fmtPrice(p) {
+        if (p >= 1) return '$' + p.toLocaleString(undefined, {maximumFractionDigits: 2});
+        return '$' + p.toLocaleString(undefined, {maximumFractionDigits: 6});
+    }
+    fmtBig(v) {
+        if (!v) return '—';
+        if (v >= 1e12) return '$' + (v/1e12).toFixed(2) + 'T';
+        if (v >= 1e9) return '$' + (v/1e9).toFixed(2) + 'B';
+        if (v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+        if (v >= 1e3) return '$' + (v/1e3).toFixed(2) + 'K';
+        return '$' + v.toFixed(0);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('screener')) window.cryptoScreener = new CryptoScreener();
+});
+
+// ============================================
+// WATCHLIST MANAGER (localStorage)
+// ============================================
+class WatchlistManager {
+    constructor() {
+        this.storageKey = 'nexus_watchlist';
+        this.watchlist = this.load();
+        this.allCoins = [];
+        this.init();
+    }
+
+    load() {
+        try { return JSON.parse(localStorage.getItem(this.storageKey)) || []; }
+        catch { return []; }
+    }
+    save() { localStorage.setItem(this.storageKey, JSON.stringify(this.watchlist)); }
+
+    async init() {
+        this.bindSearch();
+        await this.loadAllCoins();
+        this.renderWatchlist();
+    }
+
+    async loadAllCoins() {
+        try {
+            const data = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=250');
+            this.allCoins = data.map(c => ({
+                id: c.id, name: c.name, symbol: c.symbol,
+                price: c.quotes?.USD?.price || 0,
+                change24h: c.quotes?.USD?.percent_change_24h || 0,
+                change7d: c.quotes?.USD?.percent_change_7d || 0,
+                mcap: c.quotes?.USD?.market_cap || 0
+            }));
+        } catch (e) { console.error('Watchlist load error:', e); }
+    }
+
+    bindSearch() {
+        const input = document.getElementById('watchlist-search');
+        const sugg = document.getElementById('watchlist-suggestions');
+        if (!input || !sugg) return;
+
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            if (q.length < 2) { sugg.classList.remove('open'); return; }
+            const matches = this.allCoins.filter(c =>
+                c.name.toLowerCase().includes(q) || c.symbol.toLowerCase().includes(q)
+            ).slice(0, 8);
+            if (matches.length === 0) { sugg.classList.remove('open'); return; }
+            sugg.innerHTML = matches.map(c => `
+                <div class="watchlist-sugg-item" data-id="${c.id}">
+                    <img src="${coinLogo(c.id)}" onerror="this.style.visibility='hidden'" alt="">
+                    <span>${c.name}</span><span class="coin-cell-sym">${c.symbol}</span>
+                </div>`).join('');
+            sugg.classList.add('open');
+            sugg.querySelectorAll('.watchlist-sugg-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    this.add(item.dataset.id);
+                    input.value = ''; sugg.classList.remove('open');
+                });
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!input.contains(e.target) && !sugg.contains(e.target)) sugg.classList.remove('open');
+        });
+    }
+
+    add(id) {
+        if (!this.watchlist.includes(id)) { this.watchlist.push(id); this.save(); this.renderWatchlist(); }
+    }
+    remove(id) {
+        this.watchlist = this.watchlist.filter(x => x !== id); this.save(); this.renderWatchlist();
+    }
+
+    renderWatchlist() {
+        const tbody = document.getElementById('watchlist-tbody');
+        if (!tbody) return;
+        if (this.watchlist.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">⭐ Your watchlist is empty. Search above to add coins.</td></tr>`;
+            return;
+        }
+        const coins = this.watchlist.map(id => this.allCoins.find(c => c.id === id)).filter(Boolean);
+        tbody.innerHTML = coins.map(c => `
+            <tr>
+                <td><div class="coin-cell">
+                    <img src="${coinLogo(c.id)}" onerror="this.style.visibility='hidden'" alt="">
+                    <span>${c.name}</span><span class="coin-cell-sym">${c.symbol}</span>
+                </div></td>
+                <td style="font-family:'JetBrains Mono',monospace">${c.price>=1?'$'+c.price.toLocaleString(undefined,{maximumFractionDigits:2}):'$'+c.price.toLocaleString(undefined,{maximumFractionDigits:6})}</td>
+                <td class="${c.change24h>=0?'positive-change':'negative-change'}">${c.change24h>=0?'+':''}${c.change24h.toFixed(2)}%</td>
+                <td class="${c.change7d>=0?'positive-change':'negative-change'}">${c.change7d>=0?'+':''}${c.change7d.toFixed(2)}%</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${c.mcap>=1e9?'$'+(c.mcap/1e9).toFixed(2)+'B':'$'+(c.mcap/1e6).toFixed(2)+'M'}</td>
+                <td><button class="watchlist-remove-btn" onclick="window.watchlistManager?.remove('${c.id}')">Remove</button></td>
+            </tr>`).join('');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('watchlist')) window.watchlistManager = new WatchlistManager();
+});
+
+// ============================================
+// MARKET SENTIMENT (aggregates F&G + funding + L/S)
+// ============================================
+class MarketSentiment {
+    constructor() { this.init(); }
+
+    async init() {
+        await this.load();
+        this.refreshInterval = setInterval(() => this.load(), 5 * 60 * 1000);
+    }
+
+    async load() {
+        const scores = [];
+
+        // 1. Fear & Greed (0-100, higher = greedy = bullish)
+        let fng = null;
+        try {
+            const r = await fetch('https://api.alternative.me/fng/');
+            const d = await r.json();
+            fng = parseInt(d.data[0].value);
+            scores.push(fng);
+            this.setComp('fng', fng, d.data[0].value_classification, (fng/100)*100, fng >= 50 ? 'var(--green)' : 'var(--red)');
+        } catch (e) {}
+
+        // 2. BTC Funding Rate (positive = longs pay = bullish bias)
+        let fundScore = null;
+        try {
+            const r = await fetch('https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT');
+            const d = await r.json();
+            const rate = parseFloat(d.lastFundingRate) * 100;
+            // Map funding rate to 0-100: 0.01% neutral=50, higher=more bullish
+            fundScore = Math.max(0, Math.min(100, 50 + rate * 2500));
+            scores.push(fundScore);
+            this.setComp('funding', rate.toFixed(4) + '%', rate >= 0 ? 'Longs pay shorts' : 'Shorts pay longs', fundScore, rate >= 0 ? 'var(--green)' : 'var(--red)');
+        } catch (e) {}
+
+        // 3. Long/Short Ratio BTC
+        let lsScore = null;
+        try {
+            const r = await fetch('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1');
+            const d = await r.json();
+            const ratio = parseFloat(d[0].longShortRatio);
+            const longPct = (ratio / (1 + ratio)) * 100;
+            lsScore = longPct;
+            scores.push(lsScore);
+            this.setComp('ls', ratio.toFixed(2), `${longPct.toFixed(1)}% long`, longPct, longPct >= 50 ? 'var(--green)' : 'var(--red)');
+        } catch (e) {}
+
+        // Combined score
+        if (scores.length > 0) {
+            const combined = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+            this.renderHero(combined);
+        }
+        const upd = document.getElementById('sentiment-update');
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+
+    setComp(key, value, note, barPct, color) {
+        const v = document.getElementById('sent-' + key);
+        const bar = document.getElementById('sent-' + key + '-bar');
+        const n = document.getElementById('sent-' + key + '-note');
+        if (v) { v.textContent = value; v.style.color = color; }
+        if (bar) { bar.style.width = Math.max(0, Math.min(100, barPct)) + '%'; bar.style.background = color; }
+        if (n) n.textContent = note;
+    }
+
+    renderHero(score) {
+        const num = document.getElementById('sentiment-score');
+        const label = document.getElementById('sentiment-label');
+        const circle = document.getElementById('sentiment-circle');
+        const headline = document.getElementById('sentiment-headline');
+        const text = document.getElementById('sentiment-text');
+
+        if (num) num.textContent = score;
+
+        let mood, color, desc;
+        if (score >= 75)      { mood = 'Extreme Greed'; color = '#0ECB81'; desc = 'Market is very bullish. Traders are greedy — historically a time for caution.'; }
+        else if (score >= 55) { mood = 'Greed';         color = '#5fd39a'; desc = 'Positive sentiment dominates. Buyers are in control.'; }
+        else if (score >= 45) { mood = 'Neutral';       color = '#F0B90B'; desc = 'Market is balanced between fear and greed. No strong directional bias.'; }
+        else if (score >= 25) { mood = 'Fear';          color = '#f0826b'; desc = 'Caution in the market. Sellers have the upper hand.'; }
+        else                  { mood = 'Extreme Fear';  color = '#F6465D'; desc = 'Market is very bearish. Historically, extreme fear can signal buying opportunities.'; }
+
+        if (label) { label.textContent = mood; label.style.color = color; }
+        if (circle) circle.style.borderColor = color;
+        if (headline) { headline.textContent = mood; headline.style.color = color; }
+        if (text) text.textContent = desc;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('sentiment')) window.marketSentiment = new MarketSentiment();
+});
+
+// ============================================
+// LIQUIDATION TRACKER (Binance WebSocket)
+// ============================================
+class LiquidationTracker {
+    constructor() {
+        this.ws = null;
+        this.liquidations = [];
+        this.totalLong = 0;
+        this.totalShort = 0;
+        this.started = false;
+        
+        this.connect(); 
+        window.testLiquidation = () => this.simulateLiquidation();
+    }
+
+    connect() {
+        if (this.started) return;
+        this.started = true;
+        this.setStatus('connecting');
+        
+        try {
+            // ÇÖZÜM: Daha stabil olan "Combined Stream" endpoint'ini kullanıyoruz
+            this.ws = new WebSocket('wss://fstream.binance.com/stream?streams=!forceOrder@arr');
+
+            this.ws.onopen = () => {
+                this.setStatus('live');
+                console.log('✅ [Liquidations] Binance canlı akışına bağlandı. Piyasa verisi bekleniyor...');
+            };
+            
+            this.ws.onclose = () => { 
+                this.setStatus('dead'); 
+                console.log('⚠️ [Liquidations] Bağlantı koptu, 5 sn sonra yeniden bağlanılacak...');
+                setTimeout(() => { 
+                    this.started = false; 
+                    this.connect(); 
+                }, 5000); 
+            };
+            
+            this.ws.onerror = (err) => {
+                this.setStatus('dead');
+                console.error('❌ [Liquidations] WebSocket Bağlantı Hatası:', err);
+            };
+
+            this.ws.onmessage = (event) => {
+                try {
+                    const rawData = JSON.parse(event.data);
+                    
+                    // Binance Combined Stream veriyi "data" objesi içinde gönderir
+                    const data = rawData.data ? rawData.data : rawData;
+                    
+                    // Gelen verinin bir likidasyon ("forceOrder") olduğundan emin ol
+                    if (data.e === 'forceOrder') {
+                        const o = data.o;
+                        if (!o || !o.s || !o.ap) return;
+                        
+                        const price = parseFloat(o.ap);
+                        const qty = parseFloat(o.q || o.z || 0);
+                        const value = price * qty;
+                        
+                        // 10$'dan küçük işlemleri filtrele (Çok küçük işlemler terminali kirletmesin)
+                        if (value < 10) return; 
+
+                        const liq = {
+                            time: new Date(data.E || Date.now()),
+                            symbol: o.s.replace('USDT', ''), // USDT yazısını temizle
+                            side: o.S === 'SELL' ? 'LONG' : 'SHORT', // Satış emri zorla çalıştırıldıysa Long patlamıştır
+                            price: price,
+                            qty: qty,
+                            value: value
+                        };
+
+                        // Gelen gerçek veriyi konsola yazdır (Test için)
+                        console.log(`💥 Gerçek Likidasyon: ${liq.side} ${liq.symbol} - $${liq.value.toFixed(2)}`);
+
+                        // İstatistikleri güncelle
+                        if (liq.side === 'LONG') this.totalLong += value; 
+                        else this.totalShort += value;
+                        
+                        // Listeye ekle ve maksimum 50 satır tut
+                        this.liquidations.unshift(liq);
+                        if (this.liquidations.length > 50) this.liquidations.pop();
+                        
+                        this.render();
+                    }
+                } catch (e) {
+                    console.error('[Liq] Veri ayrıştırma hatası:', e);
+                }
+            };
+        } catch (e) {
+            this.setStatus('dead');
+        }
+    }
+
+    simulateLiquidation() {
+        const dummy = {
+            time: new Date(),
+            symbol: 'BTC',
+            side: Math.random() > 0.5 ? 'LONG' : 'SHORT',
+            price: 65430 + (Math.random() * 100),
+            qty: 1.5 + Math.random(),
+            value: 98145 + (Math.random() * 5000)
+        };
+        
+        if (dummy.side === 'LONG') this.totalLong += dummy.value; 
+        else this.totalShort += dummy.value;
+        
+        this.liquidations.unshift(dummy);
+        if (this.liquidations.length > 50) this.liquidations.pop();
+        
+        console.log('🧪 Sahte Test Likidasyonu Eklendi:', dummy);
+        this.render();
+    }
+
+    setStatus(state) {
+        const el = document.getElementById('liq-status');
+        if (!el) return;
+        const map = {
+            connecting: ['', 'Connecting...'],
+            live: ['live', 'Live'],
+            dead: ['dead', 'Disconnected']
+        };
+        const [cls, txt] = map[state] || ['', '--'];
+        el.innerHTML = `<span class="liq-dot ${cls}"></span> ${txt}`;
+    }
+
+    render() {
+        const fmt = (v) => v >= 1e6 ? '$' + (v/1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v/1e3).toFixed(1) + 'K' : '$' + v.toFixed(0);
+        
+        const totalEl = document.getElementById('liq-total');
+        const longsEl = document.getElementById('liq-longs');
+        const shortsEl = document.getElementById('liq-shorts');
+        
+        if (totalEl) totalEl.textContent = fmt(this.totalLong + this.totalShort);
+        if (longsEl) longsEl.textContent = fmt(this.totalLong);
+        if (shortsEl) shortsEl.textContent = fmt(this.totalShort);
+
+        const tbody = document.getElementById('liq-tbody');
+        if (!tbody) return;
+        
+        if (this.liquidations.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                Waiting for liquidations... (Connected to live stream)
+            </td></tr>`;
+            return;
+        }
+        
+        tbody.innerHTML = this.liquidations.map((l, i) => `
+            <tr class="liq-row-${l.side.toLowerCase()} ${i === 0 ? 'liq-new-row' : ''}">
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-muted);font-size:0.78rem">${l.time.toLocaleTimeString()}</td>
+                <td style="font-weight:600">${l.symbol}</td>
+                <td style="font-weight:600">${l.side}</td>
+                <td style="font-family:'JetBrains Mono',monospace">$${l.price.toLocaleString(undefined,{maximumFractionDigits:4})}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${l.qty.toLocaleString(undefined,{maximumFractionDigits:3})}</td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:700">${fmt(l.value)}</td>
+            </tr>`).join('');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('liquidations')) window.liquidationTracker = new LiquidationTracker();
+});
+
+// ============================================
+// CORRELATION MATRIX (Binance klines)
+// ============================================
+class CorrelationMatrix {
+    constructor() {
+        this.coins = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX'];
+        this.loaded = false;
+        this.observeSection();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('correlation');
+            if (sec && sec.classList.contains('active') && !this.loaded) this.load();
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'correlation') l.addEventListener('click', () => setTimeout(check, 100));
+        });
+        setTimeout(check, 500);
+    }
+
+    async load() {
+        this.loaded = true;
+        try {
+            // Fetch 30d daily closes for each coin
+            const results = await Promise.all(this.coins.map(async sym => {
+                const url = `https://api.binance.com/api/v3/klines?symbol=${sym}USDT&interval=1d&limit=30`;
+                const data = await fetch(url).then(r => r.json());
+                return data.map(k => parseFloat(k[4])); // close prices
+            }));
+
+            // Convert to daily returns
+            const returns = results.map(prices => {
+                const r = [];
+                for (let i = 1; i < prices.length; i++) r.push((prices[i] - prices[i-1]) / prices[i-1]);
+                return r;
+            });
+
+            // Build correlation matrix
+            const n = this.coins.length;
+            const matrix = [];
+            for (let i = 0; i < n; i++) {
+                matrix[i] = [];
+                for (let j = 0; j < n; j++) {
+                    matrix[i][j] = this.pearson(returns[i], returns[j]);
+                }
+            }
+            this.render(matrix);
+        } catch (e) {
+            console.error('Correlation error:', e);
+            this.loaded = false;
+            const el = document.getElementById('corr-matrix');
+            if (el) el.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--text-secondary)">Failed to load correlation data.</div>`;
+        }
+    }
+
+    pearson(x, y) {
+        const n = Math.min(x.length, y.length);
+        let sx=0, sy=0, sxy=0, sx2=0, sy2=0;
+        for (let i = 0; i < n; i++) {
+            sx += x[i]; sy += y[i]; sxy += x[i]*y[i]; sx2 += x[i]*x[i]; sy2 += y[i]*y[i];
+        }
+        const num = n*sxy - sx*sy;
+        const den = Math.sqrt((n*sx2 - sx*sx) * (n*sy2 - sy*sy));
+        return den === 0 ? 0 : num/den;
+    }
+
+    corrColor(v) {
+        // v from -1 to 1
+        if (v >= 0.7) return '#0ECB81';
+        if (v >= 0.3) return '#143d2b';
+        if (v > -0.3) return '#1c2127';
+        if (v > -0.7) return '#3d1f23';
+        return '#F6465D';
+    }
+
+    render(matrix) {
+        const el = document.getElementById('corr-matrix');
+        if (!el) return;
+        const n = this.coins.length;
+
+        let html = '<table><thead><tr><th class="corr-label"></th>';
+        this.coins.forEach(c => html += `<th class="corr-label">${c}</th>`);
+        html += '</tr></thead><tbody>';
+
+        for (let i = 0; i < n; i++) {
+            html += `<tr><td class="corr-label corr-label-row">${this.coins[i]}</td>`;
+            for (let j = 0; j < n; j++) {
+                const v = matrix[i][j];
+                const color = i === j ? '#F0B90B' : this.corrColor(v);
+                html += `<td class="corr-cell" style="background:${color}">${v.toFixed(2)}</td>`;
+            }
+            html += '</tr>';
+        }
+        html += '</tbody></table>';
+        el.innerHTML = html;
+
+        const upd = document.getElementById('corr-update');
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('correlation')) window.correlationMatrix = new CorrelationMatrix();
+});
+
+// ============================================
+// YIELD TRACKER (DeFiLlama yields API)
+// ============================================
+class YieldTracker {
+    constructor() {
+        this.pools = [];
+        this.chains = new Set();
+        this.init();
+    }
+
+    async init() {
+        this.bindEvents();
+        await this.load();
+    }
+
+    bindEvents() {
+        ['yield-chain','yield-min-tvl','yield-max-apy','yield-stable'].forEach(id => {
+            document.getElementById(id)?.addEventListener('change', () => this.render());
+        });
+        document.getElementById('yield-refresh')?.addEventListener('click', () => this.load());
+    }
+
+    async load() {
+        try {
+            const data = await fetch('https://yields.llama.fi/pools').then(r => r.json());
+            if (!data.data || !Array.isArray(data.data)) throw new Error('Invalid');
+            this.pools = data.data
+                .filter(p => p.apy != null && p.tvlUsd > 0 && p.apy > 0)
+                .map(p => ({
+                    symbol: p.symbol, project: p.project, chain: p.chain,
+                    tvl: p.tvlUsd, apy: p.apy, stable: p.stablecoin
+                }));
+            this.pools.forEach(p => this.chains.add(p.chain));
+            this.populateChains();
+            this.render();
+        } catch (e) {
+            console.error('Yield error:', e);
+            const tbody = document.getElementById('yield-tbody');
+            if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">Failed to load yields. <button onclick="window.yieldTracker?.load()" style="background:transparent;border:1px solid var(--border);color:var(--text-secondary);padding:0.25rem 0.75rem;border-radius:4px;cursor:pointer">Retry</button></td></tr>`;
+        }
+    }
+
+    populateChains() {
+        const sel = document.getElementById('yield-chain');
+        if (!sel || sel.options.length > 1) return;
+        const sorted = [...this.chains].sort();
+        sorted.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c; opt.textContent = c;
+            sel.appendChild(opt);
+        });
+    }
+
+    render() {
+        const tbody = document.getElementById('yield-tbody');
+        if (!tbody) return;
+
+        const chain = document.getElementById('yield-chain').value;
+        const minTvl = parseFloat(document.getElementById('yield-min-tvl').value);
+        const maxApy = parseFloat(document.getElementById('yield-max-apy').value);
+        const stable = document.getElementById('yield-stable').value;
+
+        let filtered = this.pools.filter(p => {
+            if (chain !== 'all' && p.chain !== chain) return false;
+            if (p.tvl < minTvl) return false;
+            if (p.apy > maxApy) return false;
+            if (stable === 'stable' && !p.stable) return false;
+            return true;
+        }).sort((a, b) => b.apy - a.apy).slice(0, 50);
+
+        const info = document.getElementById('yield-result-info');
+        if (info) info.textContent = `Top ${filtered.length} pools by APY`;
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">No pools match your filters</td></tr>`;
+            return;
+        }
+
+        const fmtTvl = (v) => v >= 1e9 ? '$'+(v/1e9).toFixed(2)+'B' : v >= 1e6 ? '$'+(v/1e6).toFixed(2)+'M' : '$'+(v/1e3).toFixed(0)+'K';
+
+        tbody.innerHTML = filtered.map((p, i) => `
+            <tr>
+                <td style="color:var(--text-muted);font-family:'JetBrains Mono',monospace">${i+1}</td>
+                <td><span class="yield-pool-name">${p.symbol}</span> ${p.stable ? '<span style="color:var(--green);font-size:0.7rem">●stable</span>' : ''}</td>
+                <td style="color:var(--text-secondary)">${p.project}</td>
+                <td><span class="yield-chain-badge">${p.chain}</span></td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:600">${fmtTvl(p.tvl)}</td>
+                <td><span class="yield-apy ${p.apy > 50 ? 'high' : ''}">${p.apy.toFixed(2)}%</span></td>
+            </tr>`).join('');
+
+        const upd = document.getElementById('yield-update');
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('yield-tracker')) window.yieldTracker = new YieldTracker();
+});
+
+// ============================================
 // SIDEBAR NAVIGATION (page switching + mobile toggle)
 // ============================================
 document.addEventListener('DOMContentLoaded', () => {
@@ -3269,7 +3973,7 @@ class BTCMetrics {
     // ──────────────────────────────────────────────────
     async loadMarketStatus() {
         try {
-            const btc = await fetch('https://api.coinpaprika.com/v1/tickers/btc-bitcoin').then(r => r.json());
+            const btc = await cpFetch('https://api.coinpaprika.com/v1/tickers/btc-bitcoin');
             const usd = btc.quotes?.USD;
             if (!usd) return;
 
@@ -3393,7 +4097,7 @@ class WhaleAlertTracker {
 
     async fetchPrices() {
         try {
-            const tickers = await fetch('https://api.coinpaprika.com/v1/tickers?limit=10').then(r => r.json());
+            const tickers = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=10');
             const btc = tickers.find(t => t.id === 'btc-bitcoin');
             const eth = tickers.find(t => t.id === 'eth-ethereum');
             if (btc?.quotes?.USD?.price) this.btcPrice = btc.quotes.USD.price;
@@ -4343,7 +5047,7 @@ async function convertCrypto() {
 
     try {
         // CoinPaprika top 500 ticker'da ara
-        const tickers = await fetch('https://api.coinpaprika.com/v1/tickers?limit=500').then(r => r.json());
+        const tickers = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=500');
 
         const ticker = tickers.find(t =>
             t.id === from ||
