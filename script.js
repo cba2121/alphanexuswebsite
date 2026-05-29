@@ -5147,3 +5147,80 @@ async function convertCrypto() {
         resultEl.innerHTML = "<span style='color: var(--red, #ef4444);'>Error fetching conversion data.</span>";
     }
 }
+// ============================================
+// MACRO CALENDAR & CHARTS (TradingView)
+// ============================================
+class MacroCalendar {
+    constructor() {
+        this.loaded = false;
+        this.observeSection();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('macro-calendar');
+            // Kullanıcı bu sekmeye tıkladığında grafikleri yükle
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.loadWidgets();
+            }
+        };
+        
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'macro-calendar') {
+                l.addEventListener('click', () => setTimeout(check, 100));
+            }
+        });
+    }
+
+loadWidgets() {
+        this.loaded = true;
+
+        // DXY (Dolar Endeksi) Grafiği 
+        // ÇÖZÜM: TVC:DXY yerine kısıtlaması olmayan CAPITALCOM:DXY kullanıyoruz
+        if (document.getElementById('tv-dxy-chart') && typeof TradingView !== 'undefined') {
+            new TradingView.widget({
+                "autosize": true,
+                "symbol": "CAPITALCOM:DXY", 
+                "interval": "D",
+                "timezone": "Etc/UTC",
+                "theme": "dark",
+                "style": "3", // 3 = Alan (Area) Grafiği
+                "locale": "en",
+                "enable_publishing": false,
+                "backgroundColor": "#161A1E",
+                "gridColor": "#2B3139",
+                "hide_top_toolbar": true,
+                "hide_legend": false,
+                "save_image": false,
+                "container_id": "tv-dxy-chart"
+            });
+        }
+
+        // ABD 10 Yıllık Tahvil Getirisi Grafiği
+        // ÇÖZÜM: TVC:US10Y yerine düz US10Y veya Ekonomi verisi kullanıyoruz
+        if (document.getElementById('tv-us10y-chart') && typeof TradingView !== 'undefined') {
+            new TradingView.widget({
+                "autosize": true,
+                "symbol": "US10Y",
+                "interval": "D",
+                "timezone": "Etc/UTC",
+                "theme": "dark",
+                "style": "3",
+                "locale": "en",
+                "enable_publishing": false,
+                "backgroundColor": "#161A1E",
+                "gridColor": "#2B3139",
+                "hide_top_toolbar": true,
+                "hide_legend": false,
+                "save_image": false,
+                "container_id": "tv-us10y-chart"
+            });
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('macro-calendar')) {
+        window.macroCalendar = new MacroCalendar();
+    }
+});
