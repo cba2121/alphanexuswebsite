@@ -3814,3 +3814,17 @@ body > footer { display: none; }
     font-size: 0.75rem;
     color: var(--text-secondary);
 }
+/* ══════════════════════════════════════════════════════
+   MACRO CALENDAR
+══════════════════════════════════════════════════════ */
+.macro-charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+}
+
+@media (max-width: 900px) {
+    .macro-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
