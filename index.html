@@ -710,6 +710,16 @@
                     <div class="defi-stat-change" id="defi-tvl-change">---</div>
                 </div>
                 <div class="defi-stat-card">
+                    <div class="defi-stat-label">24h DEX Volume</div>
+                    <div class="defi-stat-value" id="defi-dex-volume">$---</div>
+                    <div class="defi-stat-change" id="defi-dex-change">---</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Stablecoin Market Cap</div>
+                    <div class="defi-stat-value" id="defi-stable-mcap">$---</div>
+                    <div class="defi-stat-change" id="defi-stable-count">---</div>
+                </div>
+                <div class="defi-stat-card">
                     <div class="defi-stat-label">Largest Protocol</div>
                     <div class="defi-stat-value" id="defi-top-protocol">---</div>
                     <div class="defi-stat-change" id="defi-top-protocol-tvl">---</div>
@@ -753,13 +763,15 @@
                                     <th>Protocol</th>
                                     <th>Category</th>
                                     <th>TVL</th>
+                                    <th>Mcap</th>
+                                    <th title="Market Cap / TVL — lower = potentially undervalued">Mcap/TVL</th>
                                     <th>24h</th>
                                     <th>7d</th>
                                 </tr>
                             </thead>
                             <tbody id="defi-protocol-tbody">
                                 <tr>
-                                    <td colspan="6" class="text-center">
+                                    <td colspan="8" class="text-center">
                                         <div class="loading-spinner"></div>
                                     </td>
                                 </tr>
@@ -778,6 +790,19 @@
                         <div id="defi-chain-list">
                             <div class="loading-spinner" style="margin:2rem auto;display:block;width:28px;height:28px;"></div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Breakdown Panel -->
+            <div class="defi-panel" style="margin-top:1.5rem;">
+                <div class="panel-header">
+                    <h3>TVL by Category</h3>
+                    <span style="font-size:0.72rem; color:var(--text-muted)">Distribution across DeFi sectors</span>
+                </div>
+                <div class="panel-body" style="padding:1.25rem;">
+                    <div id="defi-category-list" class="defi-category-grid">
+                        <div class="loading-spinner" style="margin:2rem auto;display:block;width:28px;height:28px;"></div>
                     </div>
                 </div>
             </div>
