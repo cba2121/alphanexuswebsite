@@ -3828,3 +3828,55 @@ body > footer { display: none; }
         grid-template-columns: 1fr;
     }
 }
+/* ══════════════════════════════════════════════════════
+   PRICE ALERTS
+══════════════════════════════════════════════════════ */
+.alert-item {
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center;
+    padding: 1rem 1.25rem; 
+    border-bottom: 1px solid var(--border-light);
+    transition: background 0.2s;
+}
+
+.alert-item:hover {
+    background: var(--bg-hover);
+}
+
+.alert-item:last-child { 
+    border-bottom: none; 
+}
+
+.alert-info { 
+    display: flex; 
+    flex-direction: column; 
+    gap: 0.25rem; 
+}
+
+.alert-symbol { 
+    font-weight: 600; 
+    font-family: 'JetBrains Mono', monospace; 
+    color: var(--text-primary);
+}
+
+.alert-cond { 
+    font-size: 0.75rem; 
+    color: var(--text-secondary); 
+}
+
+.alert-delete {
+    background: transparent; 
+    border: 1px solid var(--border);
+    color: var(--red); 
+    padding: 0.3rem 0.6rem; 
+    border-radius: var(--radius-sm);
+    cursor: pointer; 
+    font-size: 0.75rem;
+    transition: all 0.2s;
+}
+
+.alert-delete:hover { 
+    border-color: var(--red); 
+    background: rgba(246,70,93,0.1); 
+}
