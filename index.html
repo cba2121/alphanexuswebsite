@@ -1234,6 +1234,9 @@
                 <button class="tool-tab" data-tool="converter">
                     <span class="tool-icon">🔄</span> Converter
                 </button>
+                  <button class="tool-tab" data-tool="price-alert-panel">
+                    <span class="tool-icon">🔔</span> Price Alerts
+                </button>
             </div>
 
             <div class="tools-content">
@@ -1583,6 +1586,41 @@
                     <div class="tool-info">
                         <h4>📚 Trading Tips</h4>
                         <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and stop-losses before entering a trade.</p>
+                    </div>    
+                </div>
+                  <div class="tool-panel" id="price-alert-panel">
+                    <div class="tool-header">
+                        <h3>Live Price Alerts</h3>
+                        <p>Get browser notifications and sound alerts when targets are hit</p>
+                    </div>
+                    <div class="calculator-container">
+                        <div class="calc-inputs">
+                            <div class="input-group">
+                                <label for="alert-symbol">Trading Pair (e.g. BTC, ETHUSDT)</label>
+                                <input type="text" id="alert-symbol" placeholder="BTCUSDT" style="text-transform: uppercase;">
+                            </div>
+                            <div class="input-group">
+                                <label for="alert-target">Target Price ($)</label>
+                                <input type="number" id="alert-target" placeholder="e.g. 70000" step="any">
+                            </div>
+                            <div class="input-group">
+                                <label for="alert-condition">Condition</label>
+                                <select id="alert-condition">
+                                    <option value="above">Crosses Above 📈</option>
+                                    <option value="below">Crosses Below 📉</option>
+                                </select>
+                            </div>
+                            <button id="add-alert-btn" class="calc-btn">🔔 Set Alert</button>
+                        </div>
+                        <div class="calc-results" style="padding: 0; background: var(--bg-surface);">
+                            <h4 style="padding: 1.25rem; border-bottom: 1px solid var(--border-light); margin: 0; color: var(--text-primary); font-size: 0.85rem;">Active Alerts</h4>
+                            <div id="active-alerts-list" style="max-height: 250px; overflow-y: auto;">
+                                </div>
+                        </div>
+                    </div>
+                    <div class="tool-info" style="margin-top: 1.5rem;">
+                        <h4>📚 Note on Notifications</h4>
+                        <p>You must grant your browser permission to send notifications. Alerts are processed locally and run as long as this terminal tab remains open in the background.</p>
                     </div>
                 </div>
             </div>
