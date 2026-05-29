@@ -78,6 +78,9 @@
                 <button class="sidebar-link" data-section="whale-alert">🐋 <span>Whale Alerts</span></button>
                 <button class="sidebar-link" data-section="btc-metrics">₿ <span>BTC Metrics</span></button>
 
+                  <div class="sidebar-group-label">Macro</div>
+                <button class="sidebar-link" data-section="macro-calendar">🌍 <span>Macro & Calendar</span></button>
+
                 <div class="sidebar-group-label">DeFi</div>
                 <button class="sidebar-link" data-section="defi-tracker">💧 <span>DeFi Tracker</span></button>
                 <button class="sidebar-link" data-section="yield-tracker">🌾 <span>Yield Tracker</span></button>
@@ -1580,6 +1583,61 @@
                     <div class="tool-info">
                         <h4>📚 Trading Tips</h4>
                         <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and stop-losses before entering a trade.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+          <section id="macro-calendar" class="page">
+            <h2>Macro & Economic Calendar</h2>
+            <p class="section-description">Track traditional finance metrics, FED decisions, and global economic events impacting crypto.</p>
+
+            <!-- Macro Charts Row (DXY & US10Y) -->
+            <div class="macro-charts-grid">
+                <!-- DXY Chart -->
+                <div class="defi-panel">
+                    <div class="panel-header">
+                        <h3>💵 US Dollar Index (DXY)</h3>
+                        <span style="font-size:0.72rem;color:var(--text-muted)">Crypto inversely correlates with DXY</span>
+                    </div>
+                    <div class="panel-body" style="height: 320px;">
+                        <div id="tv-dxy-chart" style="height:100%; width:100%"></div>
+                    </div>
+                </div>
+
+                <!-- US10Y Chart -->
+                <div class="defi-panel">
+                    <div class="panel-header">
+                        <h3>🏛️ US 10-Year Bond Yield (US10Y)</h3>
+                        <span style="font-size:0.72rem;color:var(--text-muted)">Risk-free rate impacts risk assets</span>
+                    </div>
+                    <div class="panel-body" style="height: 320px;">
+                        <div id="tv-us10y-chart" style="height:100%; width:100%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Economic Calendar -->
+            <div class="defi-panel full-width" style="margin-top: 1.5rem;">
+                <div class="panel-header">
+                    <h3>📅 Global Economic Calendar</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">High-impact events (CPI, PPI, FOMC, NFP)</span>
+                </div>
+                <div class="panel-body" style="height: 550px; padding: 0;">
+                    <!-- TradingView Economic Calendar Widget -->
+                    <div class="tradingview-widget-container" style="height: 100%; width: 100%;">
+                        <div class="tradingview-widget-container__widget" style="height: 100%; width: 100%;"></div>
+                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-events.js" async>
+                        {
+                            "colorTheme": "dark",
+                            "isTransparent": true,
+                            "width": "100%",
+                            "height": "100%",
+                            "locale": "en",
+                            "importanceFilter": "0,1",
+                            "currencyFilter": "USD,EUR,GBP,JPY,CNY"
+                        }
+                        </script>
                     </div>
                 </div>
             </div>
