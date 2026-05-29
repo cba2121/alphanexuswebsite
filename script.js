@@ -3333,7 +3333,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================
-// LIQUIDATION TRACKER (Binance WebSocket)
+// LIQUIDATION TRACKER (Bybit WebSocket V5)
 // ============================================
 class LiquidationTracker {
     constructor() {
@@ -3342,6 +3342,17 @@ class LiquidationTracker {
         this.totalLong = 0;
         this.totalShort = 0;
         this.started = false;
+        this.pingInterval = null;
+
+        // ÇÖZÜM: Bybit'in garip isimlendirme kuralına göre SHIB "SHIB1000USDT" olarak düzeltildi
+        this.symbols = [
+            'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 
+            'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
+            'LTCUSDT', 'BCHUSDT', 'TRXUSDT', 'NEARUSDT', 'WLDUSDT',
+            'TIAUSDT', 'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT',
+            'OPUSDT', 'ARBUSDT', 'FTMUSDT', 'GALAUSDT', '1000PEPEUSDT', 
+            'SHIB1000USDT', 'ORDIUSDT', 'RENDERUSDT', 'WIFUSDT', 'ONDOUSDT' 
+        ];
         
         this.connect(); 
         window.testLiquidation = () => this.simulateLiquidation();
@@ -3353,17 +3364,40 @@ class LiquidationTracker {
         this.setStatus('connecting');
         
         try {
-            // ÇÖZÜM: Daha stabil olan "Combined Stream" endpoint'ini kullanıyoruz
-            this.ws = new WebSocket('wss://fstream.binance.com/stream?streams=!forceOrder@arr');
+            this.ws = new WebSocket('wss://stream.bybit.com/v5/public/linear');
 
             this.ws.onopen = () => {
                 this.setStatus('live');
-                console.log('✅ [Liquidations] Binance canlı akışına bağlandı. Piyasa verisi bekleniyor...');
+                console.log('✅ [Bybit] Sunucuya bağlanıldı. Abonelikler başlatılıyor...');
+                
+                const chunkSize = 10;
+                for (let i = 0; i < this.symbols.length; i += chunkSize) {
+                    setTimeout(() => {
+                        if (this.ws.readyState === WebSocket.OPEN) {
+                            const chunk = this.symbols.slice(i, i + chunkSize);
+                            const args = chunk.map(sym => `allLiquidation.${sym}`);
+                            
+                            this.ws.send(JSON.stringify({
+                                req_id: `paket_${i/chunkSize + 1}`,
+                                op: 'subscribe',
+                                args: args
+                            }));
+                            console.log(`⏳ [Bybit] Paket gönderildi (${chunk.length} coin)...`);
+                        }
+                    }, (i / chunkSize) * 1000);
+                }
+
+                this.pingInterval = setInterval(() => {
+                    if (this.ws.readyState === WebSocket.OPEN) {
+                        this.ws.send(JSON.stringify({ op: 'ping' }));
+                    }
+                }, 20000);
             };
             
             this.ws.onclose = () => { 
                 this.setStatus('dead'); 
-                console.log('⚠️ [Liquidations] Bağlantı koptu, 5 sn sonra yeniden bağlanılacak...');
+                clearInterval(this.pingInterval);
+                console.log('⚠️ [Bybit] Bağlantı koptu, 5 sn sonra yeniden bağlanılacak...');
                 setTimeout(() => { 
                     this.started = false; 
                     this.connect(); 
@@ -3372,49 +3406,61 @@ class LiquidationTracker {
             
             this.ws.onerror = (err) => {
                 this.setStatus('dead');
-                console.error('❌ [Liquidations] WebSocket Bağlantı Hatası:', err);
+                clearInterval(this.pingInterval);
             };
 
             this.ws.onmessage = (event) => {
                 try {
-                    const rawData = JSON.parse(event.data);
+                    const data = JSON.parse(event.data);
                     
-                    // Binance Combined Stream veriyi "data" objesi içinde gönderir
-                    const data = rawData.data ? rawData.data : rawData;
+                    if (data.op === 'pong') return;
+
+                    if (data.success === false) {
+                        console.error('❌ [Bybit] Abonelik Reddedildi:', data.ret_msg, data.req_id);
+                        return;
+                    }
+
+                    if (data.success === true && data.op === 'subscribe') {
+                        console.log(`📡 [Bybit] Onay Alındı! ${data.req_id || ''} başarıyla dinleniyor.`);
+                        return;
+                    }
                     
-                    // Gelen verinin bir likidasyon ("forceOrder") olduğundan emin ol
-                    if (data.e === 'forceOrder') {
-                        const o = data.o;
-                        if (!o || !o.s || !o.ap) return;
+                    if (data.topic && data.topic.startsWith('allLiquidation.')) {
+                        const liqList = data.data; 
                         
-                        const price = parseFloat(o.ap);
-                        const qty = parseFloat(o.q || o.z || 0);
-                        const value = price * qty;
-                        
-                        // 10$'dan küçük işlemleri filtrele (Çok küçük işlemler terminali kirletmesin)
-                        if (value < 10) return; 
+                        if (Array.isArray(liqList)) {
+                            liqList.forEach(liqData => {
+                                const price = parseFloat(liqData.p); 
+                                const qty = parseFloat(liqData.v); 
+                                const value = price * qty;
+                                
+                                if (value < 10) return; 
 
-                        const liq = {
-                            time: new Date(data.E || Date.now()),
-                            symbol: o.s.replace('USDT', ''), // USDT yazısını temizle
-                            side: o.S === 'SELL' ? 'LONG' : 'SHORT', // Satış emri zorla çalıştırıldıysa Long patlamıştır
-                            price: price,
-                            qty: qty,
-                            value: value
-                        };
+                                const side = liqData.S === 'Buy' ? 'LONG' : 'SHORT';
+                                
+                                // GÖRSEL TEMİZLİK: Ekrana "1000PEPE" veya "SHIB1000" yerine sadece "PEPE" / "SHIB" yazdırır.
+                                const cleanSymbol = liqData.s.replace('USDT', '').replace(/^1000|1000$/g, '');
 
-                        // Gelen gerçek veriyi konsola yazdır (Test için)
-                        console.log(`💥 Gerçek Likidasyon: ${liq.side} ${liq.symbol} - $${liq.value.toFixed(2)}`);
+                                const liq = {
+                                    time: new Date(liqData.T),
+                                    symbol: cleanSymbol, 
+                                    side: side, 
+                                    price: price,
+                                    qty: qty,
+                                    value: value
+                                };
 
-                        // İstatistikleri güncelle
-                        if (liq.side === 'LONG') this.totalLong += value; 
-                        else this.totalShort += value;
-                        
-                        // Listeye ekle ve maksimum 50 satır tut
-                        this.liquidations.unshift(liq);
-                        if (this.liquidations.length > 50) this.liquidations.pop();
-                        
-                        this.render();
+                                console.log(`💥 [Bybit] Likidasyon: ${liq.side} ${liq.symbol} - $${liq.value.toFixed(2)}`);
+
+                                if (liq.side === 'LONG') this.totalLong += value; 
+                                else this.totalShort += value;
+                                
+                                this.liquidations.unshift(liq);
+                                if (this.liquidations.length > 50) this.liquidations.pop();
+                            });
+                            
+                            this.render();
+                        }
                     }
                 } catch (e) {
                     console.error('[Liq] Veri ayrıştırma hatası:', e);
@@ -3441,7 +3487,6 @@ class LiquidationTracker {
         this.liquidations.unshift(dummy);
         if (this.liquidations.length > 50) this.liquidations.pop();
         
-        console.log('🧪 Sahte Test Likidasyonu Eklendi:', dummy);
         this.render();
     }
 
@@ -3473,7 +3518,7 @@ class LiquidationTracker {
         
         if (this.liquidations.length === 0) {
             tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
-                Waiting for liquidations... (Connected to live stream)
+                Waiting for liquidations... (Connected to Bybit Live Stream)
             </td></tr>`;
             return;
         }
