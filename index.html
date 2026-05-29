@@ -3,7 +3,7 @@
 
 <head>
     <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https:;">
+        content="default-src 'self' https:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https: wss:;">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description"
@@ -58,14 +58,31 @@
                 <span class="sidebar-subtitle">Crypto Data Terminal</span>
             </div>
             <nav class="sidebar-nav">
+                <div class="sidebar-group-label">Markets</div>
                 <button class="sidebar-link active" data-section="market-data">📊 <span>Market Overview</span></button>
                 <button class="sidebar-link" data-section="market-heatmap">🔥 <span>Heatmap</span></button>
+                <button class="sidebar-link" data-section="screener">🔍 <span>Screener</span></button>
+                <button class="sidebar-link" data-section="watchlist">⭐ <span>Watchlist</span></button>
+
+                <div class="sidebar-group-label">Sentiment</div>
                 <button class="sidebar-link" data-section="altcoin-season">🚀 <span>Alt Season</span></button>
+                <button class="sidebar-link" data-section="sentiment">🌡️ <span>Sentiment</span></button>
+
+                <div class="sidebar-group-label">Derivatives</div>
                 <button class="sidebar-link" data-section="advanced-analytics">📈 <span>Advanced Analytics</span></button>
                 <button class="sidebar-link" data-section="long-short">⚖️ <span>Long/Short Ratio</span></button>
+                <button class="sidebar-link" data-section="liquidations">💥 <span>Liquidations</span></button>
+                <button class="sidebar-link" data-section="correlation">🔗 <span>Correlation</span></button>
+
+                <div class="sidebar-group-label">On-Chain</div>
                 <button class="sidebar-link" data-section="whale-alert">🐋 <span>Whale Alerts</span></button>
                 <button class="sidebar-link" data-section="btc-metrics">₿ <span>BTC Metrics</span></button>
+
+                <div class="sidebar-group-label">DeFi</div>
                 <button class="sidebar-link" data-section="defi-tracker">💧 <span>DeFi Tracker</span></button>
+                <button class="sidebar-link" data-section="yield-tracker">🌾 <span>Yield Tracker</span></button>
+
+                <div class="sidebar-group-label">More</div>
                 <button class="sidebar-link" data-section="crypto-news">📰 <span>News</span></button>
                 <button class="sidebar-link" data-section="portfolio">💼 <span>Portfolio</span></button>
                 <button class="sidebar-link" data-section="crypto-tools">🛠️ <span>Crypto Tools</span></button>
@@ -239,6 +256,100 @@
             </div>
         </section>
 
+        <section id="screener" class="page">
+            <h2>Crypto Screener</h2>
+            <p class="section-description">Filter and sort the market by price, market cap, volume, and performance</p>
+
+            <div class="screener-filters">
+                <div class="screener-filter">
+                    <label>Min Price ($)</label>
+                    <input type="number" id="scr-min-price" placeholder="0">
+                </div>
+                <div class="screener-filter">
+                    <label>Max Price ($)</label>
+                    <input type="number" id="scr-max-price" placeholder="∞">
+                </div>
+                <div class="screener-filter">
+                    <label>Min Market Cap ($)</label>
+                    <input type="number" id="scr-min-mcap" placeholder="0">
+                </div>
+                <div class="screener-filter">
+                    <label>Min 24h Vol ($)</label>
+                    <input type="number" id="scr-min-vol" placeholder="0">
+                </div>
+                <div class="screener-filter">
+                    <label>24h Change</label>
+                    <select id="scr-change">
+                        <option value="all">All</option>
+                        <option value="gainers">Gainers only</option>
+                        <option value="losers">Losers only</option>
+                        <option value="big-gainers">Gainers >10%</option>
+                        <option value="big-losers">Losers >10%</option>
+                    </select>
+                </div>
+                <div class="screener-filter screener-actions">
+                    <button id="scr-apply" class="screener-btn-apply">Apply</button>
+                    <button id="scr-reset" class="screener-btn-reset">Reset</button>
+                </div>
+            </div>
+
+            <div class="screener-result-info" id="scr-result-info"></div>
+
+            <div class="defi-panel">
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table" id="screener-table">
+                        <thead>
+                            <tr>
+                                <th data-sort="rank">#</th>
+                                <th>Coin</th>
+                                <th data-sort="price">Price</th>
+                                <th data-sort="change1h">1h</th>
+                                <th data-sort="change24h">24h</th>
+                                <th data-sort="change7d">7d</th>
+                                <th data-sort="volume">24h Volume</th>
+                                <th data-sort="mcap">Market Cap</th>
+                            </tr>
+                        </thead>
+                        <tbody id="screener-tbody">
+                            <tr><td colspan="8" class="text-center"><div class="loading-spinner"></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="watchlist" class="page">
+            <h2>Watchlist</h2>
+            <p class="section-description">Your starred coins — saved in your browser, live prices</p>
+
+            <div class="watchlist-add-row">
+                <input type="text" id="watchlist-search" placeholder="Search a coin to add (e.g. bitcoin, eth)...">
+                <div id="watchlist-suggestions" class="watchlist-suggestions"></div>
+            </div>
+
+            <div class="defi-panel">
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table" id="watchlist-table">
+                        <thead>
+                            <tr>
+                                <th>Coin</th>
+                                <th>Price</th>
+                                <th>24h</th>
+                                <th>7d</th>
+                                <th>Market Cap</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="watchlist-tbody">
+                            <tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                                ⭐ Your watchlist is empty. Search above to add coins.
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <section id="altcoin-season" class="page">
             <h2>Altcoin Season Index</h2>
             <p class="section-description">Are we in Altcoin Season or Bitcoin Season? Based on top coins' 90-day performance vs BTC</p>
@@ -280,6 +391,44 @@
 
                 <span id="alt-season-update" style="display:block;text-align:right;font-size:0.72rem;color:var(--text-muted);margin-top:0.75rem"></span>
             </div>
+        </section>
+
+        <section id="sentiment" class="page">
+            <h2>Market Sentiment</h2>
+            <p class="section-description">Aggregate sentiment from Fear &amp; Greed, funding rates, and trader positioning</p>
+
+            <div class="sentiment-hero">
+                <div class="sentiment-score-circle" id="sentiment-circle">
+                    <div class="sentiment-score-num" id="sentiment-score">--</div>
+                    <div class="sentiment-score-label" id="sentiment-label">Calculating</div>
+                </div>
+                <div class="sentiment-desc">
+                    <h3 id="sentiment-headline">Analyzing market sentiment...</h3>
+                    <p id="sentiment-text">Combining multiple indicators into a single sentiment reading.</p>
+                </div>
+            </div>
+
+            <div class="sentiment-components">
+                <div class="sentiment-comp-card">
+                    <div class="sentiment-comp-label">Fear &amp; Greed Index</div>
+                    <div class="sentiment-comp-value" id="sent-fng">--</div>
+                    <div class="sentiment-comp-bar"><div class="sentiment-comp-fill" id="sent-fng-bar"></div></div>
+                    <div class="sentiment-comp-note" id="sent-fng-note">--</div>
+                </div>
+                <div class="sentiment-comp-card">
+                    <div class="sentiment-comp-label">BTC Funding Rate</div>
+                    <div class="sentiment-comp-value" id="sent-funding">--</div>
+                    <div class="sentiment-comp-bar"><div class="sentiment-comp-fill" id="sent-funding-bar"></div></div>
+                    <div class="sentiment-comp-note" id="sent-funding-note">--</div>
+                </div>
+                <div class="sentiment-comp-card">
+                    <div class="sentiment-comp-label">Long/Short Ratio (BTC)</div>
+                    <div class="sentiment-comp-value" id="sent-ls">--</div>
+                    <div class="sentiment-comp-bar"><div class="sentiment-comp-fill" id="sent-ls-bar"></div></div>
+                    <div class="sentiment-comp-note" id="sent-ls-note">--</div>
+                </div>
+            </div>
+            <span id="sentiment-update" style="display:block;text-align:right;font-size:0.72rem;color:var(--text-muted);margin-top:1rem"></span>
         </section>
 
         <section id="advanced-analytics" class="page">
@@ -488,6 +637,79 @@
                             <tr><td colspan="6" class="text-center"><div class="loading-spinner" style="margin:1.5rem auto"></div></td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="liquidations" class="page">
+            <h2>Liquidation Tracker</h2>
+            <p class="section-description">Live forced liquidations on Binance Futures — real-time stream</p>
+
+            <div class="liq-summary">
+                <div class="liq-stat-card">
+                    <div class="liq-stat-label">Total Liquidated (session)</div>
+                    <div class="liq-stat-value" id="liq-total">$0</div>
+                </div>
+                <div class="liq-stat-card">
+                    <div class="liq-stat-label">Longs Liquidated</div>
+                    <div class="liq-stat-value liq-long" id="liq-longs">$0</div>
+                </div>
+                <div class="liq-stat-card">
+                    <div class="liq-stat-label">Shorts Liquidated</div>
+                    <div class="liq-stat-value liq-short" id="liq-shorts">$0</div>
+                </div>
+                <div class="liq-stat-card">
+                    <div class="liq-stat-label">Connection</div>
+                    <div class="liq-stat-value" id="liq-status"><span class="liq-dot"></span> Connecting...</div>
+                </div>
+            </div>
+
+            <div class="defi-panel">
+                <div class="panel-header">
+                    <h3>Live Liquidation Feed</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">Newest first · since you opened this page</span>
+                </div>
+                <div class="panel-body defi-table-body" style="max-height:560px;overflow-y:auto;">
+                    <table class="defi-table" id="liq-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Symbol</th>
+                                <th>Side</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th>Value</th>
+                            </tr>
+                        </thead>
+                        <tbody id="liq-tbody">
+                            <tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                                Waiting for liquidations... (large ones appear here as they happen)
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="correlation" class="page">
+            <h2>Correlation Matrix</h2>
+            <p class="section-description">How top coins move together (30-day price correlation). +1 = move together, -1 = opposite</p>
+
+            <div class="defi-panel">
+                <div class="panel-header">
+                    <h3>30-Day Price Correlation</h3>
+                    <span id="corr-update" style="font-size:0.72rem;color:var(--text-muted)"></span>
+                </div>
+                <div class="panel-body" style="padding:1.25rem;overflow-x:auto;">
+                    <div id="corr-matrix">
+                        <div class="loading-spinner" style="margin:3rem auto;display:block;width:32px;height:32px;"></div>
+                    </div>
+                    <div class="corr-legend">
+                        <span><span class="corr-legend-box" style="background:#0ECB81"></span> Strong + (0.7+)</span>
+                        <span><span class="corr-legend-box" style="background:#143d2b"></span> Weak +</span>
+                        <span><span class="corr-legend-box" style="background:#3d1f23"></span> Weak −</span>
+                        <span><span class="corr-legend-box" style="background:#F6465D"></span> Strong − (−0.7+)</span>
+                    </div>
                 </div>
             </div>
         </section>
@@ -810,6 +1032,68 @@
             <div class="defi-refresh-row">
                 <span id="defi-last-update" style="font-size:0.75rem; color:var(--text-muted)"></span>
                 <button id="defi-refresh-btn" class="refresh-btn">🔄 Refresh</button>
+            </div>
+        </section>
+
+        <section id="yield-tracker" class="page">
+            <h2>DeFi Yield Tracker</h2>
+            <p class="section-description">Best yield farming opportunities across DeFi — powered by DeFiLlama</p>
+
+            <div class="yield-filters">
+                <div class="screener-filter">
+                    <label>Chain</label>
+                    <select id="yield-chain"><option value="all">All Chains</option></select>
+                </div>
+                <div class="screener-filter">
+                    <label>Min TVL ($)</label>
+                    <select id="yield-min-tvl">
+                        <option value="1000000">$1M+</option>
+                        <option value="10000000" selected>$10M+</option>
+                        <option value="50000000">$50M+</option>
+                        <option value="100000000">$100M+</option>
+                    </select>
+                </div>
+                <div class="screener-filter">
+                    <label>Max APY (filter outliers)</label>
+                    <select id="yield-max-apy">
+                        <option value="100">Under 100%</option>
+                        <option value="1000" selected>Under 1000%</option>
+                        <option value="999999">No limit</option>
+                    </select>
+                </div>
+                <div class="screener-filter">
+                    <label>Stablecoin only</label>
+                    <select id="yield-stable">
+                        <option value="all">All pools</option>
+                        <option value="stable">Stablecoins only</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="screener-result-info" id="yield-result-info"></div>
+
+            <div class="defi-panel">
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table" id="yield-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Pool</th>
+                                <th>Project</th>
+                                <th>Chain</th>
+                                <th>TVL</th>
+                                <th>APY</th>
+                            </tr>
+                        </thead>
+                        <tbody id="yield-tbody">
+                            <tr><td colspan="6" class="text-center"><div class="loading-spinner"></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="defi-refresh-row">
+                <span id="yield-update" style="font-size:0.75rem;color:var(--text-muted)"></span>
+                <button id="yield-refresh" class="refresh-btn">🔄 Refresh</button>
             </div>
         </section>
 
