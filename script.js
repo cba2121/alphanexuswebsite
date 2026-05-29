@@ -5224,3 +5224,258 @@ document.addEventListener('DOMContentLoaded', () => {
         window.macroCalendar = new MacroCalendar();
     }
 });
+// ============================================
+// PRICE ALERT & NOTIFICATION MANAGER
+// ============================================
+class PriceAlertManager {
+    constructor() {
+        this.alerts = JSON.parse(localStorage.getItem('nexus_alerts')) || [];
+        this.ws = null;
+        this.latestPrices = {}; 
+        this.init();
+        
+        // Test butonu
+        window.testPriceAlert = () => this.simulateAlert();
+    }
+
+    init() {
+        // ÇÖZÜM 1: Bildirim iznini sayfa açılışında İSTEMİYORUZ ki kod çökmesin.
+        this.bindEvents();
+        this.render();
+        this.connect();
+    }
+
+    bindEvents() {
+        const btn = document.getElementById('add-alert-btn');
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                // ÇÖZÜM 2: Butonun sayfayı yanlışlıkla yenilemesini engelliyoruz
+                e.preventDefault(); 
+                this.addAlert();
+            });
+            console.log("✅ [Price Alerts] Buton başarıyla bağlandı.");
+        } else {
+            console.error("❌ [Price Alerts] add-alert-btn id'li buton HTML'de bulunamadı!");
+        }
+    }
+
+    async addAlert() {
+        console.log("⏳ [Price Alerts] Alarm ekleme işlemi başlatıldı...");
+        
+        // ÇÖZÜM 3: Bildirim iznini sadece kullanıcı butona bastığında (şimdi) istiyoruz
+        if ("Notification" in window && Notification.permission !== "granted") {
+            try {
+                await Notification.requestPermission();
+            } catch (err) {
+                console.warn("Bildirim izni alınamadı veya reddedildi:", err);
+            }
+        }
+
+        const symbolInput = document.getElementById('alert-symbol');
+        const targetInput = document.getElementById('alert-target');
+        const conditionInput = document.getElementById('alert-condition');
+
+        let symbol = symbolInput.value.trim().toUpperCase();
+        const target = parseFloat(targetInput.value);
+        const condition = conditionInput.value;
+
+        if (!symbol || isNaN(target)) {
+            alert('Lütfen geçerli bir sembol (Örn: ETH) ve hedef fiyat girin.');
+            return;
+        }
+
+        if (symbol === 'ETHEREUM' || symbol === 'BITCOIN' || symbol === 'SOLANA') {
+            alert("Lütfen uzun isim değil, borsadaki kısa kodu girin! Örn: ETH, BTC veya SOL");
+            return;
+        }
+
+        if (!symbol.endsWith('USDT') && !symbol.endsWith('USD')) {
+            symbol += 'USDT';
+        }
+
+        const newAlert = {
+            id: Date.now().toString(),
+            symbol: symbol,
+            target: target,
+            condition: condition,
+            active: true
+        };
+
+        this.alerts.push(newAlert);
+        this.save();
+        this.render();
+        
+        console.log(`✅ [Price Alerts] Yeni alarm kuruldu: ${symbol} ${condition} $${target}`);
+        
+        symbolInput.value = '';
+        targetInput.value = '';
+
+        // Alarm kurulduğu an bekletmeden fiyat kontrolü yap
+        await this.checkImmediate(newAlert);
+    }
+
+    async checkImmediate(alert) {
+        try {
+            const res = await fetch(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${alert.symbol}`);
+            const data = await res.json();
+            
+            if (data && data.price) {
+                const currentPrice = parseFloat(data.price);
+                this.latestPrices[alert.symbol] = currentPrice;
+                this.evaluateAlerts();
+            } else {
+                console.warn(`⚠️ [Price Alerts] ${alert.symbol} fiyatı bulunamadı.`);
+            }
+        } catch (e) {
+            console.error('REST API fiyat çekme hatası:', e);
+        }
+    }
+
+    deleteAlert(id) {
+        this.alerts = this.alerts.filter(a => a.id !== id);
+        this.save();
+        this.render();
+    }
+
+    save() {
+        localStorage.setItem('nexus_alerts', JSON.stringify(this.alerts));
+    }
+
+    connect() {
+        this.ws = new WebSocket('wss://fstream.binance.com/ws/!miniTicker@arr');
+
+        this.ws.onopen = () => {
+            console.log('✅ [Price Alerts] Binance canlı fiyat akışına bağlanıldı.');
+        };
+
+        this.ws.onmessage = (event) => {
+            if (this.alerts.length === 0) return; 
+
+            try {
+                let tickers = JSON.parse(event.data);
+                if (tickers.data) tickers = tickers.data;
+                if (!Array.isArray(tickers)) tickers = [tickers];
+
+                let priceUpdated = false;
+                
+                tickers.forEach(t => {
+                    if (t.s && t.c) {
+                        this.latestPrices[t.s] = parseFloat(t.c);
+                        priceUpdated = true;
+                    }
+                });
+
+                if (priceUpdated) {
+                    this.evaluateAlerts();
+                }
+            } catch (e) { }
+        };
+
+        this.ws.onclose = () => {
+            setTimeout(() => this.connect(), 5000);
+        };
+    }
+
+    evaluateAlerts() {
+        let triggeredAny = false;
+
+        this.alerts.forEach(alert => {
+            if (!alert.active) return;
+
+            const currentPrice = this.latestPrices[alert.symbol];
+            if (!currentPrice) return; 
+
+            let triggered = false;
+            
+            if (alert.condition === 'above' && currentPrice >= alert.target) {
+                triggered = true;
+            } else if (alert.condition === 'below' && currentPrice <= alert.target) {
+                triggered = true;
+            }
+
+            if (triggered) {
+                console.log(`🚨 [Price Alerts] ALARM TETİKLENDİ: ${alert.symbol} (Mevcut: $${currentPrice} | Hedef: $${alert.target})`);
+                this.triggerNotification(alert, currentPrice);
+                alert.active = false; 
+                triggeredAny = true;
+            }
+        });
+
+        if (triggeredAny) {
+            this.alerts = this.alerts.filter(a => a.active); 
+            this.save();
+            this.render();
+        }
+    }
+
+    triggerNotification(alert, currentPrice) {
+        const title = `🚨 Price Alert: ${alert.symbol}`;
+        const direction = alert.condition === 'above' ? 'above 📈' : 'below 📉';
+        const body = `${alert.symbol} has crossed ${direction} $${alert.target.toLocaleString()}!\nCurrent Price: $${currentPrice.toLocaleString(undefined, {maximumFractionDigits:4})}`;
+
+        if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(title, {
+                body: body,
+                icon: 'https://s2.coinmarketcap.com/static/img/coins/64x64/1.png', 
+                requireInteraction: true 
+            });
+        }
+
+        this.playAlertSound();
+    }
+    
+    simulateAlert() {
+        const dummyAlert = { symbol: 'TESTUSDT', condition: 'above', target: 99000, active: true };
+        this.triggerNotification(dummyAlert, 99500);
+    }
+
+    playAlertSound() {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.type = 'square'; 
+            
+            oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); 
+            oscillator.frequency.setValueAtTime(1108.73, audioCtx.currentTime + 0.15); 
+
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.4);
+        } catch (e) {
+            console.error("AudioContext not supported.");
+        }
+    }
+
+    render() {
+        const container = document.getElementById('active-alerts-list');
+        if (!container) return;
+
+        if (this.alerts.length === 0) {
+            container.innerHTML = `<div style="padding: 2rem; text-align: center; color: var(--text-muted);">No active price alerts.</div>`;
+            return;
+        }
+
+        container.innerHTML = this.alerts.map(a => `
+            <div class="alert-item">
+                <div class="alert-info">
+                    <span class="alert-symbol">${a.symbol}</span>
+                    <span class="alert-cond">Target: ${a.condition === 'above' ? '📈 Above' : '📉 Below'} <strong>$${a.target.toLocaleString(undefined, {maximumFractionDigits: 6})}</strong></span>
+                </div>
+                <button class="alert-delete" onclick="window.priceAlertManager.deleteAlert('${a.id}')">Cancel</button>
+            </div>
+        `).join('');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('crypto-tools')) {
+        window.priceAlertManager = new PriceAlertManager();
+    }
+});
