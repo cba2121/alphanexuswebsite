@@ -3884,12 +3884,92 @@ class DeFiTracker {
             this.updateSummaryCards();
             this.renderProtocols();
             this.renderChains();
+            this.renderCategories();
             this.updateTimestamp();
+
+            // Ek veriler (DEX hacmi + stablecoin) — fail ederse sessizce geç
+            this.loadExtraStats();
 
         } catch (err) {
             console.error('DeFiTracker error:', err);
             this.showError();
         }
+    }
+
+    async loadExtraStats() {
+        // 24h DEX Volume
+        try {
+            const dexRes = await fetch(`${this.apiBase}/overview/dexs`);
+            if (dexRes.ok) {
+                const dexData = await dexRes.json();
+                const vol = dexData.total24h || dexData.totalVolume24h || 0;
+                const el = document.getElementById('defi-dex-volume');
+                if (el && vol) el.textContent = this.formatTvl(vol);
+                const changeEl = document.getElementById('defi-dex-change');
+                if (changeEl && dexData.change_1d != null) {
+                    const c = dexData.change_1d;
+                    changeEl.textContent = (c >= 0 ? '+' : '') + c.toFixed(2) + '% (24h)';
+                    changeEl.className = 'defi-stat-change ' + (c >= 0 ? 'pos' : 'neg');
+                }
+            }
+        } catch (e) { /* silent */ }
+
+        // Stablecoin market cap
+        try {
+            const stableRes = await fetch('https://stablecoins.llama.fi/stablecoins?includePrices=true');
+            if (stableRes.ok) {
+                const stableData = await stableRes.json();
+                const list = stableData.peggedAssets || [];
+                const totalMcap = list.reduce((sum, s) => {
+                    const circ = s.circulating?.peggedUSD || 0;
+                    return sum + circ;
+                }, 0);
+                const el = document.getElementById('defi-stable-mcap');
+                if (el && totalMcap) el.textContent = this.formatTvl(totalMcap);
+                const subEl = document.getElementById('defi-stable-count');
+                if (subEl) subEl.textContent = `${list.length} stablecoins`;
+            }
+        } catch (e) { /* silent */ }
+    }
+
+    renderCategories() {
+        const container = document.getElementById('defi-category-list');
+        if (!container) return;
+
+        // Kategorilere göre TVL topla
+        const catMap = {};
+        this.protocols.forEach(p => {
+            const cat = p.category || 'Other';
+            catMap[cat] = (catMap[cat] || 0) + (p.tvl || 0);
+        });
+
+        const sorted = Object.entries(catMap)
+            .map(([name, tvl]) => ({ name, tvl }))
+            .sort((a, b) => b.tvl - a.tvl)
+            .slice(0, 10);
+
+        const maxTvl = sorted[0]?.tvl || 1;
+        const totalTvl = this.protocols.reduce((s, p) => s + (p.tvl || 0), 0);
+
+        const catColors = ['#F0B90B', '#0ECB81', '#627EEA', '#F6465D', '#A78BFA',
+                           '#2DD4BF', '#F7931A', '#60A5FA', '#FB923C', '#E879F9'];
+
+        container.innerHTML = sorted.map((cat, i) => {
+            const pct = ((cat.tvl / maxTvl) * 100).toFixed(1);
+            const share = ((cat.tvl / totalTvl) * 100).toFixed(1);
+            const color = catColors[i] || '#848E9C';
+            return `
+            <div class="defi-cat-item">
+                <div class="defi-cat-header">
+                    <span class="defi-cat-name"><span class="defi-cat-dot" style="background:${color}"></span>${cat.name}</span>
+                    <span class="defi-cat-tvl">${this.formatTvl(cat.tvl)}</span>
+                </div>
+                <div class="defi-cat-bar-wrap">
+                    <div class="defi-cat-bar" style="width:${pct}%;background:${color}"></div>
+                </div>
+                <div class="defi-cat-share">${share}% of total TVL</div>
+            </div>`;
+        }).join('');
     }
 
     updateSummaryCards() {
@@ -3953,6 +4033,19 @@ class DeFiTracker {
             const badgeClass = this.getCategoryClass(cat);
             const logo = p.logo || `https://icons.llama.fi/${p.name?.toLowerCase().replace(/\s+/g, '-')}.png`;
 
+            // Mcap/TVL oranı — değerleme metriği
+            const mcap = p.mcap || 0;
+            const ratio = (mcap > 0 && p.tvl > 0) ? (mcap / p.tvl) : null;
+            let ratioStr = '—', ratioClass = '';
+            if (ratio !== null) {
+                ratioStr = ratio.toFixed(2);
+                // Düşük oran = TVL'e göre ucuz (yeşil), yüksek = pahalı (kırmızı)
+                ratioClass = ratio < 1 ? 'ratio-low' : ratio > 5 ? 'ratio-high' : 'ratio-mid';
+            }
+
+            const chainCount = Array.isArray(p.chains) ? p.chains.length : 0;
+            const chainLabel = chainCount > 0 ? `${chainCount} chain${chainCount > 1 ? 's' : ''}` : '';
+
             return `
             <tr>
                 <td style="color:var(--text-muted);font-family:'JetBrains Mono',monospace">${i + 1}</td>
@@ -3961,11 +4054,16 @@ class DeFiTracker {
                         <img class="defi-protocol-logo" src="${logo}"
                              onerror="this.src='https://icons.llama.fi/default.png'"
                              alt="${p.name}">
-                        <span class="defi-protocol-name">${p.name}</span>
+                        <div class="defi-protocol-info">
+                            <span class="defi-protocol-name">${p.name}</span>
+                            ${chainLabel ? `<span class="defi-protocol-chains">${chainLabel}</span>` : ''}
+                        </div>
                     </div>
                 </td>
                 <td><span class="defi-category-badge ${badgeClass}">${cat}</span></td>
                 <td style="font-family:'JetBrains Mono',monospace;font-weight:600">${this.formatTvl(p.tvl)}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${mcap > 0 ? this.formatTvl(mcap) : '—'}</td>
+                <td><span class="defi-ratio ${ratioClass}">${ratioStr}</span></td>
                 <td class="${change1d >= 0 ? 'positive-change' : 'negative-change'}">
                     ${change1d >= 0 ? '+' : ''}${change1d.toFixed(2)}%
                 </td>
@@ -4005,6 +4103,10 @@ class DeFiTracker {
             const pct = ((chain.tvl / maxTvl) * 100).toFixed(1);
             const color = chainColors[i] || '#F0B90B';
             const dominance = ((chain.tvl / this.chains.reduce((s, c) => s + c.tvl, 0)) * 100).toFixed(1);
+            const change1d = chain.change_1d;
+            const changeStr = (change1d != null)
+                ? `<span class="${change1d >= 0 ? 'positive-change' : 'negative-change'}" style="font-size:0.72rem">${change1d >= 0 ? '+' : ''}${change1d.toFixed(2)}%</span>`
+                : '';
 
             return `
             <div class="defi-chain-item">
@@ -4020,7 +4122,7 @@ class DeFiTracker {
                 </div>
                 <div class="defi-chain-meta">
                     <span>Dominance: ${dominance}%</span>
-                    <span>${chain.protocols ? chain.protocols + ' protocols' : ''}</span>
+                    <span>${changeStr} ${chain.protocols ? '· ' + chain.protocols + ' protocols' : ''}</span>
                 </div>
             </div>`;
         }).join('');
@@ -4057,7 +4159,7 @@ class DeFiTracker {
     showError() {
         const tbody = document.getElementById('defi-protocol-tbody');
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding:2rem;color:var(--text-secondary)">
                 Failed to load data. <button onclick="window.defiTracker?.loadAll()" style="background:transparent;border:1px solid var(--border);color:var(--text-secondary);padding:0.25rem 0.75rem;border-radius:4px;cursor:pointer;font-size:0.78rem;">Retry</button>
             </td></tr>`;
         }
