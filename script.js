@@ -8342,36 +8342,80 @@ this.categoryMap = {
         this.currentChain = 'eth';
         this.allocationChart = null;
 
-        this.chains = {
-            eth: {
-                name: 'Ethereum',
-                native: 'ETH',
-                baseUrl: 'https://api.ethplorer.io',
-                explorerAddress: 'https://etherscan.io/address/',
-                explorerTx: 'https://etherscan.io/tx/'
-            },
-            bnb: {
-                name: 'BNB Chain',
-                native: 'BNB',
-                baseUrl: 'https://api.binplorer.com',
-                explorerAddress: 'https://bscscan.com/address/',
-                explorerTx: 'https://bscscan.com/tx/'
-            },
-            linea: {
-                name: 'Linea',
-                native: 'ETH',
-                baseUrl: 'https://api.lineaplorer.build',
-                explorerAddress: 'https://lineascan.build/address/',
-                explorerTx: 'https://lineascan.build/tx/'
-            },
-            blast: {
-                name: 'Blast',
-                native: 'ETH',
-                baseUrl: 'https://api.blastplorer.info',
-                explorerAddress: 'https://blastscan.io/address/',
-                explorerTx: 'https://blastscan.io/tx/'
-            }
-        };
+this.chains = {
+    eth: {
+        name: 'Ethereum',
+        native: 'ETH',
+        provider: 'ethplorer',
+        baseUrl: 'https://api.ethplorer.io',
+        explorerAddress: 'https://etherscan.io/address/',
+        explorerTx: 'https://etherscan.io/tx/'
+    },
+    bnb: {
+        name: 'BNB Chain',
+        native: 'BNB',
+        provider: 'ethplorer',
+        baseUrl: 'https://api.binplorer.com',
+        explorerAddress: 'https://bscscan.com/address/',
+        explorerTx: 'https://bscscan.com/tx/'
+    },
+    polygon: {
+        name: 'Polygon',
+        native: 'POL',
+        provider: 'etherscan',
+        chainId: '137',
+        explorerAddress: 'https://polygonscan.com/address/',
+        explorerTx: 'https://polygonscan.com/tx/'
+    },
+    arbitrum: {
+        name: 'Arbitrum One',
+        native: 'ETH',
+        provider: 'etherscan',
+        chainId: '42161',
+        explorerAddress: 'https://arbiscan.io/address/',
+        explorerTx: 'https://arbiscan.io/tx/'
+    },
+    optimism: {
+        name: 'Optimism',
+        native: 'ETH',
+        provider: 'etherscan',
+        chainId: '10',
+        explorerAddress: 'https://optimistic.etherscan.io/address/',
+        explorerTx: 'https://optimistic.etherscan.io/tx/'
+    },
+    base: {
+        name: 'Base',
+        native: 'ETH',
+        provider: 'etherscan',
+        chainId: '8453',
+        explorerAddress: 'https://basescan.org/address/',
+        explorerTx: 'https://basescan.org/tx/'
+    },
+    avalanche: {
+        name: 'Avalanche C-Chain',
+        native: 'AVAX',
+        provider: 'etherscan',
+        chainId: '43114',
+        explorerAddress: 'https://snowtrace.io/address/',
+        explorerTx: 'https://snowtrace.io/tx/'
+    },
+    linea: {
+        name: 'Linea',
+        native: 'ETH',
+        provider: 'ethplorer',
+        baseUrl: 'https://api.lineaplorer.build',
+        explorerAddress: 'https://lineascan.build/address/',
+        explorerTx: 'https://lineascan.build/tx/'
+    },
+    blast: {
+        name: 'Blast',
+        native: 'ETH',
+        provider: 'ethplorer',
+        baseUrl: 'https://api.blastplorer.info',
+        explorerAddress: 'https://blastscan.io/address/',
+        explorerTx: 'https://blastscan.io/tx/'
+    }
+};
 
         this.cacheElements();
         this.bindEvents();
@@ -8470,14 +8514,11 @@ riskFlags: document.getElementById('wallet-risk-flags')
         this.setLoading(`Scanning ${this.shortAddress(address)} on ${chain.name}...`);
 
         try {
-            const [info, history] = await Promise.all([
-                this.fetchJson(`${chain.baseUrl}/getAddressInfo/${address}?apiKey=${this.apiKey}&showETHTotals=true&showTxsCount=true`),
-                this.fetchJson(`${chain.baseUrl}/getAddressHistory/${address}?apiKey=${this.apiKey}&limit=30`).catch(() => ({ operations: [] }))
-            ]);
+const { info, history } = await this.fetchWalletByProvider(address, chain, this.currentChain);
 
-            if (info.error) {
-                throw new Error(info.error.message || 'Address info request failed');
-            }
+if (info.error) {
+    throw new Error(info.error.message || info.error || 'Address info request failed');
+}
 
             const parsed = this.parseAddressInfo(info, chain);
 
@@ -8518,7 +8559,32 @@ this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
 
         return response.json();
     }
+async fetchWalletByProvider(address, chain, chainKey) {
+    if (chain.provider === 'etherscan') {
+        const data = await this.fetchJson(`/api/etherscan-wallet?chain=${encodeURIComponent(chainKey)}&address=${encodeURIComponent(address)}`);
 
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        return {
+            info: data,
+            history: {
+                operations: Array.isArray(data.operations) ? data.operations : []
+            }
+        };
+    }
+
+    const [info, history] = await Promise.all([
+        this.fetchJson(`${chain.baseUrl}/getAddressInfo/${address}?apiKey=${this.apiKey}&showETHTotals=true&showTxsCount=true`),
+        this.fetchJson(`${chain.baseUrl}/getAddressHistory/${address}?apiKey=${this.apiKey}&limit=30`).catch(() => ({ operations: [] }))
+    ]);
+
+    return {
+        info,
+        history
+    };
+}
     parseAddressInfo(data, chain) {
         const assets = [];
         let totalUsd = 0;
@@ -8550,8 +8616,9 @@ this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
                 const token = item.tokenInfo || {};
                 const decimals = Number(token.decimals || 0);
                 const divisor = decimals > 0 ? Math.pow(10, decimals) : 1;
-                const rawBalance = Number(item.rawBalance ?? item.balance ?? 0);
-                const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || rawBalance || 0);
+const rawBalanceValue = item.rawBalance ?? item.balance ?? 0;
+const rawBalance = Number(rawBalanceValue);
+const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || rawBalance || 0);
 
                 const price = token.price?.rate ? Number(token.price.rate) : 0;
                 const value = balance * price;
