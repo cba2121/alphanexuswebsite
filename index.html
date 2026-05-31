@@ -653,55 +653,223 @@
             </div>
         </section>
 
-        <section id="liquidations" class="page">
-            <h2>Liquidation Tracker</h2>
-            <p class="section-description">Live forced liquidations on Binance Futures — real-time stream</p>
+<section id="liquidations" class="page">
+    <h2>Liquidation Tracker</h2>
+    <p class="section-description">
+        Real-time forced liquidation stream, long/short pressure, whale liquidation alerts and symbol-level liquidation heat.
+    </p>
 
-            <div class="liq-summary">
-                <div class="liq-stat-card">
-                    <div class="liq-stat-label">Total Liquidated (session)</div>
-                    <div class="liq-stat-value" id="liq-total">$0</div>
-                </div>
-                <div class="liq-stat-card">
-                    <div class="liq-stat-label">Longs Liquidated</div>
-                    <div class="liq-stat-value liq-long" id="liq-longs">$0</div>
-                </div>
-                <div class="liq-stat-card">
-                    <div class="liq-stat-label">Shorts Liquidated</div>
-                    <div class="liq-stat-value liq-short" id="liq-shorts">$0</div>
-                </div>
-                <div class="liq-stat-card">
-                    <div class="liq-stat-label">Connection</div>
-                    <div class="liq-stat-value" id="liq-status"><span class="liq-dot"></span> Connecting...</div>
-                </div>
+    <div class="liq-control-panel">
+        <div class="liq-control-grid">
+            <div class="screener-filter">
+                <label>Stream Source</label>
+<select id="liq-exchange">
+    <option value="binance" selected>Binance Futures — All Market</option>
+    <option value="bybit">Bybit Linear Perps</option>
+</select>
             </div>
 
-            <div class="defi-panel">
-                <div class="panel-header">
-                    <h3>Live Liquidation Feed</h3>
-                    <span style="font-size:0.72rem;color:var(--text-muted)">Newest first · since you opened this page</span>
-                </div>
-                <div class="panel-body defi-table-body" style="max-height:560px;overflow-y:auto;">
-                    <table class="defi-table" id="liq-table">
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Symbol</th>
-                                <th>Side</th>
-                                <th>Price</th>
-                                <th>Quantity</th>
-                                <th>Value</th>
-                            </tr>
-                        </thead>
-                        <tbody id="liq-tbody">
-                            <tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
-                                Waiting for liquidations... (large ones appear here as they happen)
-                            </td></tr>
-                        </tbody>
-                    </table>
+            <div class="screener-filter">
+                <label>Symbol Group</label>
+                <select id="liq-symbol-group">
+                    <option value="majors">Majors</option>
+                    <option value="top" selected>Top Perps</option>
+                    <option value="alts">Altcoins</option>
+                    <option value="meme">Meme / High Beta</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Min Value</label>
+                <select id="liq-min-value">
+                    <option value="0" selected>All</option>
+                    <option value="10000">$10K+</option>
+                    <option value="50000">$50K+</option>
+                    <option value="100000">$100K+</option>
+                    <option value="250000">$250K+</option>
+                    <option value="500000">$500K+</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Side</label>
+                <select id="liq-side-filter">
+                    <option value="all">All Sides</option>
+                    <option value="LONG">Long Liquidations</option>
+                    <option value="SHORT">Short Liquidations</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Search Symbol</label>
+                <input type="text" id="liq-search" placeholder="BTC, ETH, SOL...">
+            </div>
+
+            <div class="screener-filter">
+                <label>Whale Threshold</label>
+                <select id="liq-whale-threshold">
+                    <option value="100000">$100K+</option>
+                    <option value="250000" selected>$250K+</option>
+                    <option value="500000">$500K+</option>
+                    <option value="1000000">$1M+</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="liq-action-row">
+            <div>
+                <span id="liq-stream-note">Waiting for live liquidation stream...</span>
+                <small id="liq-last-update">Last Update: --</small>
+            </div>
+
+            <div class="liq-actions">
+                <button id="liq-start-btn" class="refresh-btn">▶ Live</button>
+                <button id="liq-pause-btn" class="refresh-btn">⏸ Pause</button>
+                <button id="liq-reconnect-btn" class="refresh-btn">↻ Reconnect</button>
+                <button id="liq-reset-btn" class="refresh-btn">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="liq-summary upgraded">
+        <div class="liq-stat-card hero">
+            <div class="liq-stat-label">Total Liquidated</div>
+            <div class="liq-stat-value" id="liq-total">$0</div>
+            <small>Current browser session</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Longs Liquidated</div>
+            <div class="liq-stat-value liq-long" id="liq-longs">$0</div>
+            <small id="liq-long-share">Share: --</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Shorts Liquidated</div>
+            <div class="liq-stat-value liq-short" id="liq-shorts">$0</div>
+            <small id="liq-short-share">Share: --</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Net Pressure</div>
+            <div class="liq-stat-value" id="liq-pressure">Neutral</div>
+            <small id="liq-pressure-note">No pressure yet</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Largest Liquidation</div>
+            <div class="liq-stat-value" id="liq-largest">$0</div>
+            <small id="liq-largest-symbol">--</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Whale Liquidations</div>
+            <div class="liq-stat-value" id="liq-whales">0</div>
+            <small id="liq-whale-note">Above selected threshold</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Liq / Minute</div>
+            <div class="liq-stat-value" id="liq-rate">0</div>
+            <small>Filtered events</small>
+        </div>
+
+        <div class="liq-stat-card">
+            <div class="liq-stat-label">Connection</div>
+            <div class="liq-stat-value" id="liq-status"><span class="liq-dot"></span> Idle</div>
+            <small id="liq-symbol-count">Symbols: --</small>
+        </div>
+    </div>
+
+    <div class="liq-pressure-panel">
+        <div class="liq-pressure-header">
+            <span>Long vs Short Liquidation Pressure</span>
+            <strong id="liq-pressure-ratio">--</strong>
+        </div>
+
+        <div class="liq-pressure-bar">
+            <span id="liq-long-bar" class="liq-long-bar" style="width:50%"></span>
+            <span id="liq-short-bar" class="liq-short-bar" style="width:50%"></span>
+        </div>
+
+        <div class="liq-pressure-labels">
+            <span>Longs liquidated</span>
+            <span>Shorts liquidated</span>
+        </div>
+    </div>
+
+    <div class="liq-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📈 Cumulative Liquidations</h3>
+                <span class="liq-mini-note">Longs vs Shorts during session</span>
+            </div>
+
+            <div class="panel-body liq-chart-body">
+                <canvas id="liq-cumulative-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🔥 Top Liquidated Symbols</h3>
+                <span class="liq-mini-note">By filtered liquidation value</span>
+            </div>
+
+            <div class="panel-body">
+                <div id="liq-symbol-leaderboard" class="liq-symbol-leaderboard">
+                    <div class="liq-empty-note">Leaderboard will update when liquidations arrive.</div>
                 </div>
             </div>
-        </section>
+        </div>
+    </div>
+
+    <div class="liq-insights-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 Liquidation Insights</h3>
+            </div>
+
+            <div class="panel-body">
+                <div id="liq-insights" class="liq-insights">
+                    <div class="liq-empty-note">Live insights will appear after the first liquidation event.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>💥 Live Liquidation Feed</h3>
+            <span class="liq-mini-note">Newest first · filtered by your settings</span>
+        </div>
+
+        <div class="panel-body defi-table-body liq-table-body">
+            <table class="defi-table liq-table" id="liq-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Symbol</th>
+                        <th>Side</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Value</th>
+                        <th>Share</th>
+                        <th>Severity</th>
+                    </tr>
+                </thead>
+
+                <tbody id="liq-tbody">
+                    <tr>
+                        <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                            Waiting for liquidations. Large events will appear here in real time.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
 
         <section id="correlation" class="page">
             <h2>Correlation Matrix</h2>
