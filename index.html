@@ -61,8 +61,10 @@
                 <div class="sidebar-group-label">Markets</div>
                 <button class="sidebar-link active" data-section="market-data">📊 <span>Market Overview</span></button>
                 <button class="sidebar-link" data-section="market-heatmap">🔥 <span>Heatmap</span></button>
+                <button class="sidebar-link" data-section="advanced-chart">📉 <span>Advanced Chart</span></button>
                 <button class="sidebar-link" data-section="screener">🔍 <span>Screener</span></button>
                 <button class="sidebar-link" data-section="watchlist">⭐ <span>Watchlist</span></button>
+                <button class="sidebar-link" data-section="orderbook">📖 <span>Order Book</span></button>
 
                 <div class="sidebar-group-label">Sentiment</div>
                 <button class="sidebar-link" data-section="altcoin-season">🚀 <span>Alt Season</span></button>
@@ -84,6 +86,8 @@
                 <div class="sidebar-group-label">DeFi</div>
                 <button class="sidebar-link" data-section="defi-tracker">💧 <span>DeFi Tracker</span></button>
                 <button class="sidebar-link" data-section="yield-tracker">🌾 <span>Yield Tracker</span></button>
+                <button class="sidebar-link" data-section="fees-revenue">💰 <span>Fees &amp; Revenue</span></button>
+                <button class="sidebar-link" data-section="stablecoins">🪙 <span>Stablecoins</span></button>
 
                 <div class="sidebar-group-label">More</div>
                 <button class="sidebar-link" data-section="crypto-news">📰 <span>News</span></button>
@@ -1655,6 +1659,30 @@
                 </div>
             </div>
 
+            <!-- Crypto Market Cap & Dominance -->
+            <div class="defi-panel full-width" style="margin-top: 1.5rem;">
+                <div class="panel-header">
+                    <h3>📊 Crypto Market Cap &amp; Dominance</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">Total market cap, BTC dominance, and altcoin cap (ex-BTC)</span>
+                </div>
+                <div class="panel-body">
+                    <div class="macro-charts-grid">
+                        <div>
+                            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;font-weight:600">Total Market Cap</div>
+                            <div id="tv-total-mcap" style="height:300px;width:100%"></div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;font-weight:600">BTC Dominance</div>
+                            <div id="tv-btc-dom" style="height:300px;width:100%"></div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem;font-weight:600">Altcoin Market Cap (ex-BTC)</div>
+                            <div id="tv-total2" style="height:300px;width:100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Economic Calendar -->
             <div class="defi-panel full-width" style="margin-top: 1.5rem;">
                 <div class="panel-header">
@@ -1680,6 +1708,118 @@
                 </div>
             </div>
         </section>
+
+        <section id="advanced-chart" class="page">
+            <h2>Advanced Chart</h2>
+            <p class="section-description">Full technical analysis — pick any coin, add indicators (RSI, MACD, EMA...)</p>
+            <div class="adv-chart-controls">
+                <input type="text" id="adv-symbol-input" placeholder="Type symbol e.g. BTCUSDT, ETHUSDT, SOLUSDT">
+                <button id="adv-symbol-btn" class="screener-btn-apply">Load</button>
+                <div class="adv-quick-symbols">
+                    <button data-sym="BINANCE:BTCUSDT">BTC</button>
+                    <button data-sym="BINANCE:ETHUSDT">ETH</button>
+                    <button data-sym="BINANCE:SOLUSDT">SOL</button>
+                    <button data-sym="BINANCE:BNBUSDT">BNB</button>
+                    <button data-sym="BINANCE:XRPUSDT">XRP</button>
+                </div>
+            </div>
+            <div class="defi-panel">
+                <div class="panel-body" style="height:600px;padding:0;">
+                    <div id="tv-advanced-chart" style="height:100%;width:100%"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="orderbook" class="page">
+            <h2>Order Book Depth</h2>
+            <p class="section-description">Live bid/ask liquidity for a symbol — see where the big walls are</p>
+            <div class="adv-chart-controls">
+                <div class="adv-quick-symbols" id="ob-symbols">
+                    <button data-sym="BTCUSDT" class="active">BTC</button>
+                    <button data-sym="ETHUSDT">ETH</button>
+                    <button data-sym="SOLUSDT">SOL</button>
+                    <button data-sym="BNBUSDT">BNB</button>
+                    <button data-sym="XRPUSDT">XRP</button>
+                    <button data-sym="DOGEUSDT">DOGE</button>
+                </div>
+                <button id="ob-refresh" class="refresh-btn">🔄</button>
+            </div>
+            <div class="ob-stats">
+                <div class="ob-stat"><span class="ob-stat-label">Mid Price</span><span class="ob-stat-value" id="ob-mid">--</span></div>
+                <div class="ob-stat"><span class="ob-stat-label">Spread</span><span class="ob-stat-value" id="ob-spread">--</span></div>
+                <div class="ob-stat"><span class="ob-stat-label">Bid Volume (top 20)</span><span class="ob-stat-value ob-bid" id="ob-bid-vol">--</span></div>
+                <div class="ob-stat"><span class="ob-stat-label">Ask Volume (top 20)</span><span class="ob-stat-value ob-ask" id="ob-ask-vol">--</span></div>
+            </div>
+            <div class="ob-grid">
+                <div class="defi-panel">
+                    <div class="panel-header"><h3 style="color:var(--green)">Bids (Buy)</h3></div>
+                    <div class="panel-body" id="ob-bids" style="padding:0.5rem"></div>
+                </div>
+                <div class="defi-panel">
+                    <div class="panel-header"><h3 style="color:var(--red)">Asks (Sell)</h3></div>
+                    <div class="panel-body" id="ob-asks" style="padding:0.5rem"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="fees-revenue" class="page">
+            <h2>Fees &amp; Revenue</h2>
+            <p class="section-description">Which protocols actually make money — daily fees and revenue (DeFiLlama)</p>
+            <div class="screener-result-info" id="fees-info"></div>
+            <div class="defi-panel">
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table" id="fees-table">
+                        <thead>
+                            <tr>
+                                <th>#</th><th>Protocol</th><th>Category</th>
+                                <th>24h Fees</th><th>24h Revenue</th><th>7d Fees</th><th>30d Fees</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fees-tbody">
+                            <tr><td colspan="7" class="text-center"><div class="loading-spinner"></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="defi-refresh-row">
+                <span id="fees-update" style="font-size:0.75rem;color:var(--text-muted)"></span>
+            </div>
+        </section>
+
+        <section id="stablecoins" class="page">
+            <h2>Stablecoin Dashboard</h2>
+            <p class="section-description">Stablecoin market breakdown, dominance, and peg status (DeFiLlama)</p>
+            <div class="defi-summary" style="grid-template-columns:repeat(3,1fr)">
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Total Stablecoin Mcap</div>
+                    <div class="defi-stat-value" id="stable-total">$--</div>
+                    <div class="defi-stat-change" id="stable-count">-- coins</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Dominant Stablecoin</div>
+                    <div class="defi-stat-value" id="stable-leader">--</div>
+                    <div class="defi-stat-change" id="stable-leader-share">--</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Off-Peg Alerts</div>
+                    <div class="defi-stat-value" id="stable-offpeg">--</div>
+                    <div class="defi-stat-change">deviation &gt; 1%</div>
+                </div>
+            </div>
+            <div class="defi-panel" style="margin-top:1.5rem">
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table" id="stable-table">
+                        <thead>
+                            <tr><th>#</th><th>Stablecoin</th><th>Price</th><th>Market Cap</th><th>Dominance</th><th>Peg Type</th></tr>
+                        </thead>
+                        <tbody id="stable-tbody">
+                            <tr><td colspan="6" class="text-center"><div class="loading-spinner"></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
     </main>
     </div>
 
