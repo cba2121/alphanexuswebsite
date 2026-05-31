@@ -5112,3 +5112,449 @@ body > footer { display: none; }
         grid-template-columns: 1fr;
     }
 }
+/* =====================================================
+   LIQUIDATION TRACKER UPGRADE
+   ===================================================== */
+
+.liq-control-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.liq-control-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.875rem;
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.liq-action-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.875rem 1.25rem;
+    background: var(--bg-panel);
+}
+
+.liq-action-row span {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.liq-action-row small {
+    display: block;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+}
+
+.liq-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.liq-summary.upgraded {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.liq-stat-card.hero {
+    background:
+        radial-gradient(circle at top right, rgba(240,185,11,0.13), transparent 42%),
+        var(--bg-surface);
+}
+
+.liq-stat-card small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+}
+
+.liq-stat-value.liq-long-soft {
+    color: #5fd39a;
+}
+
+.liq-stat-value.liq-short-soft {
+    color: #f0826b;
+}
+
+.liq-stat-value.liq-neutral {
+    color: var(--yellow);
+}
+
+.liq-pressure-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.liq-pressure-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    margin-bottom: 0.75rem;
+}
+
+.liq-pressure-header strong {
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liq-pressure-bar {
+    display: flex;
+    height: 12px;
+    overflow: hidden;
+    background: var(--bg-panel);
+    border-radius: 999px;
+    border: 1px solid var(--border-light);
+}
+
+.liq-pressure-bar span {
+    display: block;
+    height: 100%;
+    transition: width 0.35s ease;
+}
+
+.liq-long-bar {
+    background: var(--green);
+}
+
+.liq-short-bar {
+    background: var(--red);
+}
+
+.liq-pressure-labels {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    margin-top: 0.55rem;
+}
+
+.liq-analytics-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+
+.liq-chart-body {
+    height: 320px;
+    padding: 1rem;
+}
+
+.liq-symbol-leaderboard {
+    display: flex;
+    flex-direction: column;
+}
+
+.liq-leader-row {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.liq-leader-row:last-child {
+    border-bottom: none;
+}
+
+.liq-leader-rank {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--bg-panel);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.liq-leader-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.liq-leader-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.45rem;
+}
+
+.liq-leader-top strong {
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liq-leader-top span {
+    color: var(--yellow);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+}
+
+.liq-leader-bar {
+    height: 6px;
+    background: var(--bg-panel);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.liq-leader-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--yellow);
+}
+
+.liq-leader-meta {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    margin-top: 0.35rem;
+}
+
+.liq-insights-grid {
+    margin-bottom: 1.5rem;
+}
+
+.liq-insights {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border-light);
+}
+
+.liq-insight-card {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: var(--bg-surface);
+}
+
+.liq-insight-icon {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    background: var(--bg-panel);
+    flex-shrink: 0;
+}
+
+.liq-insight-card strong {
+    display: block;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    margin-bottom: 0.25rem;
+}
+
+.liq-insight-card p {
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    line-height: 1.45;
+}
+
+.liq-empty-note {
+    color: var(--text-muted);
+    padding: 1rem;
+    font-size: 0.85rem;
+}
+
+.liq-mini-note {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+}
+
+.liq-table-body {
+    max-height: 620px;
+    overflow-y: auto;
+}
+
+.liq-table th,
+.liq-table td {
+    white-space: nowrap;
+}
+
+.liq-mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liq-muted {
+    color: var(--text-muted);
+}
+
+.liq-value {
+    color: var(--text-primary);
+    font-weight: 800;
+}
+
+.liq-symbol-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.liq-symbol-cell strong {
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liq-symbol-cell span {
+    color: var(--text-muted);
+    font-size: 0.7rem;
+}
+
+.liq-side-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liq-long-text {
+    color: var(--green);
+    background: var(--green-dim);
+}
+
+.liq-short-text {
+    color: var(--red);
+    background: var(--red-dim);
+}
+
+.liq-share-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.liq-share-bar {
+    width: 70px;
+    height: 6px;
+    background: var(--bg-panel);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.liq-share-bar span {
+    display: block;
+    height: 100%;
+    background: var(--yellow);
+    border-radius: 999px;
+}
+
+.liq-share-cell small {
+    min-width: 42px;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liq-severity {
+    display: inline-flex;
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.liq-sev-extreme {
+    color: #000;
+    background: var(--yellow);
+}
+
+.liq-sev-whale {
+    color: #fff;
+    background: var(--red);
+}
+
+.liq-sev-high {
+    color: var(--red);
+    background: var(--red-dim);
+}
+
+.liq-sev-mid {
+    color: var(--yellow);
+    background: var(--yellow-dim);
+}
+
+.liq-sev-low {
+    color: var(--text-secondary);
+    background: var(--bg-panel);
+}
+
+#liq-start-btn,
+#liq-pause-btn,
+#liq-reconnect-btn,
+#liq-reset-btn {
+    white-space: nowrap;
+}
+
+@media (max-width: 1200px) {
+    .liq-control-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .liq-summary.upgraded {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .liq-analytics-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .liq-insights {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .liq-control-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .liq-action-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .liq-actions {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .liq-summary.upgraded {
+        grid-template-columns: 1fr;
+    }
+
+    .liq-insights {
+        grid-template-columns: 1fr;
+    }
+
+    .liq-pressure-header,
+    .liq-pressure-labels {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+}
