@@ -5148,6 +5148,316 @@ async function convertCrypto() {
     }
 }
 // ============================================
+// ADVANCED CHART (TradingView Advanced widget)
+// ============================================
+class AdvancedChart {
+    constructor() {
+        this.currentSymbol = 'BINANCE:BTCUSDT';
+        this.loaded = false;
+        this.observeSection();
+        this.bindControls();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('advanced-chart');
+            if (sec && sec.classList.contains('active') && !this.loaded) this.renderChart();
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'advanced-chart') l.addEventListener('click', () => setTimeout(check, 120));
+        });
+        setTimeout(check, 500);
+    }
+
+    bindControls() {
+        const input = document.getElementById('adv-symbol-input');
+        const btn = document.getElementById('adv-symbol-btn');
+        btn?.addEventListener('click', () => {
+            let s = input.value.trim().toUpperCase();
+            if (!s) return;
+            if (!s.includes(':')) s = 'BINANCE:' + s;
+            this.currentSymbol = s;
+            this.loaded = false;
+            this.renderChart();
+        });
+        input?.addEventListener('keypress', (e) => { if (e.key === 'Enter') btn.click(); });
+
+        document.querySelectorAll('#advanced-chart .adv-quick-symbols button').forEach(b => {
+            b.addEventListener('click', () => {
+                this.currentSymbol = b.dataset.sym;
+                this.loaded = false;
+                this.renderChart();
+            });
+        });
+    }
+
+    renderChart() {
+        const container = document.getElementById('tv-advanced-chart');
+        if (!container || typeof TradingView === 'undefined') return;
+        this.loaded = true;
+        container.innerHTML = '';
+        new TradingView.widget({
+            "autosize": true,
+            "symbol": this.currentSymbol,
+            "interval": "240",
+            "timezone": "Etc/UTC",
+            "theme": "dark",
+            "style": "1",
+            "locale": "en",
+            "enable_publishing": false,
+            "backgroundColor": "#161A1E",
+            "gridColor": "#2B3139",
+            "allow_symbol_change": true,
+            "hide_side_toolbar": false,
+            "studies": ["RSI@tv-basicstudies", "MASimple@tv-basicstudies"],
+            "container_id": "tv-advanced-chart"
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('advanced-chart')) window.advancedChart = new AdvancedChart();
+});
+
+// ============================================
+// ORDER BOOK DEPTH (Binance depth endpoint)
+// ============================================
+class OrderBook {
+    constructor() {
+        this.symbol = 'BTCUSDT';
+        this.refreshInterval = null;
+        this.observeSection();
+        this.bindControls();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('orderbook');
+            if (sec && sec.classList.contains('active')) {
+                this.load();
+                if (!this.refreshInterval) this.refreshInterval = setInterval(() => {
+                    const s = document.getElementById('orderbook');
+                    if (s && s.classList.contains('active')) this.load();
+                }, 5000);
+            }
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'orderbook') l.addEventListener('click', () => setTimeout(check, 120));
+        });
+        setTimeout(check, 500);
+    }
+
+    bindControls() {
+        document.querySelectorAll('#ob-symbols button').forEach(b => {
+            b.addEventListener('click', () => {
+                document.querySelectorAll('#ob-symbols button').forEach(x => x.classList.remove('active'));
+                b.classList.add('active');
+                this.symbol = b.dataset.sym;
+                this.load();
+            });
+        });
+        document.getElementById('ob-refresh')?.addEventListener('click', () => this.load());
+    }
+
+    async load() {
+        try {
+            const data = await fetch(`https://api.binance.com/api/v3/depth?symbol=${this.symbol}&limit=20`).then(r => r.json());
+            if (!data.bids || !data.asks) return;
+            this.render(data);
+        } catch (e) {
+            console.error('OrderBook error:', e);
+        }
+    }
+
+    render(data) {
+        const bids = data.bids.map(b => ({ price: parseFloat(b[0]), qty: parseFloat(b[1]) }));
+        const asks = data.asks.map(a => ({ price: parseFloat(a[0]), qty: parseFloat(a[1]) }));
+
+        const bestBid = bids[0]?.price || 0;
+        const bestAsk = asks[0]?.price || 0;
+        const mid = (bestBid + bestAsk) / 2;
+        const spread = bestAsk - bestBid;
+        const spreadPct = mid ? (spread / mid * 100) : 0;
+
+        const bidVol = bids.reduce((s, b) => s + b.qty, 0);
+        const askVol = asks.reduce((s, a) => s + a.qty, 0);
+
+        const fmtP = (p) => p >= 1 ? p.toLocaleString(undefined, {maximumFractionDigits: 2}) : p.toLocaleString(undefined, {maximumFractionDigits: 6});
+        document.getElementById('ob-mid').textContent = '$' + fmtP(mid);
+        document.getElementById('ob-spread').textContent = '$' + fmtP(spread) + ` (${spreadPct.toFixed(3)}%)`;
+        document.getElementById('ob-bid-vol').textContent = bidVol.toLocaleString(undefined, {maximumFractionDigits: 2});
+        document.getElementById('ob-ask-vol').textContent = askVol.toLocaleString(undefined, {maximumFractionDigits: 2});
+
+        const maxQty = Math.max(...bids.map(b => b.qty), ...asks.map(a => a.qty));
+
+        const bidsEl = document.getElementById('ob-bids');
+        const asksEl = document.getElementById('ob-asks');
+        if (bidsEl) bidsEl.innerHTML = bids.map(b => `
+            <div class="ob-row">
+                <div class="ob-row-fill" style="width:${(b.qty/maxQty*100).toFixed(1)}%"></div>
+                <span class="ob-price-bid">$${fmtP(b.price)}</span>
+                <span class="ob-amt">${b.qty.toLocaleString(undefined,{maximumFractionDigits:3})}</span>
+            </div>`).join('');
+        if (asksEl) asksEl.innerHTML = asks.map(a => `
+            <div class="ob-row">
+                <div class="ob-row-fill" style="width:${(a.qty/maxQty*100).toFixed(1)}%"></div>
+                <span class="ob-price-ask">$${fmtP(a.price)}</span>
+                <span class="ob-amt">${a.qty.toLocaleString(undefined,{maximumFractionDigits:3})}</span>
+            </div>`).join('');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('orderbook')) window.orderBook = new OrderBook();
+});
+
+// ============================================
+// FEES & REVENUE (DeFiLlama /overview/fees)
+// ============================================
+class FeesRevenue {
+    constructor() { this.init(); }
+
+    async init() { await this.load(); }
+
+    async load() {
+        try {
+            const [feesRes, revRes] = await Promise.all([
+                fetch('https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true').then(r => r.json()),
+                fetch('https://api.llama.fi/overview/fees?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true&dataType=dailyRevenue').then(r => r.json()).catch(() => null)
+            ]);
+
+            const revMap = {};
+            if (revRes && Array.isArray(revRes.protocols)) {
+                revRes.protocols.forEach(p => { revMap[p.name] = p.total24h || 0; });
+            }
+
+            const protocols = (feesRes.protocols || [])
+                .filter(p => p.total24h > 0)
+                .map(p => ({
+                    name: p.name, category: p.category || '—',
+                    fees24h: p.total24h || 0,
+                    rev24h: revMap[p.name] != null ? revMap[p.name] : null,
+                    fees7d: p.total7d || 0,
+                    fees30d: p.total30d || 0
+                }))
+                .sort((a, b) => b.fees24h - a.fees24h)
+                .slice(0, 50);
+
+            this.render(protocols);
+        } catch (e) {
+            console.error('FeesRevenue error:', e);
+            const tbody = document.getElementById('fees-tbody');
+            if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding:2rem;color:var(--text-secondary)">Failed to load. <button onclick="window.feesRevenue?.load()" style="background:transparent;border:1px solid var(--border);color:var(--text-secondary);padding:0.25rem 0.75rem;border-radius:4px;cursor:pointer">Retry</button></td></tr>`;
+        }
+    }
+
+    fmt(v) {
+        if (v == null) return '—';
+        if (v >= 1e9) return '$' + (v/1e9).toFixed(2) + 'B';
+        if (v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+        if (v >= 1e3) return '$' + (v/1e3).toFixed(1) + 'K';
+        return '$' + v.toFixed(0);
+    }
+
+    render(protocols) {
+        const tbody = document.getElementById('fees-tbody');
+        if (!tbody) return;
+        const info = document.getElementById('fees-info');
+        if (info) info.textContent = `Top ${protocols.length} protocols by 24h fees`;
+
+        tbody.innerHTML = protocols.map((p, i) => `
+            <tr>
+                <td style="color:var(--text-muted);font-family:'JetBrains Mono',monospace">${i+1}</td>
+                <td style="font-weight:600">${p.name}</td>
+                <td><span class="defi-category-badge">${p.category}</span></td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:600">${this.fmt(p.fees24h)}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--green)">${this.fmt(p.rev24h)}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${this.fmt(p.fees7d)}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${this.fmt(p.fees30d)}</td>
+            </tr>`).join('');
+
+        const upd = document.getElementById('fees-update');
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('fees-revenue')) window.feesRevenue = new FeesRevenue();
+});
+
+// ============================================
+// STABLECOINS DASHBOARD (DeFiLlama stablecoins)
+// ============================================
+class StablecoinDashboard {
+    constructor() { this.init(); }
+
+    async init() { await this.load(); }
+
+    async load() {
+        try {
+            const data = await fetch('https://stablecoins.llama.fi/stablecoins?includePrices=true').then(r => r.json());
+            const list = (data.peggedAssets || [])
+                .map(s => ({
+                    name: s.name, symbol: s.symbol,
+                    mcap: s.circulating?.peggedUSD || 0,
+                    price: s.price || null,
+                    pegType: (s.pegType || 'peggedUSD').replace('pegged', '')
+                }))
+                .filter(s => s.mcap > 0)
+                .sort((a, b) => b.mcap - a.mcap);
+
+            const total = list.reduce((sum, s) => sum + s.mcap, 0);
+            this.render(list, total);
+        } catch (e) {
+            console.error('Stablecoin error:', e);
+            const tbody = document.getElementById('stable-tbody');
+            if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">Failed to load. <button onclick="window.stablecoinDashboard?.load()" style="background:transparent;border:1px solid var(--border);color:var(--text-secondary);padding:0.25rem 0.75rem;border-radius:4px;cursor:pointer">Retry</button></td></tr>`;
+        }
+    }
+
+    fmt(v) {
+        if (v >= 1e9) return '$' + (v/1e9).toFixed(2) + 'B';
+        if (v >= 1e6) return '$' + (v/1e6).toFixed(2) + 'M';
+        return '$' + (v/1e3).toFixed(0) + 'K';
+    }
+
+    render(list, total) {
+        document.getElementById('stable-total').textContent = this.fmt(total);
+        document.getElementById('stable-count').textContent = `${list.length} coins`;
+        if (list[0]) {
+            document.getElementById('stable-leader').textContent = list[0].symbol;
+            document.getElementById('stable-leader-share').textContent = (list[0].mcap / total * 100).toFixed(1) + '% dominance';
+        }
+        const offPeg = list.filter(s => s.price != null && Math.abs(s.price - 1) > 0.01);
+        document.getElementById('stable-offpeg').textContent = offPeg.length;
+
+        const tbody = document.getElementById('stable-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = list.slice(0, 30).map((s, i) => {
+            const dom = (s.mcap / total * 100).toFixed(2);
+            let priceStr = '—', priceColor = 'var(--text-secondary)';
+            if (s.price != null) {
+                priceStr = '$' + s.price.toFixed(4);
+                priceColor = Math.abs(s.price - 1) > 0.01 ? 'var(--red)' : 'var(--green)';
+            }
+            return `
+            <tr>
+                <td style="color:var(--text-muted);font-family:'JetBrains Mono',monospace">${i+1}</td>
+                <td><span style="font-weight:600">${s.symbol}</span> <span class="coin-cell-sym">${s.name}</span></td>
+                <td style="font-family:'JetBrains Mono',monospace;color:${priceColor}">${priceStr}</td>
+                <td style="font-family:'JetBrains Mono',monospace;font-weight:600">${this.fmt(s.mcap)}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${dom}%</td>
+                <td><span class="yield-chain-badge">${s.pegType}</span></td>
+            </tr>`;
+        }).join('');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('stablecoins')) window.stablecoinDashboard = new StablecoinDashboard();
+});
+
+// ============================================
 // MACRO CALENDAR & CHARTS (TradingView)
 // ============================================
 class MacroCalendar {
@@ -5216,6 +5526,33 @@ loadWidgets() {
                 "container_id": "tv-us10y-chart"
             });
         }
+
+        // Crypto Market Cap & Dominance grafikleri (CRYPTOCAP)
+        const cryptoCaps = [
+            { id: 'tv-total-mcap', symbol: 'CRYPTOCAP:TOTAL' },
+            { id: 'tv-btc-dom',    symbol: 'CRYPTOCAP:BTC.D' },
+            { id: 'tv-total2',     symbol: 'CRYPTOCAP:TOTAL2' }
+        ];
+        cryptoCaps.forEach(c => {
+            if (document.getElementById(c.id) && typeof TradingView !== 'undefined') {
+                new TradingView.widget({
+                    "autosize": true,
+                    "symbol": c.symbol,
+                    "interval": "D",
+                    "timezone": "Etc/UTC",
+                    "theme": "dark",
+                    "style": "3",
+                    "locale": "en",
+                    "enable_publishing": false,
+                    "backgroundColor": "#161A1E",
+                    "gridColor": "#2B3139",
+                    "hide_top_toolbar": true,
+                    "hide_legend": false,
+                    "save_image": false,
+                    "container_id": c.id
+                });
+            }
+        });
     }
 }
 
