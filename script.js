@@ -3333,205 +3333,1115 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================
-// LIQUIDATION TRACKER (Bybit WebSocket V5)
+// LIQUIDATION TRACKER — UPGRADED REAL-TIME DASHBOARD
 // ============================================
 class LiquidationTracker {
     constructor() {
         this.ws = null;
+        this.started = false;
+        this.paused = false;
+        this.pingInterval = null;
+        this.reconnectTimer = null;
+        this.renderTimer = null;
+
         this.liquidations = [];
         this.totalLong = 0;
         this.totalShort = 0;
-        this.started = false;
-        this.pingInterval = null;
+        this.whaleCount = 0;
+        this.largest = null;
+        this.startedAt = Date.now();
+        this.timeline = [];
 
-        // ÇÖZÜM: Bybit'in garip isimlendirme kuralına göre SHIB "SHIB1000USDT" olarak düzeltildi
-        this.symbols = [
-            'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 
-            'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
-            'LTCUSDT', 'BCHUSDT', 'TRXUSDT', 'NEARUSDT', 'WLDUSDT',
-            'TIAUSDT', 'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT',
-            'OPUSDT', 'ARBUSDT', 'FTMUSDT', 'GALAUSDT', '1000PEPEUSDT', 
-            'SHIB1000USDT', 'ORDIUSDT', 'RENDERUSDT', 'WIFUSDT', 'ONDOUSDT' 
-        ];
-        
-        this.connect(); 
+        this.symbolGroups = {
+            majors: [
+                'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+                'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'LTCUSDT'
+            ],
+            top: [
+                'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+                'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
+                'LTCUSDT', 'BCHUSDT', 'TRXUSDT', 'NEARUSDT', 'WLDUSDT',
+                'TIAUSDT', 'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT',
+                'OPUSDT', 'ARBUSDT', 'GALAUSDT', '1000PEPEUSDT',
+                'SHIB1000USDT', 'ORDIUSDT', 'RENDERUSDT', 'WIFUSDT', 'ONDOUSDT'
+            ],
+            alts: [
+                'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'AVAXUSDT',
+                'LINKUSDT', 'DOTUSDT', 'NEARUSDT', 'WLDUSDT', 'TIAUSDT',
+                'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT', 'OPUSDT',
+                'ARBUSDT', 'ORDIUSDT', 'RENDERUSDT', 'ONDOUSDT', 'JUPUSDT'
+            ],
+            meme: [
+                'DOGEUSDT', '1000PEPEUSDT', 'SHIB1000USDT', 'WIFUSDT',
+                'BONKUSDT', 'FLOKIUSDT', 'MEMEUSDT', 'PEOPLEUSDT',
+                'GALAUSDT', 'ORDIUSDT'
+            ]
+        };
+
+        this.cacheElements();
+        this.bindEvents();
+        this.observeSection();
+
         window.testLiquidation = () => this.simulateLiquidation();
     }
 
-    connect() {
-        if (this.started) return;
-        this.started = true;
-        this.setStatus('connecting');
-        
-        try {
-            this.ws = new WebSocket('wss://stream.bybit.com/v5/public/linear');
+    cacheElements() {
+        this.els = {
+            exchange: document.getElementById('liq-exchange'),
+            symbolGroup: document.getElementById('liq-symbol-group'),
+            minValue: document.getElementById('liq-min-value'),
+            sideFilter: document.getElementById('liq-side-filter'),
+            search: document.getElementById('liq-search'),
+            whaleThreshold: document.getElementById('liq-whale-threshold'),
 
-            this.ws.onopen = () => {
-                this.setStatus('live');
-                console.log('✅ [Bybit] Sunucuya bağlanıldı. Abonelikler başlatılıyor...');
-                
-                const chunkSize = 10;
-                for (let i = 0; i < this.symbols.length; i += chunkSize) {
-                    setTimeout(() => {
-                        if (this.ws.readyState === WebSocket.OPEN) {
-                            const chunk = this.symbols.slice(i, i + chunkSize);
-                            const args = chunk.map(sym => `allLiquidation.${sym}`);
-                            
-                            this.ws.send(JSON.stringify({
-                                req_id: `paket_${i/chunkSize + 1}`,
-                                op: 'subscribe',
-                                args: args
-                            }));
-                            console.log(`⏳ [Bybit] Paket gönderildi (${chunk.length} coin)...`);
-                        }
-                    }, (i / chunkSize) * 1000);
+            startBtn: document.getElementById('liq-start-btn'),
+            pauseBtn: document.getElementById('liq-pause-btn'),
+            reconnectBtn: document.getElementById('liq-reconnect-btn'),
+            resetBtn: document.getElementById('liq-reset-btn'),
+
+            streamNote: document.getElementById('liq-stream-note'),
+            lastUpdate: document.getElementById('liq-last-update'),
+            total: document.getElementById('liq-total'),
+            longs: document.getElementById('liq-longs'),
+            shorts: document.getElementById('liq-shorts'),
+            longShare: document.getElementById('liq-long-share'),
+            shortShare: document.getElementById('liq-short-share'),
+            pressure: document.getElementById('liq-pressure'),
+            pressureNote: document.getElementById('liq-pressure-note'),
+            pressureRatio: document.getElementById('liq-pressure-ratio'),
+            longBar: document.getElementById('liq-long-bar'),
+            shortBar: document.getElementById('liq-short-bar'),
+            largest: document.getElementById('liq-largest'),
+            largestSymbol: document.getElementById('liq-largest-symbol'),
+            whales: document.getElementById('liq-whales'),
+            whaleNote: document.getElementById('liq-whale-note'),
+            rate: document.getElementById('liq-rate'),
+            status: document.getElementById('liq-status'),
+            symbolCount: document.getElementById('liq-symbol-count'),
+
+            leaderboard: document.getElementById('liq-symbol-leaderboard'),
+            insights: document.getElementById('liq-insights'),
+            tbody: document.getElementById('liq-tbody'),
+            chart: document.getElementById('liq-cumulative-chart')
+        };
+
+        this.cumulativeChart = null;
+    }
+
+    bindEvents() {
+        this.els.startBtn?.addEventListener('click', () => this.connect());
+        this.els.pauseBtn?.addEventListener('click', () => this.togglePause());
+        this.els.reconnectBtn?.addEventListener('click', () => this.reconnect());
+        this.els.resetBtn?.addEventListener('click', () => this.resetSession());
+
+        this.els.exchange?.addEventListener('change', () => this.reconnect());
+        this.els.symbolGroup?.addEventListener('change', () => this.reconnect());
+        this.els.minValue?.addEventListener('change', () => this.render());
+        this.els.sideFilter?.addEventListener('change', () => this.render());
+        this.els.search?.addEventListener('input', () => this.render());
+        this.els.whaleThreshold?.addEventListener('change', () => {
+            this.recalculateWhales();
+            this.render();
+        });
+    }
+
+    observeSection() {
+        const check = () => {
+            const section = document.getElementById('liquidations');
+
+            if (section && section.classList.contains('active') && !this.started) {
+                this.connect();
+            }
+        };
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'liquidations') {
+                link.addEventListener('click', () => setTimeout(check, 120));
+            }
+        });
+
+        setTimeout(check, 300);
+    }
+
+async connect() {
+    if (this.started) return;
+
+    this.started = true;
+    this.paused = false;
+    this.setStatus('connecting');
+
+    const exchange = this.els.exchange?.value || 'binance';
+
+    if (exchange === 'binance') {
+        this.connectBinance();
+        return;
+    }
+
+    let symbols = [];
+
+    try {
+        symbols = await this.getSymbols();
+    } catch (error) {
+        console.warn('[Liquidations] Could not fetch live symbols, using fallback:', error);
+        symbols = this.getFallbackSymbols();
+    }
+
+    if (!symbols.length) {
+        this.setStatus('dead');
+        this.started = false;
+
+        if (this.els.streamNote) {
+            this.els.streamNote.textContent = 'No valid Bybit symbols found for this group.';
+        }
+
+        return;
+    }
+
+    if (this.els.symbolCount) {
+        this.els.symbolCount.textContent = `Symbols: ${symbols.length}`;
+    }
+
+    if (this.els.streamNote) {
+        this.els.streamNote.textContent = `Connecting to Bybit liquidation stream for ${symbols.length} active symbols...`;
+    }
+
+    try {
+        this.ws = new WebSocket('wss://stream.bybit.com/v5/public/linear');
+
+        this.ws.onopen = () => {
+            this.setStatus('live');
+
+            if (this.els.streamNote) {
+                this.els.streamNote.textContent = 'Bybit liquidation stream is active. Waiting for events...';
+            }
+
+            this.subscribeInChunks(symbols);
+
+            this.pingInterval = setInterval(() => {
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify({ op: 'ping' }));
                 }
+            }, 20000);
+        };
 
-                this.pingInterval = setInterval(() => {
-                    if (this.ws.readyState === WebSocket.OPEN) {
-                        this.ws.send(JSON.stringify({ op: 'ping' }));
-                    }
-                }, 20000);
-            };
-            
-            this.ws.onclose = () => { 
-                this.setStatus('dead'); 
-                clearInterval(this.pingInterval);
-                console.log('⚠️ [Bybit] Bağlantı koptu, 5 sn sonra yeniden bağlanılacak...');
-                setTimeout(() => { 
-                    this.started = false; 
-                    this.connect(); 
-                }, 5000); 
-            };
-            
-            this.ws.onerror = (err) => {
-                this.setStatus('dead');
-                clearInterval(this.pingInterval);
-            };
+        this.ws.onmessage = (event) => this.handleMessage(event);
 
-            this.ws.onmessage = (event) => {
-                try {
-                    const data = JSON.parse(event.data);
-                    
-                    if (data.op === 'pong') return;
+        this.ws.onerror = (error) => {
+            console.error('[Liquidations] Bybit WebSocket error:', error);
+            this.setStatus('dead');
 
-                    if (data.success === false) {
-                        console.error('❌ [Bybit] Abonelik Reddedildi:', data.ret_msg, data.req_id);
-                        return;
-                    }
+            if (this.els.streamNote) {
+                this.els.streamNote.textContent = 'Bybit WebSocket error. Try reconnect.';
+            }
+        };
 
-                    if (data.success === true && data.op === 'subscribe') {
-                        console.log(`📡 [Bybit] Onay Alındı! ${data.req_id || ''} başarıyla dinleniyor.`);
-                        return;
-                    }
-                    
-                    if (data.topic && data.topic.startsWith('allLiquidation.')) {
-                        const liqList = data.data; 
-                        
-                        if (Array.isArray(liqList)) {
-                            liqList.forEach(liqData => {
-                                const price = parseFloat(liqData.p); 
-                                const qty = parseFloat(liqData.v); 
-                                const value = price * qty;
-                                
-                                if (value < 10) return; 
+        this.ws.onclose = () => {
+            this.handleClose();
+        };
+    } catch (error) {
+        console.error('[Liquidations] WebSocket init error:', error);
+        this.setStatus('dead');
+        this.started = false;
+    }
+}
+connectBinance() {
+    if (this.els.symbolCount) {
+        this.els.symbolCount.textContent = 'Symbols: All Binance USDT-M';
+    }
 
-                                const side = liqData.S === 'Buy' ? 'LONG' : 'SHORT';
-                                
-                                // GÖRSEL TEMİZLİK: Ekrana "1000PEPE" veya "SHIB1000" yerine sadece "PEPE" / "SHIB" yazdırır.
-                                const cleanSymbol = liqData.s.replace('USDT', '').replace(/^1000|1000$/g, '');
+    if (this.els.streamNote) {
+        this.els.streamNote.textContent = 'Connecting to Binance Futures all-market liquidation stream...';
+    }
 
-                                const liq = {
-                                    time: new Date(liqData.T),
-                                    symbol: cleanSymbol, 
-                                    side: side, 
-                                    price: price,
-                                    qty: qty,
-                                    value: value
-                                };
+    try {
+        this.ws = new WebSocket('wss://fstream.binance.com/market/ws/!forceOrder@arr');
 
-                                console.log(`💥 [Bybit] Likidasyon: ${liq.side} ${liq.symbol} - $${liq.value.toFixed(2)}`);
+        this.ws.onopen = () => {
+            this.setStatus('live');
 
-                                if (liq.side === 'LONG') this.totalLong += value; 
-                                else this.totalShort += value;
-                                
-                                this.liquidations.unshift(liq);
-                                if (this.liquidations.length > 50) this.liquidations.pop();
-                            });
-                            
-                            this.render();
+            if (this.els.streamNote) {
+                this.els.streamNote.textContent = 'Binance Futures all-market liquidation stream is active. Waiting for liquidation events...';
+            }
+
+            console.log('[Liquidations] Binance all-market liquidation stream connected');
+        };
+
+        this.ws.onmessage = (event) => this.handleMessage(event);
+
+        this.ws.onerror = (error) => {
+            console.error('[Liquidations] Binance WebSocket error:', error);
+            this.setStatus('dead');
+
+            if (this.els.streamNote) {
+                this.els.streamNote.textContent = 'Binance WebSocket error. Try reconnect.';
+            }
+        };
+
+        this.ws.onclose = () => {
+            this.handleClose();
+        };
+    } catch (error) {
+        console.error('[Liquidations] Binance WebSocket init error:', error);
+        this.setStatus('dead');
+        this.started = false;
+    }
+}
+    subscribeInChunks(symbols) {
+        const chunkSize = 10;
+
+        for (let i = 0; i < symbols.length; i += chunkSize) {
+            setTimeout(() => {
+                if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+
+                const chunk = symbols.slice(i, i + chunkSize);
+                const args = chunk.map((symbol) => `allLiquidation.${symbol}`);
+
+                this.ws.send(JSON.stringify({
+                    req_id: `liq_pack_${i / chunkSize + 1}`,
+                    op: 'subscribe',
+                    args
+                }));
+            }, (i / chunkSize) * 700);
+        }
+    }
+
+handleMessage(event) {
+    try {
+        let payload = JSON.parse(event.data);
+
+        // Combined stream format gelirse unwrap et
+        if (payload.data) {
+            payload = payload.data;
+        }
+
+        if (payload.op === 'pong') return;
+
+        if (payload.success === true && payload.op === 'subscribe') {
+            console.log('[Liquidations] Subscribed:', payload.req_id || payload);
+            return;
+        }
+
+        if (payload.success === false) {
+            console.warn('[Liquidations] Subscription rejected:', payload.ret_msg || payload);
+
+            if (this.els.streamNote) {
+                this.els.streamNote.textContent = `Subscription warning: ${payload.ret_msg || 'Some symbols rejected'}`;
+            }
+
+            return;
+        }
+
+        // Binance Futures all-market liquidation stream
+        if (payload.e === 'forceOrder' && payload.o) {
+            this.ingestBinanceLiquidation(payload.o);
+            this.scheduleRender();
+            return;
+        }
+
+        // Bybit liquidation stream
+        if (payload.topic && payload.topic.startsWith('allLiquidation.')) {
+            const list = Array.isArray(payload.data) ? payload.data : [payload.data];
+
+            list.forEach((raw) => this.ingestBybitLiquidation(raw));
+            this.scheduleRender();
+        }
+    } catch (error) {
+        console.error('[Liquidations] Parse error:', error, event.data);
+    }
+}
+
+    ingestBybitLiquidation(raw) {
+        if (this.paused || !raw) return;
+
+        const price = Number(raw.p || 0);
+        const qty = Number(raw.v || 0);
+        const value = price * qty;
+
+        if (!price || !qty || value <= 0) return;
+
+        const side = raw.S === 'Buy' ? 'LONG' : 'SHORT';
+        const rawSymbol = String(raw.s || '');
+        const displaySymbol = this.cleanSymbol(rawSymbol);
+        const threshold = Number(this.els.whaleThreshold?.value || 250000);
+
+        const liquidation = {
+            id: `${raw.T || Date.now()}-${rawSymbol}-${value}`,
+            time: new Date(Number(raw.T || Date.now())),
+            timestamp: Number(raw.T || Date.now()),
+            rawSymbol,
+            symbol: displaySymbol,
+            side,
+            price,
+            qty,
+            value,
+            severity: this.getSeverity(value, threshold)
+        };
+
+        if (side === 'LONG') this.totalLong += value;
+        else this.totalShort += value;
+
+        if (!this.largest || value > this.largest.value) {
+            this.largest = liquidation;
+        }
+
+        if (value >= threshold) {
+            this.whaleCount += 1;
+        }
+
+        this.liquidations.unshift(liquidation);
+
+        if (this.liquidations.length > 500) {
+            this.liquidations.pop();
+        }
+
+        this.addTimelinePoint();
+    }
+    ingestBinanceLiquidation(order) {
+    if (this.paused || !order) return;
+
+    const price = Number(order.ap || order.p || 0);
+    const qty = Number(order.q || order.z || 0);
+    const value = price * qty;
+
+    if (!price || !qty || value <= 0) return;
+
+    // Binance force order side:
+    // SELL forced order = long liquidation
+    // BUY forced order = short liquidation
+    const side = order.S === 'SELL' ? 'LONG' : 'SHORT';
+
+    const rawSymbol = String(order.s || '');
+    const displaySymbol = this.cleanSymbol(rawSymbol);
+    const threshold = Number(this.els.whaleThreshold?.value || 250000);
+
+    const liquidation = {
+        id: `${order.T || Date.now()}-${rawSymbol}-${value}`,
+        time: new Date(Number(order.T || Date.now())),
+        timestamp: Number(order.T || Date.now()),
+        rawSymbol,
+        symbol: displaySymbol,
+        side,
+        price,
+        qty,
+        value,
+        severity: this.getSeverity(value, threshold)
+    };
+
+    if (side === 'LONG') this.totalLong += value;
+    else this.totalShort += value;
+
+    if (!this.largest || value > this.largest.value) {
+        this.largest = liquidation;
+    }
+
+    if (value >= threshold) {
+        this.whaleCount += 1;
+    }
+
+    this.liquidations.unshift(liquidation);
+
+    if (this.liquidations.length > 500) {
+        this.liquidations.pop();
+    }
+
+    this.addTimelinePoint();
+}
+
+    addTimelinePoint() {
+        const now = Date.now();
+        const latest = this.timeline[this.timeline.length - 1];
+
+        if (!latest || now - latest.timestamp > 15000) {
+            this.timeline.push({
+                timestamp: now,
+                label: new Date(now).toLocaleTimeString(),
+                long: this.totalLong,
+                short: this.totalShort
+            });
+        } else {
+            latest.long = this.totalLong;
+            latest.short = this.totalShort;
+        }
+
+        if (this.timeline.length > 40) {
+            this.timeline.shift();
+        }
+    }
+
+    render() {
+        const total = this.totalLong + this.totalShort;
+        const longShare = total > 0 ? (this.totalLong / total) * 100 : 50;
+        const shortShare = total > 0 ? (this.totalShort / total) * 100 : 50;
+        const filtered = this.getFilteredLiquidations();
+        const symbolStats = this.getSymbolStats(filtered);
+        const pressure = this.getPressureState(longShare, shortShare);
+
+        if (this.els.total) this.els.total.textContent = this.formatCurrency(total);
+        if (this.els.longs) this.els.longs.textContent = this.formatCurrency(this.totalLong);
+        if (this.els.shorts) this.els.shorts.textContent = this.formatCurrency(this.totalShort);
+        if (this.els.longShare) this.els.longShare.textContent = `Share: ${total ? longShare.toFixed(1) : '--'}%`;
+        if (this.els.shortShare) this.els.shortShare.textContent = `Share: ${total ? shortShare.toFixed(1) : '--'}%`;
+
+        if (this.els.pressure) {
+            this.els.pressure.textContent = pressure.label;
+            this.els.pressure.className = `liq-stat-value ${pressure.className}`;
+        }
+
+        if (this.els.pressureNote) this.els.pressureNote.textContent = pressure.note;
+        if (this.els.pressureRatio) this.els.pressureRatio.textContent = total ? `${longShare.toFixed(1)}% / ${shortShare.toFixed(1)}%` : '--';
+
+        if (this.els.longBar) this.els.longBar.style.width = `${Math.max(0, Math.min(100, longShare))}%`;
+        if (this.els.shortBar) this.els.shortBar.style.width = `${Math.max(0, Math.min(100, shortShare))}%`;
+
+        if (this.els.largest) this.els.largest.textContent = this.largest ? this.formatCurrency(this.largest.value) : '$0';
+        if (this.els.largestSymbol) {
+            this.els.largestSymbol.textContent = this.largest
+                ? `${this.largest.symbol} · ${this.largest.side} · ${this.largest.time.toLocaleTimeString()}`
+                : '--';
+        }
+
+        if (this.els.whales) this.els.whales.textContent = this.whaleCount;
+        if (this.els.whaleNote) this.els.whaleNote.textContent = `Above ${this.formatCurrency(Number(this.els.whaleThreshold?.value || 250000))}`;
+
+        if (this.els.rate) this.els.rate.textContent = this.getLiquidationsPerMinute().toFixed(1);
+        if (this.els.lastUpdate) this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+
+        this.renderTable(filtered);
+        this.renderLeaderboard(symbolStats);
+        this.renderInsights(filtered, symbolStats, pressure);
+        this.renderChart();
+    }
+
+    renderTable(items) {
+        if (!this.els.tbody) return;
+
+        if (!items.length) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        No liquidations match your current filters yet.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        const sessionTotal = this.totalLong + this.totalShort;
+
+        this.els.tbody.innerHTML = items.slice(0, 100).map((item, index) => {
+            const share = sessionTotal > 0 ? (item.value / sessionTotal) * 100 : 0;
+            const sideClass = item.side === 'LONG' ? 'liq-long-text' : 'liq-short-text';
+
+            return `
+                <tr class="liq-row-${item.side.toLowerCase()} ${index === 0 ? 'liq-new-row' : ''}">
+                    <td class="liq-mono liq-muted">${item.time.toLocaleTimeString()}</td>
+                    <td>
+                        <div class="liq-symbol-cell">
+                            <strong>${this.escapeHtml(item.symbol)}</strong>
+                            <span>${this.escapeHtml(item.rawSymbol)}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="liq-side-pill ${sideClass}">
+                            ${item.side}
+                        </span>
+                    </td>
+                    <td class="liq-mono">${this.formatPrice(item.price)}</td>
+                    <td class="liq-mono liq-muted">${this.formatQty(item.qty)}</td>
+                    <td class="liq-mono liq-value">${this.formatCurrency(item.value)}</td>
+                    <td>
+                        <div class="liq-share-cell">
+                            <div class="liq-share-bar">
+                                <span style="width:${Math.min(share * 5, 100).toFixed(2)}%"></span>
+                            </div>
+                            <small>${share.toFixed(2)}%</small>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="liq-severity ${item.severity.className}">
+                            ${item.severity.label}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    renderLeaderboard(stats) {
+        if (!this.els.leaderboard) return;
+
+        if (!stats.length) {
+            this.els.leaderboard.innerHTML = '<div class="liq-empty-note">Leaderboard will update when liquidations arrive.</div>';
+            return;
+        }
+
+        const max = stats[0]?.total || 1;
+
+        this.els.leaderboard.innerHTML = stats.slice(0, 10).map((item, index) => {
+            const width = max > 0 ? (item.total / max) * 100 : 0;
+            const longShare = item.total > 0 ? (item.long / item.total) * 100 : 0;
+
+            return `
+                <div class="liq-leader-row">
+                    <div class="liq-leader-rank">${index + 1}</div>
+
+                    <div class="liq-leader-main">
+                        <div class="liq-leader-top">
+                            <strong>${this.escapeHtml(item.symbol)}</strong>
+                            <span>${this.formatCurrency(item.total)}</span>
+                        </div>
+
+                        <div class="liq-leader-bar">
+                            <span style="width:${width.toFixed(2)}%"></span>
+                        </div>
+
+                        <div class="liq-leader-meta">
+                            <small>Long: ${longShare.toFixed(1)}%</small>
+                            <small>Events: ${item.count}</small>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    renderInsights(filtered, stats, pressure) {
+        if (!this.els.insights) return;
+
+        if (!this.liquidations.length) {
+            this.els.insights.innerHTML = '<div class="liq-empty-note">Live insights will appear after the first liquidation event.</div>';
+            return;
+        }
+
+        const top = stats[0];
+        const whaleThreshold = Number(this.els.whaleThreshold?.value || 250000);
+        const recent = this.liquidations.filter((item) => Date.now() - item.timestamp <= 60000);
+        const recentValue = recent.reduce((sum, item) => sum + item.value, 0);
+
+        const cards = [
+            {
+                icon: '⚖️',
+                title: 'Pressure Bias',
+                text: pressure.note
+            },
+            {
+                icon: '🔥',
+                title: 'Hottest Symbol',
+                text: top
+                    ? `${top.symbol} leads filtered liquidations with ${this.formatCurrency(top.total)} across ${top.count} events.`
+                    : 'No dominant liquidation symbol detected yet.'
+            },
+            {
+                icon: '🐋',
+                title: 'Whale Alerts',
+                text: `${this.whaleCount} liquidations exceeded ${this.formatCurrency(whaleThreshold)} in this session.`
+            },
+            {
+                icon: '⏱️',
+                title: 'Last 60 Seconds',
+                text: `${recent.length} events with ${this.formatCurrency(recentValue)} total liquidation value.`
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="liq-insight-card">
+                <div class="liq-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderChart() {
+        if (!this.els.chart || typeof Chart === 'undefined') return;
+
+        const ctx = this.els.chart.getContext('2d');
+
+        if (!this.timeline.length) {
+            this.timeline.push({
+                timestamp: Date.now(),
+                label: new Date().toLocaleTimeString(),
+                long: this.totalLong,
+                short: this.totalShort
+            });
+        }
+
+        const labels = this.timeline.map((point) => point.label);
+        const longData = this.timeline.map((point) => point.long);
+        const shortData = this.timeline.map((point) => point.short);
+
+        if (!this.cumulativeChart) {
+            this.cumulativeChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Longs Liquidated',
+                            data: longData,
+                            borderColor: '#0ECB81',
+                            backgroundColor: 'rgba(14,203,129,0.10)',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            pointRadius: 0,
+                            fill: true
+                        },
+                        {
+                            label: 'Shorts Liquidated',
+                            data: shortData,
+                            borderColor: '#F6465D',
+                            backgroundColor: 'rgba(246,70,93,0.10)',
+                            borderWidth: 2,
+                            tension: 0.25,
+                            pointRadius: 0,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#EAECEF'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `${context.dataset.label}: ${this.formatCurrency(context.raw)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: '#848E9C',
+                                maxTicksLimit: 6
+                            },
+                            grid: {
+                                color: 'rgba(255,255,255,0.04)'
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                color: '#848E9C',
+                                callback: (value) => this.formatCurrency(value)
+                            },
+                            grid: {
+                                color: 'rgba(255,255,255,0.05)'
+                            }
                         }
                     }
-                } catch (e) {
-                    console.error('[Liq] Veri ayrıştırma hatası:', e);
                 }
+            });
+
+            return;
+        }
+
+        this.cumulativeChart.data.labels = labels;
+        this.cumulativeChart.data.datasets[0].data = longData;
+        this.cumulativeChart.data.datasets[1].data = shortData;
+        this.cumulativeChart.update('none');
+    }
+
+    getFilteredLiquidations() {
+        const minValue = Number(this.els.minValue?.value || 0);
+        const side = this.els.sideFilter?.value || 'all';
+        const query = (this.els.search?.value || '').trim().toLowerCase();
+
+        return this.liquidations.filter((item) => {
+            if (item.value < minValue) return false;
+            if (side !== 'all' && item.side !== side) return false;
+
+            if (query) {
+                return item.symbol.toLowerCase().includes(query) ||
+                    item.rawSymbol.toLowerCase().includes(query);
+            }
+
+            return true;
+        });
+    }
+
+    getSymbolStats(items) {
+        const map = {};
+
+        items.forEach((item) => {
+            if (!map[item.symbol]) {
+                map[item.symbol] = {
+                    symbol: item.symbol,
+                    total: 0,
+                    long: 0,
+                    short: 0,
+                    count: 0
+                };
+            }
+
+            map[item.symbol].total += item.value;
+            map[item.symbol].count += 1;
+
+            if (item.side === 'LONG') map[item.symbol].long += item.value;
+            else map[item.symbol].short += item.value;
+        });
+
+        return Object.values(map).sort((a, b) => b.total - a.total);
+    }
+
+    getPressureState(longShare, shortShare) {
+        if (longShare >= 65) {
+            return {
+                label: 'Long Squeeze',
+                className: 'liq-long',
+                note: 'Long liquidations dominate. Downside leverage is being flushed.'
             };
-        } catch (e) {
+        }
+
+        if (shortShare >= 65) {
+            return {
+                label: 'Short Squeeze',
+                className: 'liq-short',
+                note: 'Short liquidations dominate. Upside pressure is forcing shorts out.'
+            };
+        }
+
+        if (longShare >= 55) {
+            return {
+                label: 'Long-Heavy',
+                className: 'liq-long-soft',
+                note: 'Long liquidations are slightly heavier than shorts.'
+            };
+        }
+
+        if (shortShare >= 55) {
+            return {
+                label: 'Short-Heavy',
+                className: 'liq-short-soft',
+                note: 'Short liquidations are slightly heavier than longs.'
+            };
+        }
+
+        return {
+            label: 'Neutral',
+            className: 'liq-neutral',
+            note: 'Liquidation pressure is balanced between longs and shorts.'
+        };
+    }
+
+    getLiquidationsPerMinute() {
+        const minutes = Math.max(1, (Date.now() - this.startedAt) / 60000);
+        const filteredCount = this.getFilteredLiquidations().length;
+
+        return filteredCount / minutes;
+    }
+
+    getSeverity(value, threshold) {
+        if (value >= threshold * 4) {
+            return {
+                label: 'Extreme',
+                className: 'liq-sev-extreme'
+            };
+        }
+
+        if (value >= threshold) {
+            return {
+                label: 'Whale',
+                className: 'liq-sev-whale'
+            };
+        }
+
+        if (value >= 100000) {
+            return {
+                label: 'High',
+                className: 'liq-sev-high'
+            };
+        }
+
+        if (value >= 50000) {
+            return {
+                label: 'Medium',
+                className: 'liq-sev-mid'
+            };
+        }
+
+        return {
+            label: 'Low',
+            className: 'liq-sev-low'
+        };
+    }
+
+async getSymbols() {
+    const group = this.els.symbolGroup?.value || 'top';
+
+    const response = await fetch('https://api.bybit.com/v5/market/instruments-info?category=linear&status=Trading');
+
+    if (!response.ok) {
+        throw new Error(`Bybit instruments API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const instruments = data?.result?.list || [];
+
+    let symbols = instruments
+        .filter((item) => item.symbol && item.quoteCoin === 'USDT' && item.status === 'Trading')
+        .map((item) => item.symbol);
+
+    symbols = this.filterSymbolsByGroup(symbols, group);
+
+    return symbols.slice(0, 35);
+}
+
+filterSymbolsByGroup(symbols, group) {
+    const majors = [
+        'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+        'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'LTCUSDT'
+    ];
+
+    const preferredTop = [
+        'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+        'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
+        'LTCUSDT', 'BCHUSDT', 'TRXUSDT', 'NEARUSDT', 'WLDUSDT',
+        'TIAUSDT', 'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT',
+        'OPUSDT', 'ARBUSDT', 'GALAUSDT', '1000PEPEUSDT',
+        '1000SHIBUSDT', 'ORDIUSDT', 'RENDERUSDT', 'WIFUSDT', 'ONDOUSDT'
+    ];
+
+    const alts = [
+        'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'AVAXUSDT',
+        'LINKUSDT', 'DOTUSDT', 'NEARUSDT', 'WLDUSDT', 'TIAUSDT',
+        'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT', 'OPUSDT',
+        'ARBUSDT', 'ORDIUSDT', 'RENDERUSDT', 'ONDOUSDT', 'JUPUSDT'
+    ];
+
+    const meme = [
+        'DOGEUSDT', '1000PEPEUSDT', '1000SHIBUSDT', 'WIFUSDT',
+        '1000BONKUSDT', 'FLOKIUSDT', 'MEMEUSDT', 'PEOPLEUSDT',
+        'GALAUSDT'
+    ];
+
+    const groupMap = {
+        majors,
+        top: preferredTop,
+        alts,
+        meme
+    };
+
+    const preferred = groupMap[group] || preferredTop;
+
+    const validPreferred = preferred.filter((symbol) => symbols.includes(symbol));
+
+    if (validPreferred.length >= 5) {
+        return validPreferred;
+    }
+
+    return symbols.slice(0, 30);
+}
+
+getFallbackSymbols() {
+    const group = this.els.symbolGroup?.value || 'top';
+
+    const fallback = {
+        majors: [
+            'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+            'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'LTCUSDT'
+        ],
+        top: [
+            'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+            'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
+            'LTCUSDT', 'BCHUSDT', 'TRXUSDT', 'NEARUSDT', 'WLDUSDT',
+            'TIAUSDT', 'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT',
+            'OPUSDT', 'ARBUSDT', 'GALAUSDT', '1000PEPEUSDT',
+            '1000SHIBUSDT', 'ORDIUSDT', 'WIFUSDT', 'ONDOUSDT'
+        ],
+        alts: [
+            'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'AVAXUSDT',
+            'LINKUSDT', 'DOTUSDT', 'NEARUSDT', 'WLDUSDT', 'TIAUSDT',
+            'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT', 'OPUSDT',
+            'ARBUSDT', 'ORDIUSDT', 'ONDOUSDT', 'JUPUSDT'
+        ],
+        meme: [
+            'DOGEUSDT', '1000PEPEUSDT', '1000SHIBUSDT', 'WIFUSDT',
+            '1000BONKUSDT', 'FLOKIUSDT', 'MEMEUSDT', 'PEOPLEUSDT'
+        ]
+    };
+
+    return fallback[group] || fallback.top;
+}
+
+    reconnect() {
+        this.disconnect(false);
+        this.started = false;
+        setTimeout(() => this.connect(), 350);
+    }
+
+    disconnect(resetStatus = true) {
+        clearInterval(this.pingInterval);
+        clearTimeout(this.reconnectTimer);
+
+        if (this.ws) {
+            this.ws.onclose = null;
+            this.ws.close();
+            this.ws = null;
+        }
+
+        this.started = false;
+
+        if (resetStatus) {
             this.setStatus('dead');
         }
     }
 
+    handleClose() {
+        clearInterval(this.pingInterval);
+        this.setStatus('dead');
+
+        if (this.els.streamNote) {
+            this.els.streamNote.textContent = 'Connection dropped. Reconnecting in 5 seconds...';
+        }
+
+        this.started = false;
+
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => this.connect(), 5000);
+    }
+
+    resetSession() {
+        this.liquidations = [];
+        this.totalLong = 0;
+        this.totalShort = 0;
+        this.whaleCount = 0;
+        this.largest = null;
+        this.startedAt = Date.now();
+        this.timeline = [];
+
+        if (this.cumulativeChart) {
+            this.cumulativeChart.destroy();
+            this.cumulativeChart = null;
+        }
+
+        this.render();
+    }
+
+    recalculateWhales() {
+        const threshold = Number(this.els.whaleThreshold?.value || 250000);
+        this.whaleCount = this.liquidations.filter((item) => item.value >= threshold).length;
+
+        this.liquidations.forEach((item) => {
+            item.severity = this.getSeverity(item.value, threshold);
+        });
+    }
+
+    scheduleRender() {
+        if (this.renderTimer) return;
+
+        this.renderTimer = setTimeout(() => {
+            this.renderTimer = null;
+            this.render();
+        }, 250);
+    }
+
     simulateLiquidation() {
-        const dummy = {
-            time: new Date(),
-            symbol: 'BTC',
-            side: Math.random() > 0.5 ? 'LONG' : 'SHORT',
-            price: 65430 + (Math.random() * 100),
-            qty: 1.5 + Math.random(),
-            value: 98145 + (Math.random() * 5000)
+        const symbols = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'];
+        const symbol = symbols[Math.floor(Math.random() * symbols.length)];
+        const priceMap = {
+            BTCUSDT: 65000,
+            ETHUSDT: 3500,
+            SOLUSDT: 150,
+            XRPUSDT: 0.62,
+            DOGEUSDT: 0.15
         };
-        
-        if (dummy.side === 'LONG') this.totalLong += dummy.value; 
-        else this.totalShort += dummy.value;
-        
-        this.liquidations.unshift(dummy);
-        if (this.liquidations.length > 50) this.liquidations.pop();
-        
+
+        const price = priceMap[symbol] * (0.99 + Math.random() * 0.02);
+        const value = 50000 + Math.random() * 950000;
+        const qty = value / price;
+
+        this.ingestBybitLiquidation({
+            T: Date.now(),
+            s: symbol,
+            S: Math.random() > 0.5 ? 'Buy' : 'Sell',
+            p: price,
+            v: qty
+        });
+
         this.render();
     }
 
     setStatus(state) {
-        const el = document.getElementById('liq-status');
-        if (!el) return;
+        if (!this.els.status) return;
+
         const map = {
-            connecting: ['', 'Connecting...'],
+            idle: ['', 'Idle'],
+            connecting: ['', 'Connecting'],
             live: ['live', 'Live'],
             dead: ['dead', 'Disconnected']
         };
-        const [cls, txt] = map[state] || ['', '--'];
-        el.innerHTML = `<span class="liq-dot ${cls}"></span> ${txt}`;
+
+        const [className, text] = map[state] || ['', '--'];
+
+        this.els.status.innerHTML = `<span class="liq-dot ${className}"></span> ${text}`;
     }
 
-    render() {
-        const fmt = (v) => v >= 1e6 ? '$' + (v/1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v/1e3).toFixed(1) + 'K' : '$' + v.toFixed(0);
-        
-        const totalEl = document.getElementById('liq-total');
-        const longsEl = document.getElementById('liq-longs');
-        const shortsEl = document.getElementById('liq-shorts');
-        
-        if (totalEl) totalEl.textContent = fmt(this.totalLong + this.totalShort);
-        if (longsEl) longsEl.textContent = fmt(this.totalLong);
-        if (shortsEl) shortsEl.textContent = fmt(this.totalShort);
+    cleanSymbol(symbol) {
+        return String(symbol)
+            .replace('USDT', '')
+            .replace(/^1000/, '')
+            .replace(/1000$/, '');
+    }
 
-        const tbody = document.getElementById('liq-tbody');
-        if (!tbody) return;
-        
-        if (this.liquidations.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
-                Waiting for liquidations... (Connected to Bybit Live Stream)
-            </td></tr>`;
-            return;
+    formatCurrency(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e9) return `$${(numeric / 1e9).toFixed(2)}B`;
+        if (numeric >= 1e6) return `$${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `$${(numeric / 1e3).toFixed(1)}K`;
+
+        return `$${numeric.toFixed(0)}`;
+    }
+
+    formatPrice(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1000) {
+            return `$${numeric.toLocaleString(undefined, {
+                maximumFractionDigits: 2
+            })}`;
         }
-        
-        tbody.innerHTML = this.liquidations.map((l, i) => `
-            <tr class="liq-row-${l.side.toLowerCase()} ${i === 0 ? 'liq-new-row' : ''}">
-                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-muted);font-size:0.78rem">${l.time.toLocaleTimeString()}</td>
-                <td style="font-weight:600">${l.symbol}</td>
-                <td style="font-weight:600">${l.side}</td>
-                <td style="font-family:'JetBrains Mono',monospace">$${l.price.toLocaleString(undefined,{maximumFractionDigits:4})}</td>
-                <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${l.qty.toLocaleString(undefined,{maximumFractionDigits:3})}</td>
-                <td style="font-family:'JetBrains Mono',monospace;font-weight:700">${fmt(l.value)}</td>
-            </tr>`).join('');
+
+        if (numeric >= 1) {
+            return `$${numeric.toLocaleString(undefined, {
+                maximumFractionDigits: 4
+            })}`;
+        }
+
+        return `$${numeric.toLocaleString(undefined, {
+            maximumFractionDigits: 8
+        })}`;
+    }
+
+    formatQty(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1000) {
+            return numeric.toLocaleString(undefined, {
+                maximumFractionDigits: 2
+            });
+        }
+
+        return numeric.toLocaleString(undefined, {
+            maximumFractionDigits: 4
+        });
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 }
 
