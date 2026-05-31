@@ -89,6 +89,11 @@
                 <button class="sidebar-link" data-section="fees-revenue">💰 <span>Fees &amp; Revenue</span></button>
                 <button class="sidebar-link" data-section="stablecoins">🪙 <span>Stablecoins</span></button>
 
+                  <div class="sidebar-group-label" style="color: var(--yellow); margin-top: 1.5rem;">👑 Premium Alpha</div>
+                <button class="sidebar-link" data-section="ta-screener">🤖 <span>Auto TA Screener</span></button>
+                <button class="sidebar-link" data-section="max-pain">🎯 <span>Options Max Pain</span></button>
+                <button class="sidebar-link" data-section="wallet-tracker">🕵️‍♂️ <span>Smart Money Tracker</span></button>
+
                 <div class="sidebar-group-label">More</div>
                 <button class="sidebar-link" data-section="crypto-news">📰 <span>News</span></button>
                 <button class="sidebar-link" data-section="portfolio">💼 <span>Portfolio</span></button>
@@ -1819,7 +1824,131 @@
                 </div>
             </div>
         </section>
+<section id="ta-screener" class="page">
+            <h2>Auto TA Screener</h2>
+            <p class="section-description">Real-time technical analysis algorithm scanning top Binance futures for RSI, MACD, and Trend signals.</p>
 
+            <div class="defi-panel full-width">
+                <div class="panel-header">
+                    <h3>🤖 Algorithmic Signals (4H Timeframe)</h3>
+                    <div class="refresh-indicator">
+                        <span id="ta-last-update" style="font-size:0.75rem; color:var(--text-muted)"></span>
+                        <button id="ta-refresh-btn" class="refresh-btn">🔄 Scan Market</button>
+                    </div>
+                </div>
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table">
+                        <thead>
+                            <tr>
+                                <th>Coin</th>
+                                <th>Price</th>
+                                <th>RSI (14)</th>
+                                <th>Signal</th>
+                                <th>Trend State</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ta-tbody">
+                            <tr><td colspan="5" class="text-center" style="padding: 3rem;">
+                                <div class="loading-spinner"></div>
+                                <div style="margin-top: 1rem; color: var(--text-muted);">Running technical analysis on top 40 pairs...</div>
+                            </td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="max-pain" class="page">
+            <h2>Options Max Pain Radar</h2>
+            <p class="section-description">Live derivatives data from Deribit. Max Pain is the strike price with the most open options contracts.</p>
+
+            <div class="macro-charts-grid">
+                <div class="defi-panel">
+                    <div class="panel-header">
+                        <h3 style="color: #F7931A;">₿ BTC Nearest Expiry</h3>
+                        <span id="btc-expiry-date" style="font-size:0.75rem; color:var(--text-muted)">Loading...</span>
+                    </div>
+                    <div class="panel-body" style="text-align: center; padding: 2rem;">
+                        <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Calculated Max Pain Price</div>
+                        <div id="btc-max-pain-price" style="font-size: 3rem; font-weight: 800; color: var(--yellow); font-family: 'JetBrains Mono', monospace; text-shadow: 0 0 20px rgba(240,185,11,0.2);">$--</div>
+                        
+                        <div style="display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-light);">
+                            <div>
+                                <div style="font-size: 0.8rem; color: var(--green);">Call OI (Bulls)</div>
+                                <div id="btc-call-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.8rem; color: var(--red);">Put OI (Bears)</div>
+                                <div id="btc-put-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="defi-panel">
+                    <div class="panel-header">
+                        <h3 style="color: #627EEA;">Ξ ETH Nearest Expiry</h3>
+                        <span id="eth-expiry-date" style="font-size:0.75rem; color:var(--text-muted)">Loading...</span>
+                    </div>
+                    <div class="panel-body" style="text-align: center; padding: 2rem;">
+                        <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Calculated Max Pain Price</div>
+                        <div id="eth-max-pain-price" style="font-size: 3rem; font-weight: 800; color: var(--blue); font-family: 'JetBrains Mono', monospace; text-shadow: 0 0 20px rgba(41,98,255,0.2);">$--</div>
+                        
+                        <div style="display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-light);">
+                            <div>
+                                <div style="font-size: 0.8rem; color: var(--green);">Call OI (Bulls)</div>
+                                <div id="eth-call-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 0.8rem; color: var(--red);">Put OI (Bears)</div>
+                                <div id="eth-put-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tool-info" style="margin-top: 1.5rem;">
+                <h4>📚 What is Max Pain?</h4>
+                <p>In the options market, the "Max Pain" price is the strike price where the highest number of open options contracts (both Calls and Puts) expire worthless. Market makers often push the underlying asset's price toward this level as expiration approaches to minimize their own payouts.</p>
+            </div>
+        </section>
+
+        <section id="wallet-tracker" class="page">
+            <h2>Smart Money Tracker</h2>
+            <p class="section-description">Analyze EVM wallets to discover token holdings and portfolio values (Powered by Ethplorer).</p>
+
+            <div class="calculator-container" style="max-width: 100%; margin-bottom: 1.5rem;">
+                <div class="calc-inputs" style="display: flex; gap: 1rem; align-items: flex-end;">
+                    <div class="input-group" style="flex: 1; margin: 0;">
+                        <label for="wallet-address">Ethereum Wallet Address</label>
+                        <input type="text" id="wallet-address" placeholder="0x..." style="font-family: 'JetBrains Mono', monospace;">
+                    </div>
+                    <button id="scan-wallet-btn" class="calc-btn" style="width: auto; padding: 0.75rem 2rem;">🕵️‍♂️ Scan Wallet</button>
+                </div>
+            </div>
+
+            <div class="defi-panel full-width">
+                <div class="panel-header">
+                    <h3>💼 Wallet Holdings</h3>
+                    <div id="wallet-total-usd" style="font-weight: bold; color: var(--green); font-family: 'JetBrains Mono', monospace;">$--</div>
+                </div>
+                <div class="panel-body defi-table-body">
+                    <table class="defi-table">
+                        <thead>
+                            <tr>
+                                <th>Token</th>
+                                <th>Balance</th>
+                                <th>Price</th>
+                                <th>Total Value (USD)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wallet-tbody">
+                            <tr><td colspan="4" class="text-center" style="padding: 2rem; color: var(--text-muted);">Enter a wallet address to scan its tokens.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
     </div>
 
