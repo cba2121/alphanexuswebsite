@@ -8326,6 +8326,16 @@ class WalletTracker {
         this.apiKey = 'freekey';
         this.storageKey = 'alphaNexus.trackedWallets';
         this.assets = [];
+        this.snapshotStorageKey = 'alphaNexus.walletSnapshots';
+
+this.categoryMap = {
+    stable: ['USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'USDE', 'PYUSD', 'LUSD', 'FRAX'],
+    bluechip: ['ETH', 'WETH', 'BTC', 'WBTC', 'BNB', 'SOL', 'MATIC', 'POL', 'AVAX', 'LINK'],
+    defi: ['UNI', 'AAVE', 'MKR', 'LDO', 'CRV', 'CVX', 'SNX', 'COMP', 'BAL', 'PENDLE', 'ENA', 'ONDO'],
+    l2: ['ARB', 'OP', 'STRK', 'ZK', 'MANTA', 'METIS', 'IMX'],
+    meme: ['PEPE', 'DOGE', 'SHIB', 'FLOKI', 'BONK', 'WIF', 'MEME', 'TURBO'],
+    ai: ['RNDR', 'RENDER', 'FET', 'AGIX', 'OCEAN', 'TAO', 'ARKM', 'WLD', 'AI']
+};
         this.operations = [];
         this.totalUsd = 0;
         this.currentAddress = '';
@@ -8396,7 +8406,16 @@ class WalletTracker {
             minValue: document.getElementById('wallet-min-value'),
             sort: document.getElementById('wallet-sort'),
             activityList: document.getElementById('wallet-activity-list'),
-            allocationCanvas: document.getElementById('wallet-allocation-chart')
+            allocationCanvas: document.getElementById('wallet-allocation-chart'),
+            allocationCanvas: document.getElementById('wallet-allocation-chart'),
+
+dnaTags: document.getElementById('wallet-dna-tags'),
+riskMatrix: document.getElementById('wallet-risk-matrix'),
+snapshotDelta: document.getElementById('wallet-snapshot-delta'),
+categoryBreakdown: document.getElementById('wallet-category-breakdown'),
+topOpportunity: document.getElementById('wallet-top-opportunity'),
+riskFlags: document.getElementById('wallet-risk-flags')
+            
         };
     }
 
@@ -8444,6 +8463,8 @@ class WalletTracker {
 
         this.currentAddress = address;
 
+        const previousSnapshot = this.getLatestSnapshot(address, this.currentChain);
+
         if (this.els.address) this.els.address.value = address;
 
         this.setLoading(`Scanning ${this.shortAddress(address)} on ${chain.name}...`);
@@ -8467,9 +8488,11 @@ class WalletTracker {
             this.renderSummary(parsed, info);
             this.renderHoldings();
             this.renderAllocationChart();
-            this.renderInsights(parsed, info);
-            this.renderActivity();
-            this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
+this.renderInsights(parsed, info);
+this.renderActivity();
+this.renderIntelligenceLayer(parsed, info, previousSnapshot);
+this.saveWalletSnapshot(address, this.currentChain, parsed);
+this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
 
             if (this.els.status) {
                 this.els.status.innerHTML = `Analysis complete for <a href="${chain.explorerAddress}${address}" target="_blank" rel="noopener">${this.shortAddress(address)}</a>`;
@@ -8840,6 +8863,429 @@ class WalletTracker {
         }).join('');
     }
 
+renderIntelligenceLayer(parsed, rawInfo, previousSnapshot) {
+    const metrics = this.getWalletIntelligenceMetrics(parsed, rawInfo);
+
+    this.renderWalletDna(metrics);
+    this.renderRiskMatrix(metrics);
+    this.renderSnapshotDelta(parsed, previousSnapshot);
+    this.renderCategoryBreakdown(metrics);
+    this.renderAlphaCandidates(metrics);
+    this.renderRiskFlags(metrics);
+}
+
+getWalletIntelligenceMetrics(parsed, rawInfo) {
+    const assets = parsed.assets || [];
+    const totalUsd = parsed.totalUsd || 0;
+    const topAsset = assets.find((asset) => asset.value > 0);
+    const topRatio = topAsset && totalUsd > 0 ? (topAsset.value / totalUsd) * 100 : 0;
+
+    const categories = {
+        stable: 0,
+        bluechip: 0,
+        defi: 0,
+        l2: 0,
+        meme: 0,
+        ai: 0,
+        other: 0
+    };
+
+    assets.forEach((asset) => {
+        const category = this.classifyAsset(asset.symbol);
+        categories[category] += asset.value || 0;
+    });
+
+    const categoryPercent = {};
+
+    Object.keys(categories).forEach((key) => {
+        categoryPercent[key] = totalUsd > 0 ? (categories[key] / totalUsd) * 100 : 0;
+    });
+
+    const pricedAssets = assets.filter((asset) => asset.price > 0);
+    const unpricedAssets = assets.filter((asset) => asset.price <= 0);
+    const positiveMomentumAssets = assets
+        .filter((asset) => asset.price > 0 && asset.change24h > 0 && asset.value > 10)
+        .map((asset) => ({
+            ...asset,
+            allocation: totalUsd > 0 ? (asset.value / totalUsd) * 100 : 0,
+            alphaScore: (asset.change24h || 0) * Math.max(1, totalUsd > 0 ? (asset.value / totalUsd) * 100 : 0)
+        }))
+        .sort((a, b) => b.alphaScore - a.alphaScore);
+
+    const nativeAsset = assets.find((asset) => asset.type === 'native');
+    const nativeValue = nativeAsset?.value || 0;
+    const nativeBalance = parsed.nativeBalance || nativeAsset?.balance || 0;
+
+    const txCount = Number(rawInfo.countTxs || rawInfo.txCount || 0);
+    const activityCount = this.operations.length;
+
+    const uniqueCounterparties = new Set();
+
+    this.operations.forEach((operation) => {
+        if (operation.from) uniqueCounterparties.add(operation.from.toLowerCase());
+        if (operation.to) uniqueCounterparties.add(operation.to.toLowerCase());
+    });
+
+    return {
+        assets,
+        totalUsd,
+        topAsset,
+        topRatio,
+        categories,
+        categoryPercent,
+        pricedAssets,
+        unpricedAssets,
+        positiveMomentumAssets,
+        nativeAsset,
+        nativeValue,
+        nativeBalance,
+        txCount,
+        activityCount,
+        uniqueCounterpartyCount: uniqueCounterparties.size,
+        tokenCount: assets.length,
+        pricedCount: pricedAssets.length,
+        unpricedCount: unpricedAssets.length,
+        unpricedRatio: assets.length > 0 ? (unpricedAssets.length / assets.length) * 100 : 0,
+        stableRatio: categoryPercent.stable,
+        bluechipRatio: categoryPercent.bluechip,
+        defiRatio: categoryPercent.defi,
+        memeRatio: categoryPercent.meme,
+        aiRatio: categoryPercent.ai
+    };
+}
+
+classifyAsset(symbol) {
+    const upper = String(symbol || '').toUpperCase();
+
+    for (const [category, list] of Object.entries(this.categoryMap)) {
+        if (list.includes(upper)) return category;
+    }
+
+    return 'other';
+}
+
+renderWalletDna(metrics) {
+    if (!this.els.dnaTags) return;
+
+    const tags = [];
+
+    if (metrics.totalUsd >= 1000000) tags.push({ icon: '🐋', label: 'Whale Wallet', type: 'gold' });
+    else if (metrics.totalUsd >= 100000) tags.push({ icon: '💼', label: 'Large Wallet', type: 'green' });
+
+    if (metrics.stableRatio >= 45) tags.push({ icon: '🛡️', label: 'Stable-heavy', type: 'blue' });
+    if (metrics.defiRatio >= 25) tags.push({ icon: '💧', label: 'DeFi-native', type: 'green' });
+    if (metrics.bluechipRatio >= 40) tags.push({ icon: '👑', label: 'Bluechip-biased', type: 'gold' });
+    if (metrics.memeRatio >= 15) tags.push({ icon: '🎲', label: 'High-beta / Meme exposed', type: 'red' });
+    if (metrics.aiRatio >= 15) tags.push({ icon: '🤖', label: 'AI narrative exposed', type: 'blue' });
+
+    if (metrics.topRatio >= 60) tags.push({ icon: '⚠️', label: 'Concentrated', type: 'red' });
+    if (metrics.tokenCount >= 25) tags.push({ icon: '🧺', label: 'Diversified', type: 'blue' });
+    if (metrics.activityCount >= 15) tags.push({ icon: '⚡', label: 'Recently active', type: 'green' });
+    if (metrics.activityCount === 0 && metrics.txCount > 0) tags.push({ icon: '🕰️', label: 'Quiet recently', type: 'gray' });
+
+    if (!tags.length) {
+        tags.push({ icon: '🧬', label: 'Neutral profile', type: 'gray' });
+    }
+
+    this.els.dnaTags.innerHTML = tags.map((tag) => `
+        <div class="wallet-dna-tag wallet-dna-${tag.type}">
+            <span>${tag.icon}</span>
+            <strong>${this.escapeHtml(tag.label)}</strong>
+        </div>
+    `).join('');
+}
+
+renderRiskMatrix(metrics) {
+    if (!this.els.riskMatrix) return;
+
+    const riskRows = [
+        {
+            label: 'Concentration',
+            value: `${metrics.topRatio.toFixed(1)}%`,
+            level: metrics.topRatio >= 60 ? 'High' : metrics.topRatio >= 35 ? 'Medium' : 'Low',
+            score: metrics.topRatio
+        },
+        {
+            label: 'Unpriced Assets',
+            value: `${metrics.unpricedRatio.toFixed(1)}%`,
+            level: metrics.unpricedRatio >= 35 ? 'High' : metrics.unpricedRatio >= 15 ? 'Medium' : 'Low',
+            score: metrics.unpricedRatio
+        },
+        {
+            label: 'Stablecoin Buffer',
+            value: `${metrics.stableRatio.toFixed(1)}%`,
+            level: metrics.stableRatio >= 20 ? 'Healthy' : metrics.stableRatio >= 5 ? 'Thin' : 'Low',
+            score: metrics.stableRatio
+        },
+        {
+            label: 'Recent Activity',
+            value: `${metrics.activityCount}`,
+            level: metrics.activityCount >= 15 ? 'High' : metrics.activityCount >= 5 ? 'Medium' : 'Low',
+            score: Math.min(100, metrics.activityCount * 5)
+        }
+    ];
+
+    this.els.riskMatrix.innerHTML = riskRows.map((row) => {
+        const tone = this.getRiskTone(row.level);
+
+        return `
+            <div class="wallet-risk-row">
+                <div>
+                    <strong>${this.escapeHtml(row.label)}</strong>
+                    <span>${this.escapeHtml(row.level)}</span>
+                </div>
+
+                <div class="wallet-risk-meter">
+                    <div class="wallet-risk-bar">
+                        <span class="${tone}" style="width:${Math.min(row.score, 100).toFixed(2)}%"></span>
+                    </div>
+                    <small>${this.escapeHtml(row.value)}</small>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+getRiskTone(level) {
+    const normalized = String(level).toLowerCase();
+
+    if (normalized.includes('high')) return 'risk-high';
+    if (normalized.includes('medium') || normalized.includes('thin')) return 'risk-mid';
+    if (normalized.includes('healthy')) return 'risk-good';
+
+    return 'risk-low';
+}
+
+renderSnapshotDelta(parsed, previousSnapshot) {
+    if (!this.els.snapshotDelta) return;
+
+    if (!previousSnapshot) {
+        this.els.snapshotDelta.innerHTML = `
+            <div class="wallet-snapshot-main">
+                <strong>First snapshot saved</strong>
+                <span>No previous scan found for this wallet and chain.</span>
+            </div>
+        `;
+        return;
+    }
+
+    const currentValue = parsed.totalUsd || 0;
+    const previousValue = previousSnapshot.totalUsd || 0;
+    const diff = currentValue - previousValue;
+    const diffPct = previousValue > 0 ? (diff / previousValue) * 100 : 0;
+    const diffClass = diff >= 0 ? 'positive-change' : 'negative-change';
+    const diffSymbol = diff >= 0 ? '+' : '';
+
+    const previousDate = new Date(previousSnapshot.timestamp).toLocaleString();
+
+    this.els.snapshotDelta.innerHTML = `
+        <div class="wallet-snapshot-main">
+            <strong class="${diffClass}">
+                ${diffSymbol}${this.formatCurrency(diff)} / ${diffSymbol}${diffPct.toFixed(2)}%
+            </strong>
+            <span>Compared with previous scan: ${previousDate}</span>
+        </div>
+
+        <div class="wallet-snapshot-meta">
+            <div>
+                <small>Previous Value</small>
+                <b>${this.formatCurrency(previousValue)}</b>
+            </div>
+            <div>
+                <small>Current Value</small>
+                <b>${this.formatCurrency(currentValue)}</b>
+            </div>
+            <div>
+                <small>Token Count</small>
+                <b>${previousSnapshot.tokenCount || 0} → ${parsed.assets.length}</b>
+            </div>
+        </div>
+    `;
+}
+
+renderCategoryBreakdown(metrics) {
+    if (!this.els.categoryBreakdown) return;
+
+    const rows = Object.entries(metrics.categories)
+        .map(([category, value]) => ({
+            category,
+            value,
+            percent: metrics.totalUsd > 0 ? (value / metrics.totalUsd) * 100 : 0
+        }))
+        .filter((item) => item.value > 0)
+        .sort((a, b) => b.value - a.value);
+
+    if (!rows.length) {
+        this.els.categoryBreakdown.innerHTML = '<div class="wallet-empty-note">No category exposure found.</div>';
+        return;
+    }
+
+    this.els.categoryBreakdown.innerHTML = rows.map((item) => `
+        <div class="wallet-category-row">
+            <div>
+                <strong>${this.getCategoryLabel(item.category)}</strong>
+                <span>${this.formatCurrency(item.value)}</span>
+            </div>
+
+            <div class="wallet-category-meter">
+                <div class="wallet-category-bar">
+                    <span style="width:${Math.min(item.percent, 100).toFixed(2)}%"></span>
+                </div>
+                <small>${item.percent.toFixed(1)}%</small>
+            </div>
+        </div>
+    `).join('');
+}
+
+getCategoryLabel(category) {
+    const labels = {
+        stable: 'Stablecoins',
+        bluechip: 'Bluechips',
+        defi: 'DeFi',
+        l2: 'Layer 2',
+        meme: 'Meme / High Beta',
+        ai: 'AI',
+        other: 'Other'
+    };
+
+    return labels[category] || category;
+}
+
+renderAlphaCandidates(metrics) {
+    if (!this.els.topOpportunity) return;
+
+    const candidates = metrics.positiveMomentumAssets.slice(0, 5);
+
+    if (!candidates.length) {
+        this.els.topOpportunity.innerHTML = `
+            <div class="wallet-empty-note">
+                No positive momentum holdings found in this scan.
+            </div>
+        `;
+        return;
+    }
+
+    this.els.topOpportunity.innerHTML = candidates.map((asset, index) => `
+        <div class="wallet-alpha-item">
+            <div class="wallet-alpha-rank">${index + 1}</div>
+
+            <div class="wallet-alpha-main">
+                <strong>${this.escapeHtml(asset.symbol)}</strong>
+                <span>${this.escapeHtml(asset.name)}</span>
+            </div>
+
+            <div class="wallet-alpha-side">
+                <b class="positive-change">+${asset.change24h.toFixed(2)}%</b>
+                <small>${asset.allocation.toFixed(1)}% alloc.</small>
+            </div>
+        </div>
+    `).join('');
+}
+
+renderRiskFlags(metrics) {
+    if (!this.els.riskFlags) return;
+
+    const flags = [];
+
+    if (metrics.topRatio >= 60 && metrics.topAsset) {
+        flags.push({
+            icon: '🎯',
+            title: 'High concentration',
+            text: `${metrics.topAsset.symbol} controls ${metrics.topRatio.toFixed(1)}% of wallet value.`
+        });
+    }
+
+    if (metrics.unpricedRatio >= 25) {
+        flags.push({
+            icon: '🧩',
+            title: 'Many unpriced tokens',
+            text: `${metrics.unpricedCount} assets do not have reliable USD pricing.`
+        });
+    }
+
+    if (metrics.nativeBalance > 0 && metrics.nativeBalance < 0.01) {
+        flags.push({
+            icon: '⛽',
+            title: 'Low native gas balance',
+            text: `Native balance is only ${this.formatAmount(metrics.nativeBalance)} ${this.getChain().native}.`
+        });
+    }
+
+    if (metrics.memeRatio >= 20) {
+        flags.push({
+            icon: '🎲',
+            title: 'High-beta exposure',
+            text: `${metrics.memeRatio.toFixed(1)}% of value is in meme/high-beta assets.`
+        });
+    }
+
+    if (metrics.activityCount === 0) {
+        flags.push({
+            icon: '🕰️',
+            title: 'No recent token flow',
+            text: 'No recent token operation was returned by the endpoint.'
+        });
+    }
+
+    if (!flags.length) {
+        flags.push({
+            icon: '✅',
+            title: 'No major red flag',
+            text: 'No strong concentration, pricing, or activity risk detected.'
+        });
+    }
+
+    this.els.riskFlags.innerHTML = flags.map((flag) => `
+        <div class="wallet-flag-item">
+            <div class="wallet-flag-icon">${flag.icon}</div>
+            <div>
+                <strong>${this.escapeHtml(flag.title)}</strong>
+                <p>${this.escapeHtml(flag.text)}</p>
+            </div>
+        </div>
+    `).join('');
+}
+
+getLatestSnapshot(address, chainKey) {
+    const key = `${chainKey}:${address.toLowerCase()}`;
+    const allSnapshots = this.getWalletSnapshots();
+    const snapshots = allSnapshots[key] || [];
+
+    if (!snapshots.length) return null;
+
+    return snapshots[snapshots.length - 1];
+}
+
+saveWalletSnapshot(address, chainKey, parsed) {
+    const key = `${chainKey}:${address.toLowerCase()}`;
+    const allSnapshots = this.getWalletSnapshots();
+
+    if (!allSnapshots[key]) allSnapshots[key] = [];
+
+    const topAsset = parsed.assets.find((asset) => asset.value > 0);
+
+    allSnapshots[key].push({
+        timestamp: new Date().toISOString(),
+        totalUsd: parsed.totalUsd || 0,
+        tokenCount: parsed.assets.length,
+        pricedCount: parsed.pricedCount || 0,
+        topSymbol: topAsset?.symbol || null,
+        topValue: topAsset?.value || 0
+    });
+
+    allSnapshots[key] = allSnapshots[key].slice(-30);
+
+    localStorage.setItem(this.snapshotStorageKey, JSON.stringify(allSnapshots));
+}
+
+getWalletSnapshots() {
+    try {
+        return JSON.parse(localStorage.getItem(this.snapshotStorageKey) || '{}');
+    } catch {
+        return {};
+    }
+}
+    
     calculateWalletScore(parsed, rawInfo) {
         let score = 0;
 
@@ -9068,6 +9514,7 @@ class WalletTracker {
         if (this.els.score) this.els.score.textContent = '--';
         if (this.els.scoreLabel) this.els.scoreLabel.textContent = 'Scan required';
         if (this.els.topHolding) this.els.topHolding.textContent = 'Top: --';
+        
 
         if (this.els.insights) {
             this.els.insights.innerHTML = '<div class="wallet-empty-note">Signals will appear after scanning a wallet.</div>';
@@ -9086,7 +9533,29 @@ class WalletTracker {
                 </tr>
             `;
         }
+if (this.els.dnaTags) {
+    this.els.dnaTags.innerHTML = '<div class="wallet-empty-note">Wallet profile will appear after scanning.</div>';
+}
 
+if (this.els.riskMatrix) {
+    this.els.riskMatrix.innerHTML = '<div class="wallet-empty-note">Risk matrix will appear after scanning.</div>';
+}
+
+if (this.els.snapshotDelta) {
+    this.els.snapshotDelta.innerHTML = '<div class="wallet-empty-note">No previous snapshot yet.</div>';
+}
+
+if (this.els.categoryBreakdown) {
+    this.els.categoryBreakdown.innerHTML = '<div class="wallet-empty-note">Category exposure will appear after scanning.</div>';
+}
+
+if (this.els.topOpportunity) {
+    this.els.topOpportunity.innerHTML = '<div class="wallet-empty-note">Potential alpha candidates will appear after scanning.</div>';
+}
+
+if (this.els.riskFlags) {
+    this.els.riskFlags.innerHTML = '<div class="wallet-empty-note">Risk flags will appear after scanning.</div>';
+}
         if (this.allocationChart) {
             this.allocationChart.destroy();
             this.allocationChart = null;
