@@ -1825,130 +1825,512 @@
             </div>
         </section>
 <section id="ta-screener" class="page">
-            <h2>Auto TA Screener</h2>
-            <p class="section-description">Real-time technical analysis algorithm scanning top Binance futures for RSI, MACD, and Trend signals.</p>
+    <h2>Auto TA Screener</h2>
+    <p class="section-description">
+        Scan Binance pairs with RSI, MACD, EMA trend, volume expansion, and confluence-based trading signals.
+    </p>
 
-            <div class="defi-panel full-width">
-                <div class="panel-header">
-                    <h3>🤖 Algorithmic Signals (4H Timeframe)</h3>
-                    <div class="refresh-indicator">
-                        <span id="ta-last-update" style="font-size:0.75rem; color:var(--text-muted)"></span>
-                        <button id="ta-refresh-btn" class="refresh-btn">🔄 Scan Market</button>
-                    </div>
+    <div class="ta-control-center">
+        <div class="ta-control-panel">
+            <div class="ta-control-grid">
+                <div class="screener-filter">
+                    <label>Market</label>
+                    <select id="ta-market">
+                        <option value="futures">Binance Futures</option>
+                        <option value="spot">Binance Spot</option>
+                    </select>
                 </div>
-                <div class="panel-body defi-table-body">
-                    <table class="defi-table">
-                        <thead>
-                            <tr>
-                                <th>Coin</th>
-                                <th>Price</th>
-                                <th>RSI (14)</th>
-                                <th>Signal</th>
-                                <th>Trend State</th>
-                            </tr>
-                        </thead>
-                        <tbody id="ta-tbody">
-                            <tr><td colspan="5" class="text-center" style="padding: 3rem;">
-                                <div class="loading-spinner"></div>
-                                <div style="margin-top: 1rem; color: var(--text-muted);">Running technical analysis on top 40 pairs...</div>
-                            </td></tr>
-                        </tbody>
-                    </table>
+
+                <div class="screener-filter">
+                    <label>Timeframe</label>
+                    <select id="ta-timeframe">
+                        <option value="15m">15m</option>
+                        <option value="1h">1h</option>
+                        <option value="4h" selected>4h</option>
+                        <option value="1d">1D</option>
+                    </select>
+                </div>
+
+                <div class="screener-filter">
+                    <label>Pairs</label>
+                    <select id="ta-limit">
+                        <option value="20">Top 20</option>
+                        <option value="30" selected>Top 30</option>
+                        <option value="40">Top 40</option>
+                        <option value="60">Top 60</option>
+                    </select>
+                </div>
+
+                <div class="screener-filter">
+                    <label>Signal Filter</label>
+                    <select id="ta-filter">
+                        <option value="all">All Signals</option>
+                        <option value="buy">Buy Watch</option>
+                        <option value="sell">Sell Watch</option>
+                        <option value="high">High Confidence</option>
+                        <option value="oversold">Oversold RSI</option>
+                        <option value="overbought">Overbought RSI</option>
+                        <option value="volume">Volume Spike</option>
+                    </select>
+                </div>
+
+                <div class="screener-filter">
+                    <label>Sort</label>
+                    <select id="ta-sort">
+                        <option value="confidence_desc">Confidence ↓</option>
+                        <option value="rsi_low">RSI Low → High</option>
+                        <option value="rsi_high">RSI High → Low</option>
+                        <option value="volume_desc">Volume Spike ↓</option>
+                        <option value="change_desc">24h Change ↓</option>
+                        <option value="change_asc">24h Change ↑</option>
+                    </select>
+                </div>
+
+                <div class="screener-filter">
+                    <label>Search</label>
+                    <input type="text" id="ta-search" placeholder="BTC, ETH, SOL...">
                 </div>
             </div>
-        </section>
 
-        <section id="max-pain" class="page">
-            <h2>Options Max Pain Radar</h2>
-            <p class="section-description">Live derivatives data from Deribit. Max Pain is the strike price with the most open options contracts.</p>
+            <div class="ta-action-row">
+                <div>
+                    <span id="ta-scan-status">Open this tab or click scan to run technical analysis.</span>
+                    <small id="ta-last-update">Last Scan: --</small>
+                </div>
 
-            <div class="macro-charts-grid">
-                <div class="defi-panel">
-                    <div class="panel-header">
-                        <h3 style="color: #F7931A;">₿ BTC Nearest Expiry</h3>
-                        <span id="btc-expiry-date" style="font-size:0.75rem; color:var(--text-muted)">Loading...</span>
-                    </div>
-                    <div class="panel-body" style="text-align: center; padding: 2rem;">
-                        <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Calculated Max Pain Price</div>
-                        <div id="btc-max-pain-price" style="font-size: 3rem; font-weight: 800; color: var(--yellow); font-family: 'JetBrains Mono', monospace; text-shadow: 0 0 20px rgba(240,185,11,0.2);">$--</div>
-                        
-                        <div style="display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-light);">
-                            <div>
-                                <div style="font-size: 0.8rem; color: var(--green);">Call OI (Bulls)</div>
-                                <div id="btc-call-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
+                <button id="ta-refresh-btn" class="refresh-btn">🔄 Scan Market</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="ta-summary-grid">
+        <div class="ta-stat-card">
+            <span>Pairs Scanned</span>
+            <strong id="ta-total-pairs">--</strong>
+            <small>Top volume USDT pairs</small>
+        </div>
+
+        <div class="ta-stat-card">
+            <span>Buy Watch</span>
+            <strong id="ta-bullish-count">--</strong>
+            <small>RSI / MACD / EMA confluence</small>
+        </div>
+
+        <div class="ta-stat-card">
+            <span>Sell Watch</span>
+            <strong id="ta-bearish-count">--</strong>
+            <small>Weak trend or rejection setups</small>
+        </div>
+
+        <div class="ta-stat-card">
+            <span>High Confidence</span>
+            <strong id="ta-high-conviction">--</strong>
+            <small>Score above 70</small>
+        </div>
+    </div>
+
+    <div class="ta-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📊 Signal Distribution</h3>
+            </div>
+
+            <div class="panel-body ta-chart-body">
+                <canvas id="ta-signal-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 Market Insights</h3>
+            </div>
+
+            <div class="panel-body">
+                <div id="ta-insights" class="ta-insights">
+                    <div class="ta-empty-note">Run a scan to generate market insights.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>🤖 Algorithmic TA Signals</h3>
+            <span class="ta-mini-note">RSI 14 · MACD 12/26/9 · EMA 20/50 · Volume Ratio</span>
+        </div>
+
+        <div class="panel-body defi-table-body">
+            <table class="defi-table ta-table">
+                <thead>
+                    <tr>
+                        <th>Pair</th>
+                        <th>Price</th>
+                        <th>24h</th>
+                        <th>RSI</th>
+                        <th>MACD Hist.</th>
+                        <th>Trend</th>
+                        <th>Volume</th>
+                        <th>Score</th>
+                        <th>Setup</th>
+                        <th>Chart</th>
+                    </tr>
+                </thead>
+
+                <tbody id="ta-tbody">
+                    <tr>
+                        <td colspan="10" class="text-center" style="padding: 3rem;">
+                            <div class="loading-spinner"></div>
+                            <div style="margin-top: 1rem; color: var(--text-muted);">
+                                Running technical analysis on top pairs...
                             </div>
-                            <div>
-                                <div style="font-size: 0.8rem; color: var(--red);">Put OI (Bears)</div>
-                                <div id="btc-put-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
 
-                <div class="defi-panel">
-                    <div class="panel-header">
-                        <h3 style="color: #627EEA;">Ξ ETH Nearest Expiry</h3>
-                        <span id="eth-expiry-date" style="font-size:0.75rem; color:var(--text-muted)">Loading...</span>
-                    </div>
-                    <div class="panel-body" style="text-align: center; padding: 2rem;">
-                        <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Calculated Max Pain Price</div>
-                        <div id="eth-max-pain-price" style="font-size: 3rem; font-weight: 800; color: var(--blue); font-family: 'JetBrains Mono', monospace; text-shadow: 0 0 20px rgba(41,98,255,0.2);">$--</div>
-                        
-                        <div style="display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-light);">
-                            <div>
-                                <div style="font-size: 0.8rem; color: var(--green);">Call OI (Bulls)</div>
-                                <div id="eth-call-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
-                            </div>
-                            <div>
-                                <div style="font-size: 0.8rem; color: var(--red);">Put OI (Bears)</div>
-                                <div id="eth-put-oi" style="font-weight: bold; font-family: 'JetBrains Mono', monospace;">--</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="tool-info" style="margin-top: 1.5rem;">
-                <h4>📚 What is Max Pain?</h4>
-                <p>In the options market, the "Max Pain" price is the strike price where the highest number of open options contracts (both Calls and Puts) expire worthless. Market makers often push the underlying asset's price toward this level as expiration approaches to minimize their own payouts.</p>
-            </div>
-        </section>
+<section id="max-pain" class="page">
+    <h2>Options Max Pain Radar</h2>
+    <p class="section-description">
+        Analyze Deribit options open interest, true max pain levels, put/call ratio, expiry pressure and strike-level positioning.
+    </p>
 
-        <section id="wallet-tracker" class="page">
-            <h2>Smart Money Tracker</h2>
-            <p class="section-description">Analyze EVM wallets to discover token holdings and portfolio values (Powered by Ethplorer).</p>
-
-            <div class="calculator-container" style="max-width: 100%; margin-bottom: 1.5rem;">
-                <div class="calc-inputs" style="display: flex; gap: 1rem; align-items: flex-end;">
-                    <div class="input-group" style="flex: 1; margin: 0;">
-                        <label for="wallet-address">Ethereum Wallet Address</label>
-                        <input type="text" id="wallet-address" placeholder="0x..." style="font-family: 'JetBrains Mono', monospace;">
-                    </div>
-                    <button id="scan-wallet-btn" class="calc-btn" style="width: auto; padding: 0.75rem 2rem;">🕵️‍♂️ Scan Wallet</button>
-                </div>
+    <div class="maxpain-control-panel">
+        <div class="maxpain-control-grid">
+            <div class="screener-filter">
+                <label>Asset</label>
+                <select id="maxpain-asset">
+                    <option value="BTC" selected>Bitcoin Options</option>
+                    <option value="ETH">Ethereum Options</option>
+                    <option value="SOL">Solana Options</option>
+                </select>
             </div>
 
-            <div class="defi-panel full-width">
-                <div class="panel-header">
-                    <h3>💼 Wallet Holdings</h3>
-                    <div id="wallet-total-usd" style="font-weight: bold; color: var(--green); font-family: 'JetBrains Mono', monospace;">$--</div>
-                </div>
-                <div class="panel-body defi-table-body">
-                    <table class="defi-table">
-                        <thead>
-                            <tr>
-                                <th>Token</th>
-                                <th>Balance</th>
-                                <th>Price</th>
-                                <th>Total Value (USD)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="wallet-tbody">
-                            <tr><td colspan="4" class="text-center" style="padding: 2rem; color: var(--text-muted);">Enter a wallet address to scan its tokens.</td></tr>
-                        </tbody>
-                    </table>
+            <div class="screener-filter">
+                <label>Expiry</label>
+                <select id="maxpain-expiry">
+                    <option value="auto">Highest OI Expiry</option>
+                    <option value="nearest">Nearest Expiry</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Min Strike OI</label>
+                <input type="number" id="maxpain-min-oi" value="0" min="0" step="1">
+            </div>
+
+            <div class="screener-filter">
+                <label>Strike Table</label>
+                <select id="maxpain-strike-sort">
+                    <option value="combined_desc">Combined OI ↓</option>
+                    <option value="strike_asc">Strike ↑</option>
+                    <option value="call_desc">Call OI ↓</option>
+                    <option value="put_desc">Put OI ↓</option>
+                    <option value="pain_asc">Pain ↓</option>
+                </select>
+            </div>
+
+            <div class="screener-filter maxpain-refresh-wrap">
+                <label>&nbsp;</label>
+                <button id="maxpain-refresh-btn" class="refresh-btn">🔄 Refresh Options</button>
+            </div>
+        </div>
+
+        <div class="maxpain-status-row">
+            <span id="maxpain-status">Open this tab or click refresh to load options data.</span>
+            <small id="maxpain-last-update">Last Update: --</small>
+        </div>
+    </div>
+
+    <div class="maxpain-summary-grid">
+        <div class="maxpain-stat-card hero">
+            <span>Calculated Max Pain</span>
+            <strong id="maxpain-price">$--</strong>
+            <small id="maxpain-expiry-label">Expiry: --</small>
+        </div>
+
+        <div class="maxpain-stat-card">
+            <span>Spot Price</span>
+            <strong id="maxpain-spot">$--</strong>
+            <small id="maxpain-distance">Distance: --</small>
+        </div>
+
+        <div class="maxpain-stat-card">
+            <span>Put / Call Ratio</span>
+            <strong id="maxpain-pcr">--</strong>
+            <small id="maxpain-pcr-label">Sentiment: --</small>
+        </div>
+
+        <div class="maxpain-stat-card">
+            <span>Selected Expiry OI</span>
+            <strong id="maxpain-expiry-oi">--</strong>
+            <small id="maxpain-days-left">Days left: --</small>
+        </div>
+    </div>
+
+    <div class="maxpain-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📉 Pain Curve</h3>
+                <span class="maxpain-mini-note">Lower value = stronger max pain zone</span>
+            </div>
+            <div class="panel-body maxpain-chart-body">
+                <canvas id="maxpain-pain-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📊 Strike Open Interest</h3>
+                <span class="maxpain-mini-note">Calls vs Puts by strike</span>
+            </div>
+            <div class="panel-body maxpain-chart-body">
+                <canvas id="maxpain-oi-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="maxpain-insights-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 Options Insights</h3>
+            </div>
+            <div class="panel-body">
+                <div id="maxpain-insights" class="maxpain-insights">
+                    <div class="maxpain-empty-note">Options insights will appear after loading data.</div>
                 </div>
             </div>
-        </section>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📅 Expiry Overview</h3>
+                <span id="maxpain-total-oi" class="maxpain-mini-note">Total OI: --</span>
+            </div>
+            <div class="panel-body defi-table-body">
+                <table class="defi-table maxpain-table">
+                    <thead>
+                        <tr>
+                            <th>Expiry</th>
+                            <th>Days</th>
+                            <th>Max Pain</th>
+                            <th>Call OI</th>
+                            <th>Put OI</th>
+                            <th>P/C</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="maxpain-expiry-tbody">
+                        <tr>
+                            <td colspan="7" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                                Loading expiry data...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>🎯 Strike-Level Positioning</h3>
+            <span class="maxpain-mini-note">Highest OI strikes and payout pressure</span>
+        </div>
+
+        <div class="panel-body defi-table-body">
+            <table class="defi-table maxpain-table">
+                <thead>
+                    <tr>
+                        <th>Strike</th>
+                        <th>Call OI</th>
+                        <th>Put OI</th>
+                        <th>Combined OI</th>
+                        <th>Call Share</th>
+                        <th>Distance</th>
+                        <th>Estimated Pain</th>
+                    </tr>
+                </thead>
+                <tbody id="maxpain-strike-tbody">
+                    <tr>
+                        <td colspan="7" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                            Select an expiry to view strike positioning.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="tool-info" style="margin-top: 1.5rem;">
+        <h4>📚 What is Max Pain?</h4>
+        <p>
+            Max Pain is the strike price where the total theoretical payout of open call and put options is minimized at expiry.
+            It is not a guaranteed price target, but it helps identify where options positioning may create magnetic pressure near expiration.
+        </p>
+    </div>
+</section>
+
+<section id="wallet-tracker" class="page">
+    <h2>Smart Money Tracker</h2>
+    <p class="section-description">
+        Analyze EVM wallets, track token allocations, recent flows, and wallet quality signals.
+        Powered by Ethplorer-compatible APIs.
+    </p>
+
+    <div class="wallet-command-center">
+        <div class="wallet-scan-panel">
+            <div class="wallet-input-grid">
+                <div class="input-group wallet-chain-field">
+                    <label for="wallet-chain">Chain</label>
+                    <select id="wallet-chain">
+                        <option value="eth">Ethereum</option>
+                        <option value="bnb">BNB Chain</option>
+                        <option value="linea">Linea</option>
+                        <option value="blast">Blast</option>
+                    </select>
+                </div>
+
+                <div class="input-group wallet-address-field">
+                    <label for="wallet-address">Wallet Address</label>
+                    <input type="text" id="wallet-address" placeholder="0x..." autocomplete="off">
+                </div>
+
+                <button id="scan-wallet-btn" class="wallet-primary-btn">🕵️‍♂️ Scan Wallet</button>
+            </div>
+
+            <div class="wallet-action-row">
+                <input type="text" id="wallet-label" placeholder="Optional label e.g. Fund Wallet, Whale #1">
+                <button id="save-wallet-btn" class="wallet-secondary-btn">Save</button>
+                <button id="clear-wallet-btn" class="wallet-ghost-btn">Clear</button>
+                <button id="export-wallet-btn" class="wallet-ghost-btn">Export CSV</button>
+            </div>
+
+            <div class="wallet-meta-row">
+                <span id="wallet-status">Enter a wallet address to start analysis.</span>
+                <span id="wallet-last-updated">Last update: --</span>
+            </div>
+        </div>
+
+        <div class="wallet-saved-panel">
+            <div class="wallet-panel-title">Tracked Wallets</div>
+            <div id="saved-wallets-list" class="saved-wallets-list">
+                <div class="wallet-empty-note">No saved wallets yet.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="wallet-summary-grid">
+        <div class="wallet-stat-card">
+            <span>Total Portfolio</span>
+            <strong id="wallet-total-usd">$--</strong>
+            <small id="wallet-native-balance">Native: --</small>
+        </div>
+
+        <div class="wallet-stat-card">
+            <span>Asset Count</span>
+            <strong id="wallet-token-count">--</strong>
+            <small id="wallet-priced-count">Priced assets: --</small>
+        </div>
+
+        <div class="wallet-stat-card">
+            <span>Recent Activity</span>
+            <strong id="wallet-activity-count">--</strong>
+            <small id="wallet-last-activity">Last activity: --</small>
+        </div>
+
+        <div class="wallet-stat-card score-card">
+            <span>Wallet Quality</span>
+            <strong id="wallet-score">--</strong>
+            <small id="wallet-score-label">Scan required</small>
+        </div>
+    </div>
+
+    <div class="wallet-analytics-grid">
+        <div class="defi-panel wallet-chart-panel">
+            <div class="panel-header">
+                <h3>📊 Allocation Breakdown</h3>
+                <span id="wallet-top-holding" class="wallet-mini-stat">Top: --</span>
+            </div>
+
+            <div class="panel-body wallet-chart-body">
+                <canvas id="wallet-allocation-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel wallet-insights-panel">
+            <div class="panel-header">
+                <h3>🧠 Smart Signals</h3>
+                <span id="wallet-chain-badge" class="wallet-chain-badge">Ethereum</span>
+            </div>
+
+            <div class="panel-body">
+                <div id="wallet-insights" class="wallet-insights">
+                    <div class="wallet-empty-note">Signals will appear after scanning a wallet.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="wallet-table-toolbar">
+        <div>
+            <h3>💼 Wallet Holdings</h3>
+            <p>Filter small balances and sort by value, token, or 24h change.</p>
+        </div>
+
+        <div class="wallet-table-controls">
+            <input type="number" id="wallet-min-value" min="0" step="1" value="1" aria-label="Minimum USD value">
+
+            <select id="wallet-sort">
+                <option value="value_desc">Value ↓</option>
+                <option value="value_asc">Value ↑</option>
+                <option value="symbol_asc">Symbol A-Z</option>
+                <option value="change_desc">24h Change ↓</option>
+                <option value="change_asc">24h Change ↑</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-body defi-table-body">
+            <table class="defi-table wallet-holdings-table">
+                <thead>
+                    <tr>
+                        <th>Token</th>
+                        <th>Balance</th>
+                        <th>Price</th>
+                        <th>24h</th>
+                        <th>Allocation</th>
+                        <th>Total Value</th>
+                    </tr>
+                </thead>
+
+                <tbody id="wallet-tbody">
+                    <tr>
+                        <td colspan="6" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                            Enter a wallet address to scan its tokens.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width wallet-activity-panel">
+        <div class="panel-header">
+            <h3>🔁 Recent Token Flows</h3>
+            <span class="wallet-mini-stat">Latest operations</span>
+        </div>
+
+        <div class="panel-body">
+            <div id="wallet-activity-list" class="wallet-activity-list">
+                <div class="wallet-empty-note">Recent transactions will appear here after scanning.</div>
+            </div>
+        </div>
+    </div>
+</section>
     </main>
     </div>
 
