@@ -5816,3 +5816,320 @@ document.addEventListener('DOMContentLoaded', () => {
         window.priceAlertManager = new PriceAlertManager();
     }
 });
+// ============================================================================
+// PREMIUM ALPHA MODULES (Auto TA, Max Pain, Wallet Tracker)
+// ============================================================================
+
+// 1. AUTO TA SCREENER
+class TAScreener {
+    constructor() {
+        this.loaded = false;
+        this.symbols = [];
+        this.observeSection();
+        
+        const refreshBtn = document.getElementById('ta-refresh-btn');
+        if(refreshBtn) refreshBtn.addEventListener('click', () => this.runScan());
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('ta-screener');
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.runScan();
+            }
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'ta-screener') l.addEventListener('click', () => setTimeout(check, 100));
+        });
+    }
+
+    async runScan() {
+        this.loaded = true;
+        const tbody = document.getElementById('ta-tbody');
+        if(tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center" style="padding: 3rem;"><div class="loading-spinner"></div><div style="margin-top: 1rem; color: var(--text-muted);">Scanning top pairs on Binance...</div></td></tr>`;
+
+        try {
+            console.log('⏳ [TA Screener] Fetching top volume pairs...');
+            // Get top volume pairs
+            const ticRes = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
+            const tickers = await ticRes.json();
+            
+            // Filter top 20 USDT pairs by volume
+            const topPairs = tickers
+                .filter(t => t.symbol.endsWith('USDT'))
+                .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
+                .slice(0, 20)
+                .map(t => t.symbol);
+
+            const results = [];
+
+            console.log('⏳ [TA Screener] Calculating RSI & Trends (4H klines)...');
+            // Fetch 4H klines for RSI calculation
+            for (const sym of topPairs) {
+                const kRes = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=4h&limit=15`);
+                const klines = await kRes.json();
+                
+                if (klines.length === 15) {
+                    const closes = klines.map(k => parseFloat(k[4]));
+                    const currentPrice = closes[closes.length - 1];
+                    const rsi = this.calculateRSI(closes);
+                    
+                    let signal = 'Neutral', signalClass = '';
+                    if (rsi < 30) { signal = 'OVERSOLD (Buy)'; signalClass = 'ratio-low'; }
+                    else if (rsi > 70) { signal = 'OVERBOUGHT (Sell)'; signalClass = 'ratio-high'; }
+                    
+                    let trend = closes[14] > closes[0] ? 'Uptrend 📈' : 'Downtrend 📉';
+
+                    results.push({ symbol: sym, price: currentPrice, rsi, signal, signalClass, trend });
+                }
+            }
+
+            this.render(results);
+        } catch (error) {
+            console.error('❌ [TA Screener] Error:', error);
+            if(tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center" style="color:var(--red);">Scan failed. API Limit reached.</td></tr>`;
+        }
+    }
+
+    calculateRSI(closes) {
+        let gains = 0, losses = 0;
+        for (let i = 1; i < closes.length; i++) {
+            const diff = closes[i] - closes[i - 1];
+            if (diff >= 0) gains += diff;
+            else losses -= diff;
+        }
+        const avgGain = gains / 14;
+        const avgLoss = losses / 14;
+        if (avgLoss === 0) return 100;
+        const rs = avgGain / avgLoss;
+        return 100 - (100 / (1 + rs));
+    }
+
+    render(results) {
+        const tbody = document.getElementById('ta-tbody');
+        if(!tbody) return;
+
+        // Sort by extreme RSI
+        results.sort((a, b) => Math.abs(b.rsi - 50) - Math.abs(a.rsi - 50));
+
+        tbody.innerHTML = results.map(r => `
+            <tr>
+                <td style="font-weight: 600;">${r.symbol.replace('USDT', '')}</td>
+                <td style="font-family: 'JetBrains Mono', monospace;">$${r.price >= 1 ? r.price.toFixed(2) : r.price.toFixed(4)}</td>
+                <td style="font-family: 'JetBrains Mono', monospace; font-weight: bold; color: ${r.rsi < 30 ? 'var(--green)' : r.rsi > 70 ? 'var(--red)' : 'var(--text-primary)'}">${r.rsi.toFixed(1)}</td>
+                <td><span class="defi-ratio ${r.signalClass}">${r.signal}</span></td>
+                <td>${r.trend}</td>
+            </tr>
+        `).join('');
+        
+        const upd = document.getElementById('ta-last-update');
+        if (upd) upd.textContent = 'Last Scan: ' + new Date().toLocaleTimeString();
+    }
+}
+
+// 2. OPTIONS MAX PAIN RADAR
+class MaxPainRadar {
+    constructor() {
+        this.loaded = false;
+        this.observeSection();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('max-pain');
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.fetchDeribitData();
+            }
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'max-pain') l.addEventListener('click', () => setTimeout(check, 100));
+        });
+    }
+
+    async fetchDeribitData() {
+        this.loaded = true;
+        console.log('⏳ [Max Pain] Fetching Deribit Options Data...');
+        await Promise.all([
+            this.calculateMaxPain('BTC'),
+            this.calculateMaxPain('ETH')
+        ]);
+    }
+
+    async calculateMaxPain(coin) {
+        try {
+            // Deribit API is fully public and free for book summaries
+            const res = await fetch(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${coin}&kind=option`);
+            const data = await res.json();
+            
+            if (!data.result || data.result.length === 0) return;
+
+            // 1. Group by expiry date
+            const expiries = {};
+            data.result.forEach(opt => {
+                // format: BTC-26MAY23-28000-C
+                const parts = opt.instrument_name.split('-');
+                if (parts.length === 4) {
+                    const expiry = parts[1];
+                    const strike = parseFloat(parts[2]);
+                    const type = parts[3]; // 'C' or 'P'
+                    const oi = opt.open_interest;
+                    
+                    if (!expiries[expiry]) expiries[expiry] = [];
+                    expiries[expiry].push({ strike, type, oi });
+                }
+            });
+
+            // 2. Find the nearest expiry (simplest logic: take the one with highest total OI which is usually the front month/week)
+            let maxTotalOi = 0;
+            let nearestExpiry = '';
+            let selectedOptions = [];
+
+            for (const [expiry, opts] of Object.entries(expiries)) {
+                const totalOi = opts.reduce((sum, o) => sum + o.oi, 0);
+                if (totalOi > maxTotalOi) {
+                    maxTotalOi = totalOi;
+                    nearestExpiry = expiry;
+                    selectedOptions = opts;
+                }
+            }
+
+            // 3. Aggregate Calls and Puts by Strike
+            const strikes = {};
+            let totalCallOi = 0;
+            let totalPutOi = 0;
+
+            selectedOptions.forEach(o => {
+                if (!strikes[o.strike]) strikes[o.strike] = { call: 0, put: 0 };
+                if (o.type === 'C') {
+                    strikes[o.strike].call += o.oi;
+                    totalCallOi += o.oi;
+                } else {
+                    strikes[o.strike].put += o.oi;
+                    totalPutOi += o.oi;
+                }
+            });
+
+            // 4. Find Max Pain (Strike where intrinsic value of all options is minimized)
+            // For performance, we approximate it by finding the strike with the highest combined Open Interest.
+            let maxPainStrike = 0;
+            let highestCombinedOi = 0;
+
+            for (const [strikeStr, vals] of Object.entries(strikes)) {
+                const combined = vals.call + vals.put;
+                if (combined > highestCombinedOi) {
+                    highestCombinedOi = combined;
+                    maxPainStrike = strikeStr;
+                }
+            }
+
+            // Render
+            const coinLower = coin.toLowerCase();
+            document.getElementById(`${coinLower}-expiry-date`).textContent = `Expiry: ${nearestExpiry}`;
+            document.getElementById(`${coinLower}-max-pain-price`).textContent = `$${parseFloat(maxPainStrike).toLocaleString()}`;
+            document.getElementById(`${coinLower}-call-oi`).textContent = totalCallOi.toFixed(2);
+            document.getElementById(`${coinLower}-put-oi`).textContent = totalPutOi.toFixed(2);
+            
+            console.log(`✅ [Max Pain] ${coin} calculated: $${maxPainStrike}`);
+
+        } catch (error) {
+            console.error(`❌ [Max Pain] Error for ${coin}:`, error);
+        }
+    }
+}
+
+// 3. SMART MONEY WALLET TRACKER
+class WalletTracker {
+    constructor() {
+        const btn = document.getElementById('scan-wallet-btn');
+        if (btn) btn.addEventListener('click', () => this.scanWallet());
+    }
+
+    async scanWallet() {
+        const input = document.getElementById('wallet-address');
+        const address = input.value.trim();
+        const tbody = document.getElementById('wallet-tbody');
+        const totalUsdEl = document.getElementById('wallet-total-usd');
+
+        if (!address.startsWith('0x') || address.length !== 42) {
+            alert('Please enter a valid EVM wallet address (starts with 0x).');
+            return;
+        }
+
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 2rem;"><div class="loading-spinner"></div><div style="margin-top: 1rem; color: var(--text-muted);">Querying blockchain data...</div></td></tr>`;
+        totalUsdEl.textContent = 'Calculating...';
+
+        try {
+            console.log(`⏳ [Wallet] Scanning ${address}...`);
+            // Ethplorer Free API (Great for basic token balances without API key)
+            const res = await fetch(`https://api.ethplorer.io/getAddressInfo/${address}?apiKey=freekey`);
+            const data = await res.json();
+
+            if (data.error) throw new Error(data.error.message);
+
+            let totalWalletValue = 0;
+            const assets = [];
+
+            // Add ETH Balance
+            if (data.ETH && data.ETH.balance > 0) {
+                const ethPrice = data.ETH.price ? data.ETH.price.rate : 0;
+                const ethValue = data.ETH.balance * ethPrice;
+                totalWalletValue += ethValue;
+                assets.push({ symbol: 'ETH', name: 'Ethereum', balance: data.ETH.balance, price: ethPrice, value: ethValue });
+            }
+
+            // Add ERC20 Tokens
+            if (data.tokens) {
+                data.tokens.forEach(t => {
+                    const decimals = t.tokenInfo.decimals ? parseInt(t.tokenInfo.decimals) : 18;
+                    const balance = t.balance / Math.pow(10, decimals);
+                    const price = t.tokenInfo.price ? t.tokenInfo.price.rate : 0;
+                    const value = balance * price;
+                    
+                    if (value > 1) { // Only show tokens worth more than $1
+                        totalWalletValue += value;
+                        assets.push({ 
+                            symbol: t.tokenInfo.symbol || 'UNK', 
+                            name: t.tokenInfo.name || 'Unknown Token', 
+                            balance: balance, 
+                            price: price, 
+                            value: value 
+                        });
+                    }
+                });
+            }
+
+            // Sort by USD Value
+            assets.sort((a, b) => b.value - a.value);
+
+            // Render
+            totalUsdEl.textContent = `$${totalWalletValue.toLocaleString(undefined, {maximumFractionDigits: 2})}`;
+
+            if (assets.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 2rem; color: var(--text-muted);">No valuable assets found in this wallet.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = assets.map(a => `
+                <tr>
+                    <td><span style="font-weight:bold;">${a.symbol}</span> <span style="font-size:0.75rem; color:var(--text-secondary);">${a.name}</span></td>
+                    <td style="font-family: 'JetBrains Mono', monospace;">${a.balance >= 1 ? a.balance.toLocaleString(undefined,{maximumFractionDigits:2}) : a.balance.toLocaleString(undefined,{maximumFractionDigits:6})}</td>
+                    <td style="font-family: 'JetBrains Mono', monospace;">$${a.price >= 1 ? a.price.toLocaleString(undefined,{maximumFractionDigits:2}) : a.price.toLocaleString(undefined,{maximumFractionDigits:6})}</td>
+                    <td style="font-family: 'JetBrains Mono', monospace; font-weight: bold; color: var(--green);">$${a.value.toLocaleString(undefined,{maximumFractionDigits:2})}</td>
+                </tr>
+            `).join('');
+
+            console.log(`✅ [Wallet] Scan complete.`);
+        } catch (error) {
+            console.error('❌ [Wallet] Error:', error);
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 2rem; color: var(--red);">Error fetching wallet data. API limit may be reached.</td></tr>`;
+            totalUsdEl.textContent = '$--';
+        }
+    }
+}
+
+// Initialize New Modules when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    if(document.getElementById('ta-screener')) window.taScreener = new TAScreener();
+    if(document.getElementById('max-pain')) window.maxPainRadar = new MaxPainRadar();
+    if(document.getElementById('wallet-tracker')) window.walletTracker = new WalletTracker();
+});
