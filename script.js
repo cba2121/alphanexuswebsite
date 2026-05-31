@@ -5824,106 +5824,739 @@ document.addEventListener('DOMContentLoaded', () => {
 class TAScreener {
     constructor() {
         this.loaded = false;
-        this.symbols = [];
+        this.results = [];
+        this.signalChart = null;
+
+        this.cacheElements();
+        this.bindEvents();
         this.observeSection();
-        
-        const refreshBtn = document.getElementById('ta-refresh-btn');
-        if(refreshBtn) refreshBtn.addEventListener('click', () => this.runScan());
+    }
+
+    cacheElements() {
+        this.els = {
+            market: document.getElementById('ta-market'),
+            timeframe: document.getElementById('ta-timeframe'),
+            limit: document.getElementById('ta-limit'),
+            filter: document.getElementById('ta-filter'),
+            sort: document.getElementById('ta-sort'),
+            search: document.getElementById('ta-search'),
+            refreshBtn: document.getElementById('ta-refresh-btn'),
+            tbody: document.getElementById('ta-tbody'),
+            status: document.getElementById('ta-scan-status'),
+            lastUpdate: document.getElementById('ta-last-update'),
+            totalPairs: document.getElementById('ta-total-pairs'),
+            bullishCount: document.getElementById('ta-bullish-count'),
+            bearishCount: document.getElementById('ta-bearish-count'),
+            highConviction: document.getElementById('ta-high-conviction'),
+            insights: document.getElementById('ta-insights'),
+            chart: document.getElementById('ta-signal-chart')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.runScan(true));
+        this.els.filter?.addEventListener('change', () => this.render());
+        this.els.sort?.addEventListener('change', () => this.render());
+        this.els.search?.addEventListener('input', () => this.render());
+
+        this.els.market?.addEventListener('change', () => this.runScan(true));
+        this.els.timeframe?.addEventListener('change', () => this.runScan(true));
+        this.els.limit?.addEventListener('change', () => this.runScan(true));
     }
 
     observeSection() {
         const check = () => {
             const sec = document.getElementById('ta-screener');
+
             if (sec && sec.classList.contains('active') && !this.loaded) {
                 this.runScan();
             }
         };
-        document.querySelectorAll('.sidebar-link').forEach(l => {
-            if (l.dataset.section === 'ta-screener') l.addEventListener('click', () => setTimeout(check, 100));
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'ta-screener') {
+                link.addEventListener('click', () => setTimeout(check, 120));
+            }
         });
+
+        setTimeout(check, 300);
+    }
+
+    getApiConfig() {
+        const market = this.els.market?.value || 'futures';
+
+        if (market === 'spot') {
+            return {
+                name: 'Binance Spot',
+                tickerUrl: 'https://api.binance.com/api/v3/ticker/24hr',
+                klinesUrl: 'https://api.binance.com/api/v3/klines',
+                tradingViewSuffix: ''
+            };
+        }
+
+        return {
+            name: 'Binance Futures',
+            tickerUrl: 'https://fapi.binance.com/fapi/v1/ticker/24hr',
+            klinesUrl: 'https://fapi.binance.com/fapi/v1/klines',
+            tradingViewSuffix: '.P'
+        };
     }
 
     async runScan() {
         this.loaded = true;
-        const tbody = document.getElementById('ta-tbody');
-        if(tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center" style="padding: 3rem;"><div class="loading-spinner"></div><div style="margin-top: 1rem; color: var(--text-muted);">Scanning top pairs on Binance...</div></td></tr>`;
+        this.setLoading();
+
+        const api = this.getApiConfig();
+        const timeframe = this.els.timeframe?.value || '4h';
+        const limit = Number(this.els.limit?.value || 30);
 
         try {
-            console.log('⏳ [TA Screener] Fetching top volume pairs...');
-            // Get top volume pairs
-            const ticRes = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
-            const tickers = await ticRes.json();
-            
-            // Filter top 20 USDT pairs by volume
-            const topPairs = tickers
-                .filter(t => t.symbol.endsWith('USDT'))
-                .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
-                .slice(0, 20)
-                .map(t => t.symbol);
-
-            const results = [];
-
-            console.log('⏳ [TA Screener] Calculating RSI & Trends (4H klines)...');
-            // Fetch 4H klines for RSI calculation
-            for (const sym of topPairs) {
-                const kRes = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=4h&limit=15`);
-                const klines = await kRes.json();
-                
-                if (klines.length === 15) {
-                    const closes = klines.map(k => parseFloat(k[4]));
-                    const currentPrice = closes[closes.length - 1];
-                    const rsi = this.calculateRSI(closes);
-                    
-                    let signal = 'Neutral', signalClass = '';
-                    if (rsi < 30) { signal = 'OVERSOLD (Buy)'; signalClass = 'ratio-low'; }
-                    else if (rsi > 70) { signal = 'OVERBOUGHT (Sell)'; signalClass = 'ratio-high'; }
-                    
-                    let trend = closes[14] > closes[0] ? 'Uptrend 📈' : 'Downtrend 📉';
-
-                    results.push({ symbol: sym, price: currentPrice, rsi, signal, signalClass, trend });
-                }
+            if (this.els.status) {
+                this.els.status.textContent = `Fetching top ${limit} USDT pairs from ${api.name}...`;
             }
 
-            this.render(results);
+            const tickerResponse = await fetch(api.tickerUrl);
+            if (!tickerResponse.ok) throw new Error(`Ticker API error: ${tickerResponse.status}`);
+
+            const tickers = await tickerResponse.json();
+            if (!Array.isArray(tickers)) throw new Error('Unexpected ticker response');
+
+            const topPairs = tickers
+                .filter((ticker) => this.isValidUsdtPair(ticker.symbol))
+                .sort((a, b) => Number(b.quoteVolume || 0) - Number(a.quoteVolume || 0))
+                .slice(0, limit);
+
+            if (this.els.status) {
+                this.els.status.textContent = `Calculating RSI, MACD, EMA trend and volume profile on ${timeframe} candles...`;
+            }
+
+            const batches = this.chunk(topPairs, 6);
+            const results = [];
+
+            for (const batch of batches) {
+                const batchResults = await Promise.all(
+                    batch.map((ticker) => this.analyzePair(ticker, api, timeframe).catch((error) => {
+                        console.warn(`[TA Screener] ${ticker.symbol} skipped:`, error);
+                        return null;
+                    }))
+                );
+
+                results.push(...batchResults.filter(Boolean));
+            }
+
+            this.results = results;
+
+            this.render();
+            this.renderSummary(results);
+            this.renderInsights(results);
+            this.renderSignalChart(results);
+
+            if (this.els.status) {
+                this.els.status.textContent = `${results.length} pairs scanned successfully.`;
+            }
+
+            if (this.els.lastUpdate) {
+                this.els.lastUpdate.textContent = `Last Scan: ${new Date().toLocaleTimeString()}`;
+            }
+
+            if (this.els.refreshBtn) {
+                this.els.refreshBtn.disabled = false;
+            }
         } catch (error) {
             console.error('❌ [TA Screener] Error:', error);
-            if(tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center" style="color:var(--red);">Scan failed. API Limit reached.</td></tr>`;
+            this.renderError(error.message || 'Scan failed.');
         }
     }
 
-    calculateRSI(closes) {
-        let gains = 0, losses = 0;
-        for (let i = 1; i < closes.length; i++) {
+    async analyzePair(ticker, api, timeframe) {
+        const symbol = ticker.symbol;
+        const url = `${api.klinesUrl}?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(timeframe)}&limit=120`;
+
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Kline API error: ${response.status}`);
+
+        const klines = await response.json();
+        if (!Array.isArray(klines) || klines.length < 60) return null;
+
+        const closes = klines.map((kline) => Number(kline[4]));
+        const highs = klines.map((kline) => Number(kline[2]));
+        const lows = klines.map((kline) => Number(kline[3]));
+        const volumes = klines.map((kline) => Number(kline[5]));
+
+        const currentPrice = closes.at(-1);
+        const previousPrice = closes.at(-2);
+
+        const rsi = this.calculateRSI(closes, 14);
+        const macd = this.calculateMACD(closes);
+        const ema20 = this.calculateEMA(closes, 20);
+        const ema50 = this.calculateEMA(closes, 50);
+        const atr = this.calculateATR(highs, lows, closes, 14);
+
+        const volumeAvg = this.average(volumes.slice(-21, -1));
+        const volumeRatio = volumeAvg > 0 ? volumes.at(-1) / volumeAvg : 0;
+
+        const change24h = Number(ticker.priceChangePercent || 0);
+        const quoteVolume = Number(ticker.quoteVolume || 0);
+        const priceChange = previousPrice ? ((currentPrice - previousPrice) / previousPrice) * 100 : 0;
+
+        const trend = this.getTrend(currentPrice, ema20, ema50);
+        const bias = this.calculateBias({ rsi, macd, trend, change24h, volumeRatio, priceChange });
+        const setup = this.getSetup({ rsi, macd, trend, volumeRatio, bias, priceChange });
+        const risk = atr > 0 ? (atr / currentPrice) * 100 : 0;
+
+        return {
+            symbol,
+            base: symbol.replace('USDT', ''),
+            price: currentPrice,
+            change24h,
+            quoteVolume,
+            rsi,
+            macd,
+            ema20,
+            ema50,
+            trend,
+            volumeRatio,
+            priceChange,
+            risk,
+            bias,
+            setup,
+            chartUrl: `https://www.tradingview.com/chart/?symbol=BINANCE:${symbol}${api.tradingViewSuffix}`
+        };
+    }
+
+    calculateBias(data) {
+        let bull = 0;
+        let bear = 0;
+
+        if (data.rsi <= 30) bull += 24;
+        else if (data.rsi >= 70) bear += 24;
+        else if (data.rsi > 50 && data.rsi < 65) bull += 10;
+        else if (data.rsi < 50 && data.rsi > 35) bear += 10;
+
+        if (data.macd.histogram > 0 && data.macd.macd > data.macd.signal) bull += 24;
+        if (data.macd.histogram < 0 && data.macd.macd < data.macd.signal) bear += 24;
+
+        if (data.trend.state === 'Bullish') bull += 24;
+        else if (data.trend.state === 'Bearish') bear += 24;
+        else {
+            bull += 6;
+            bear += 6;
+        }
+
+        if (data.change24h > 0) bull += 10;
+        if (data.change24h < 0) bear += 10;
+
+        if (data.volumeRatio >= 1.5) {
+            if (bull >= bear) bull += 12;
+            else bear += 12;
+        }
+
+        if (data.priceChange > 0) bull += 6;
+        if (data.priceChange < 0) bear += 6;
+
+        const side = bull > bear + 12 ? 'BUY' : bear > bull + 12 ? 'SELL' : 'NEUTRAL';
+        const confidence = Math.min(100, Math.round((Math.max(bull, bear) / 100) * 100));
+
+        let label = 'Neutral';
+        let className = 'ta-neutral';
+
+        if (side === 'BUY' && confidence >= 70) {
+            label = 'Strong Buy';
+            className = 'ta-buy-strong';
+        } else if (side === 'BUY') {
+            label = 'Buy Watch';
+            className = 'ta-buy';
+        } else if (side === 'SELL' && confidence >= 70) {
+            label = 'Strong Sell';
+            className = 'ta-sell-strong';
+        } else if (side === 'SELL') {
+            label = 'Sell Watch';
+            className = 'ta-sell';
+        }
+
+        return {
+            side,
+            confidence,
+            label,
+            className,
+            bull,
+            bear
+        };
+    }
+
+    getSetup(data) {
+        if (data.rsi <= 32 && data.macd.histogram > 0) return 'Oversold Reversal';
+        if (data.trend.state === 'Bullish' && data.macd.histogram > 0 && data.volumeRatio >= 1.3) return 'Trend Continuation';
+        if (data.rsi >= 68 && data.macd.histogram < 0) return 'Overbought Rejection';
+        if (data.trend.state === 'Bearish' && data.macd.histogram < 0 && data.volumeRatio >= 1.3) return 'Bearish Momentum';
+        if (data.volumeRatio >= 2 && Math.abs(data.priceChange) >= 1) return 'Volume Expansion';
+        if (data.bias.side === 'BUY') return 'Bullish Watchlist';
+        if (data.bias.side === 'SELL') return 'Bearish Watchlist';
+
+        return 'No Clear Edge';
+    }
+
+    getTrend(price, ema20, ema50) {
+        if (ema20 > ema50 && price > ema20) {
+            return {
+                state: 'Bullish',
+                label: 'Bullish EMA Stack',
+                className: 'ta-trend-up'
+            };
+        }
+
+        if (ema20 < ema50 && price < ema20) {
+            return {
+                state: 'Bearish',
+                label: 'Bearish EMA Stack',
+                className: 'ta-trend-down'
+            };
+        }
+
+        return {
+            state: 'Range',
+            label: 'Range / Transition',
+            className: 'ta-trend-range'
+        };
+    }
+
+    calculateRSI(closes, period = 14) {
+        if (closes.length <= period) return 50;
+
+        let gains = 0;
+        let losses = 0;
+
+        for (let i = 1; i <= period; i++) {
             const diff = closes[i] - closes[i - 1];
+
             if (diff >= 0) gains += diff;
             else losses -= diff;
         }
-        const avgGain = gains / 14;
-        const avgLoss = losses / 14;
+
+        let avgGain = gains / period;
+        let avgLoss = losses / period;
+
+        for (let i = period + 1; i < closes.length; i++) {
+            const diff = closes[i] - closes[i - 1];
+            const gain = diff > 0 ? diff : 0;
+            const loss = diff < 0 ? Math.abs(diff) : 0;
+
+            avgGain = ((avgGain * (period - 1)) + gain) / period;
+            avgLoss = ((avgLoss * (period - 1)) + loss) / period;
+        }
+
         if (avgLoss === 0) return 100;
+
         const rs = avgGain / avgLoss;
         return 100 - (100 / (1 + rs));
     }
 
-    render(results) {
-        const tbody = document.getElementById('ta-tbody');
-        if(!tbody) return;
+    calculateEMA(values, period) {
+        const series = this.calculateEMASeries(values, period);
+        return series.length ? series.at(-1) : 0;
+    }
 
-        // Sort by extreme RSI
-        results.sort((a, b) => Math.abs(b.rsi - 50) - Math.abs(a.rsi - 50));
+    calculateEMASeries(values, period) {
+        if (!values || values.length < period) return [];
 
-        tbody.innerHTML = results.map(r => `
-            <tr>
-                <td style="font-weight: 600;">${r.symbol.replace('USDT', '')}</td>
-                <td style="font-family: 'JetBrains Mono', monospace;">$${r.price >= 1 ? r.price.toFixed(2) : r.price.toFixed(4)}</td>
-                <td style="font-family: 'JetBrains Mono', monospace; font-weight: bold; color: ${r.rsi < 30 ? 'var(--green)' : r.rsi > 70 ? 'var(--red)' : 'var(--text-primary)'}">${r.rsi.toFixed(1)}</td>
-                <td><span class="defi-ratio ${r.signalClass}">${r.signal}</span></td>
-                <td>${r.trend}</td>
-            </tr>
+        const multiplier = 2 / (period + 1);
+        const result = new Array(period - 1).fill(null);
+
+        let ema = this.average(values.slice(0, period));
+        result.push(ema);
+
+        for (let i = period; i < values.length; i++) {
+            ema = ((values[i] - ema) * multiplier) + ema;
+            result.push(ema);
+        }
+
+        return result;
+    }
+
+    calculateMACD(closes) {
+        const ema12 = this.calculateEMASeries(closes, 12);
+        const ema26 = this.calculateEMASeries(closes, 26);
+        const macdLine = [];
+
+        for (let i = 0; i < closes.length; i++) {
+            if (
+                ema12[i] === null ||
+                ema26[i] === null ||
+                ema12[i] === undefined ||
+                ema26[i] === undefined
+            ) {
+                macdLine.push(null);
+            } else {
+                macdLine.push(ema12[i] - ema26[i]);
+            }
+        }
+
+        const cleanMacd = macdLine.filter((value) => value !== null);
+        const signalSeries = this.calculateEMASeries(cleanMacd, 9).filter((value) => value !== null);
+
+        const macd = cleanMacd.at(-1) || 0;
+        const signal = signalSeries.at(-1) || 0;
+
+        return {
+            macd,
+            signal,
+            histogram: macd - signal
+        };
+    }
+
+    calculateATR(highs, lows, closes, period = 14) {
+        if (highs.length <= period) return 0;
+
+        const trueRanges = [];
+
+        for (let i = 1; i < highs.length; i++) {
+            trueRanges.push(Math.max(
+                highs[i] - lows[i],
+                Math.abs(highs[i] - closes[i - 1]),
+                Math.abs(lows[i] - closes[i - 1])
+            ));
+        }
+
+        return this.average(trueRanges.slice(-period));
+    }
+
+    render() {
+        if (!this.els.tbody) return;
+
+        const visible = this.getFilteredResults();
+
+        if (!visible.length) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                        No pairs match the selected filter.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.tbody.innerHTML = visible.map((item) => {
+            const rsiClass = item.rsi <= 30 ? 'positive-change' : item.rsi >= 70 ? 'negative-change' : '';
+            const changeClass = item.change24h >= 0 ? 'positive-change' : 'negative-change';
+            const macdClass = item.macd.histogram >= 0 ? 'positive-change' : 'negative-change';
+
+            return `
+                <tr>
+                    <td>
+                        <div class="ta-pair-cell">
+                            <strong>${this.escapeHtml(item.base)}</strong>
+                            <span>${this.escapeHtml(item.symbol)}</span>
+                        </div>
+                    </td>
+
+                    <td class="mono">${this.formatPrice(item.price)}</td>
+
+                    <td class="${changeClass} mono">
+                        ${item.change24h >= 0 ? '+' : ''}${item.change24h.toFixed(2)}%
+                    </td>
+
+                    <td class="${rsiClass} mono">
+                        <strong>${item.rsi.toFixed(1)}</strong>
+                    </td>
+
+                    <td class="${macdClass} mono">
+                        ${item.macd.histogram >= 0 ? '+' : ''}${this.formatCompactNumber(item.macd.histogram)}
+                    </td>
+
+                    <td>
+                        <span class="ta-trend-pill ${item.trend.className}">
+                            ${item.trend.label}
+                        </span>
+                    </td>
+
+                    <td>
+                        <div class="ta-volume-cell">
+                            <strong>${item.volumeRatio.toFixed(2)}x</strong>
+                            <span>${this.formatVolume(item.quoteVolume)}</span>
+                        </div>
+                    </td>
+
+                    <td>
+                        <div class="ta-score-wrap">
+                            <div class="ta-score-bar">
+                                <span style="width:${item.bias.confidence}%"></span>
+                            </div>
+                            <strong>${item.bias.confidence}</strong>
+                        </div>
+                    </td>
+
+                    <td>
+                        <span class="ta-signal-pill ${item.bias.className}">
+                            ${item.bias.label}
+                        </span>
+                        <small>${this.escapeHtml(item.setup)}</small>
+                    </td>
+
+                    <td>
+                        <a class="ta-chart-link" href="${item.chartUrl}" target="_blank" rel="noopener">Chart</a>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    getFilteredResults() {
+        const filter = this.els.filter?.value || 'all';
+        const sort = this.els.sort?.value || 'confidence_desc';
+        const query = (this.els.search?.value || '').trim().toLowerCase();
+
+        let data = [...this.results];
+
+        if (query) {
+            data = data.filter((item) =>
+                item.symbol.toLowerCase().includes(query) ||
+                item.base.toLowerCase().includes(query)
+            );
+        }
+
+        data = data.filter((item) => {
+            if (filter === 'buy') return item.bias.side === 'BUY';
+            if (filter === 'sell') return item.bias.side === 'SELL';
+            if (filter === 'high') return item.bias.confidence >= 70;
+            if (filter === 'oversold') return item.rsi <= 30;
+            if (filter === 'overbought') return item.rsi >= 70;
+            if (filter === 'volume') return item.volumeRatio >= 1.5;
+
+            return true;
+        });
+
+        data.sort((a, b) => {
+            if (sort === 'rsi_low') return a.rsi - b.rsi;
+            if (sort === 'rsi_high') return b.rsi - a.rsi;
+            if (sort === 'volume_desc') return b.volumeRatio - a.volumeRatio;
+            if (sort === 'change_desc') return b.change24h - a.change24h;
+            if (sort === 'change_asc') return a.change24h - b.change24h;
+
+            return b.bias.confidence - a.bias.confidence;
+        });
+
+        return data;
+    }
+
+    renderSummary(results) {
+        const bullish = results.filter((item) => item.bias.side === 'BUY').length;
+        const bearish = results.filter((item) => item.bias.side === 'SELL').length;
+        const high = results.filter((item) => item.bias.confidence >= 70).length;
+
+        if (this.els.totalPairs) this.els.totalPairs.textContent = results.length;
+        if (this.els.bullishCount) this.els.bullishCount.textContent = bullish;
+        if (this.els.bearishCount) this.els.bearishCount.textContent = bearish;
+        if (this.els.highConviction) this.els.highConviction.textContent = high;
+    }
+
+    renderInsights(results) {
+        if (!this.els.insights) return;
+
+        if (!results.length) {
+            this.els.insights.innerHTML = '<div class="ta-empty-note">Run a scan to generate market insights.</div>';
+            return;
+        }
+
+        const bullish = results.filter((item) => item.bias.side === 'BUY').length;
+        const bearish = results.filter((item) => item.bias.side === 'SELL').length;
+        const neutral = results.length - bullish - bearish;
+        const avgRsi = this.average(results.map((item) => item.rsi));
+        const volumeLeaders = results.filter((item) => item.volumeRatio >= 1.5).length;
+
+        const topBuy = [...results]
+            .filter((item) => item.bias.side === 'BUY')
+            .sort((a, b) => b.bias.confidence - a.bias.confidence)[0];
+
+        const topSell = [...results]
+            .filter((item) => item.bias.side === 'SELL')
+            .sort((a, b) => b.bias.confidence - a.bias.confidence)[0];
+
+        const breadthLabel = bullish > bearish
+            ? 'Bullish breadth is leading.'
+            : bearish > bullish
+                ? 'Bearish breadth is leading.'
+                : 'Market breadth is balanced.';
+
+        const highest = topBuy
+            ? `${topBuy.symbol}: ${topBuy.bias.label} / ${topBuy.bias.confidence}`
+            : topSell
+                ? `${topSell.symbol}: ${topSell.bias.label} / ${topSell.bias.confidence}`
+                : 'No high-confluence setup yet.';
+
+        const cards = [
+            {
+                icon: '🧭',
+                title: 'Market Breadth',
+                text: `${breadthLabel} Buy: ${bullish}, Sell: ${bearish}, Neutral: ${neutral}.`
+            },
+            {
+                icon: '🌡️',
+                title: 'Average RSI',
+                text: `Average RSI across scanned pairs is ${avgRsi.toFixed(1)}.`
+            },
+            {
+                icon: '⚡',
+                title: 'Volume Expansion',
+                text: `${volumeLeaders} pairs show volume above 1.5x their recent average.`
+            },
+            {
+                icon: '🎯',
+                title: 'Highest Confluence',
+                text: highest
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="ta-insight-card">
+                <div class="ta-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
         `).join('');
-        
-        const upd = document.getElementById('ta-last-update');
-        if (upd) upd.textContent = 'Last Scan: ' + new Date().toLocaleTimeString();
+    }
+
+    renderSignalChart(results) {
+        if (!this.els.chart || typeof Chart === 'undefined') return;
+
+        const ctx = this.els.chart.getContext('2d');
+
+        const buy = results.filter((item) => item.bias.side === 'BUY').length;
+        const sell = results.filter((item) => item.bias.side === 'SELL').length;
+        const neutral = Math.max(0, results.length - buy - sell);
+
+        if (this.signalChart) this.signalChart.destroy();
+
+        this.signalChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Buy Watch', 'Sell Watch', 'Neutral'],
+                datasets: [{
+                    data: [buy, sell, neutral],
+                    backgroundColor: ['#0ECB81', '#F6465D', '#64748B'],
+                    borderColor: '#161A1E',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#EAECEF',
+                            boxWidth: 10,
+                            padding: 14
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    setLoading() {
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = true;
+        if (this.els.status) this.els.status.textContent = 'Preparing scan...';
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" class="text-center" style="padding: 3rem;">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top: 1rem; color: var(--text-muted);">
+                            Running RSI, MACD, EMA trend and volume analysis...
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    renderError(message) {
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
+
+        if (this.els.status) {
+            this.els.status.textContent = `Scan failed: ${message}`;
+        }
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" class="text-center" style="padding: 2rem; color: var(--red);">
+                        Scan failed. Binance API may be rate-limited or blocked by the browser/network.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    isValidUsdtPair(symbol) {
+        if (!symbol || !symbol.endsWith('USDT')) return false;
+
+        const blocked = ['UPUSDT', 'DOWNUSDT', 'BULLUSDT', 'BEARUSDT'];
+
+        return !blocked.some((suffix) => symbol.endsWith(suffix));
+    }
+
+    chunk(array, size) {
+        const chunks = [];
+
+        for (let i = 0; i < array.length; i += size) {
+            chunks.push(array.slice(i, i + size));
+        }
+
+        return chunks;
+    }
+
+    average(values) {
+        const clean = values.filter((value) => Number.isFinite(value));
+
+        if (!clean.length) return 0;
+
+        return clean.reduce((sum, value) => sum + value, 0) / clean.length;
+    }
+
+    formatPrice(price) {
+        if (price >= 100) {
+            return `$${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+        }
+
+        if (price >= 1) {
+            return `$${price.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+        }
+
+        return `$${price.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+    }
+
+    formatVolume(value) {
+        if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
+        if (value >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
+        if (value >= 1e3) return `$${(value / 1e3).toFixed(2)}K`;
+
+        return `$${Number(value || 0).toFixed(0)}`;
+    }
+
+    formatCompactNumber(value) {
+        const numeric = Number(value || 0);
+        const abs = Math.abs(numeric);
+
+        if (abs >= 100) return numeric.toFixed(2);
+        if (abs >= 1) return numeric.toFixed(4);
+
+        return numeric.toFixed(6);
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 }
 
@@ -5931,199 +6564,1729 @@ class TAScreener {
 class MaxPainRadar {
     constructor() {
         this.loaded = false;
+        this.rawOptions = [];
+        this.expirySummaries = [];
+        this.selectedSummary = null;
+        this.spotPrice = 0;
+        this.painChart = null;
+        this.oiChart = null;
+
+        this.cacheElements();
+        this.bindEvents();
         this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            asset: document.getElementById('maxpain-asset'),
+            expiry: document.getElementById('maxpain-expiry'),
+            minOi: document.getElementById('maxpain-min-oi'),
+            strikeSort: document.getElementById('maxpain-strike-sort'),
+            refreshBtn: document.getElementById('maxpain-refresh-btn'),
+            status: document.getElementById('maxpain-status'),
+            lastUpdate: document.getElementById('maxpain-last-update'),
+
+            price: document.getElementById('maxpain-price'),
+            spot: document.getElementById('maxpain-spot'),
+            distance: document.getElementById('maxpain-distance'),
+            expiryLabel: document.getElementById('maxpain-expiry-label'),
+            pcr: document.getElementById('maxpain-pcr'),
+            pcrLabel: document.getElementById('maxpain-pcr-label'),
+            expiryOi: document.getElementById('maxpain-expiry-oi'),
+            daysLeft: document.getElementById('maxpain-days-left'),
+            totalOi: document.getElementById('maxpain-total-oi'),
+
+            insights: document.getElementById('maxpain-insights'),
+            expiryTbody: document.getElementById('maxpain-expiry-tbody'),
+            strikeTbody: document.getElementById('maxpain-strike-tbody'),
+
+            painChart: document.getElementById('maxpain-pain-chart'),
+            oiChart: document.getElementById('maxpain-oi-chart')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.fetchDeribitData(true));
+
+        this.els.asset?.addEventListener('change', () => {
+            this.loaded = false;
+            this.fetchDeribitData(true);
+        });
+
+        this.els.expiry?.addEventListener('change', () => this.renderSelectedExpiry());
+        this.els.minOi?.addEventListener('input', () => this.renderStrikeTable());
+        this.els.strikeSort?.addEventListener('change', () => this.renderStrikeTable());
     }
 
     observeSection() {
         const check = () => {
             const sec = document.getElementById('max-pain');
+
             if (sec && sec.classList.contains('active') && !this.loaded) {
                 this.fetchDeribitData();
             }
         };
-        document.querySelectorAll('.sidebar-link').forEach(l => {
-            if (l.dataset.section === 'max-pain') l.addEventListener('click', () => setTimeout(check, 100));
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'max-pain') {
+                link.addEventListener('click', () => setTimeout(check, 120));
+            }
         });
+
+        setTimeout(check, 300);
     }
 
-    async fetchDeribitData() {
+    async fetchDeribitData(force = false) {
+        if (this.loaded && !force) return;
+
         this.loaded = true;
-        console.log('⏳ [Max Pain] Fetching Deribit Options Data...');
-        await Promise.all([
-            this.calculateMaxPain('BTC'),
-            this.calculateMaxPain('ETH')
-        ]);
-    }
+        this.setLoading();
 
-    async calculateMaxPain(coin) {
+        const asset = this.els.asset?.value || 'BTC';
+
         try {
-            // Deribit API is fully public and free for book summaries
-            const res = await fetch(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${coin}&kind=option`);
-            const data = await res.json();
-            
-            if (!data.result || data.result.length === 0) return;
+            this.setStatus(`Fetching ${asset} options data from Deribit...`);
 
-            // 1. Group by expiry date
-            const expiries = {};
-            data.result.forEach(opt => {
-                // format: BTC-26MAY23-28000-C
-                const parts = opt.instrument_name.split('-');
-                if (parts.length === 4) {
-                    const expiry = parts[1];
-                    const strike = parseFloat(parts[2]);
-                    const type = parts[3]; // 'C' or 'P'
-                    const oi = opt.open_interest;
-                    
-                    if (!expiries[expiry]) expiries[expiry] = [];
-                    expiries[expiry].push({ strike, type, oi });
-                }
-            });
+            const response = await fetch(`https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=${asset}&kind=option`);
 
-            // 2. Find the nearest expiry (simplest logic: take the one with highest total OI which is usually the front month/week)
-            let maxTotalOi = 0;
-            let nearestExpiry = '';
-            let selectedOptions = [];
-
-            for (const [expiry, opts] of Object.entries(expiries)) {
-                const totalOi = opts.reduce((sum, o) => sum + o.oi, 0);
-                if (totalOi > maxTotalOi) {
-                    maxTotalOi = totalOi;
-                    nearestExpiry = expiry;
-                    selectedOptions = opts;
-                }
+            if (!response.ok) {
+                throw new Error(`Deribit API error: ${response.status}`);
             }
 
-            // 3. Aggregate Calls and Puts by Strike
-            const strikes = {};
-            let totalCallOi = 0;
-            let totalPutOi = 0;
+            const data = await response.json();
 
-            selectedOptions.forEach(o => {
-                if (!strikes[o.strike]) strikes[o.strike] = { call: 0, put: 0 };
-                if (o.type === 'C') {
-                    strikes[o.strike].call += o.oi;
-                    totalCallOi += o.oi;
-                } else {
-                    strikes[o.strike].put += o.oi;
-                    totalPutOi += o.oi;
-                }
-            });
-
-            // 4. Find Max Pain (Strike where intrinsic value of all options is minimized)
-            // For performance, we approximate it by finding the strike with the highest combined Open Interest.
-            let maxPainStrike = 0;
-            let highestCombinedOi = 0;
-
-            for (const [strikeStr, vals] of Object.entries(strikes)) {
-                const combined = vals.call + vals.put;
-                if (combined > highestCombinedOi) {
-                    highestCombinedOi = combined;
-                    maxPainStrike = strikeStr;
-                }
+            if (!data.result || !Array.isArray(data.result) || data.result.length === 0) {
+                throw new Error(`No options data returned for ${asset}`);
             }
 
-            // Render
-            const coinLower = coin.toLowerCase();
-            document.getElementById(`${coinLower}-expiry-date`).textContent = `Expiry: ${nearestExpiry}`;
-            document.getElementById(`${coinLower}-max-pain-price`).textContent = `$${parseFloat(maxPainStrike).toLocaleString()}`;
-            document.getElementById(`${coinLower}-call-oi`).textContent = totalCallOi.toFixed(2);
-            document.getElementById(`${coinLower}-put-oi`).textContent = totalPutOi.toFixed(2);
-            
-            console.log(`✅ [Max Pain] ${coin} calculated: $${maxPainStrike}`);
+            this.rawOptions = this.parseOptions(data.result, asset);
+            this.spotPrice = this.getUnderlyingPrice(data.result);
 
+            if (!this.rawOptions.length) {
+                throw new Error(`No valid option instruments found for ${asset}`);
+            }
+
+            this.expirySummaries = this.buildExpirySummaries(this.rawOptions);
+            this.populateExpirySelect();
+
+            this.renderExpiryTable();
+            this.renderSelectedExpiry();
+
+            if (this.els.lastUpdate) {
+                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            }
+
+            this.setStatus(`${asset} options data loaded successfully. ${this.rawOptions.length} contracts analyzed.`);
         } catch (error) {
-            console.error(`❌ [Max Pain] Error for ${coin}:`, error);
+            console.error('❌ [Max Pain] Error:', error);
+            this.renderError(error.message || 'Could not load options data.');
+        } finally {
+            if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
         }
     }
-}
 
-// 3. SMART MONEY WALLET TRACKER
-class WalletTracker {
-    constructor() {
-        const btn = document.getElementById('scan-wallet-btn');
-        if (btn) btn.addEventListener('click', () => this.scanWallet());
+    parseOptions(options, asset) {
+        return options.map((option) => {
+            const parts = String(option.instrument_name || '').split('-');
+
+            if (parts.length !== 4) return null;
+
+            const expiryCode = parts[1];
+            const strike = Number(parts[2]);
+            const type = parts[3];
+            const openInterest = Number(option.open_interest || 0);
+            const volume = Number(option.volume || 0);
+            const markPrice = Number(option.mark_price || 0);
+            const underlyingPrice = Number(option.underlying_price || 0);
+
+            if (!strike || !['C', 'P'].includes(type)) return null;
+
+            return {
+                asset,
+                instrument: option.instrument_name,
+                expiryCode,
+                expiryDate: this.parseExpiryDate(expiryCode),
+                strike,
+                type,
+                openInterest,
+                volume,
+                markPrice,
+                underlyingPrice
+            };
+        }).filter(Boolean);
     }
 
-    async scanWallet() {
-        const input = document.getElementById('wallet-address');
-        const address = input.value.trim();
-        const tbody = document.getElementById('wallet-tbody');
-        const totalUsdEl = document.getElementById('wallet-total-usd');
+    buildExpirySummaries(options) {
+        const grouped = {};
 
-        if (!address.startsWith('0x') || address.length !== 42) {
-            alert('Please enter a valid EVM wallet address (starts with 0x).');
+        options.forEach((option) => {
+            if (!grouped[option.expiryCode]) grouped[option.expiryCode] = [];
+            grouped[option.expiryCode].push(option);
+        });
+
+        return Object.entries(grouped).map(([expiryCode, expiryOptions]) => {
+            const strikesMap = {};
+            let callOi = 0;
+            let putOi = 0;
+            let totalVolume = 0;
+
+            expiryOptions.forEach((option) => {
+                if (!strikesMap[option.strike]) {
+                    strikesMap[option.strike] = {
+                        strike: option.strike,
+                        callOi: 0,
+                        putOi: 0,
+                        combinedOi: 0,
+                        pain: 0
+                    };
+                }
+
+                if (option.type === 'C') {
+                    strikesMap[option.strike].callOi += option.openInterest;
+                    callOi += option.openInterest;
+                } else {
+                    strikesMap[option.strike].putOi += option.openInterest;
+                    putOi += option.openInterest;
+                }
+
+                strikesMap[option.strike].combinedOi += option.openInterest;
+                totalVolume += option.volume;
+            });
+
+            const strikes = Object.values(strikesMap).sort((a, b) => a.strike - b.strike);
+            const maxPainData = this.calculateTrueMaxPain(expiryOptions, strikes);
+
+            strikes.forEach((strikeRow) => {
+                const painPoint = maxPainData.painCurve.find((point) => point.strike === strikeRow.strike);
+                strikeRow.pain = painPoint ? painPoint.pain : 0;
+            });
+
+            const expiryDate = this.parseExpiryDate(expiryCode);
+            const daysLeft = this.getDaysLeft(expiryDate);
+            const totalOi = callOi + putOi;
+            const pcr = callOi > 0 ? putOi / callOi : 0;
+            const topStrike = [...strikes].sort((a, b) => b.combinedOi - a.combinedOi)[0];
+
+            return {
+                expiryCode,
+                expiryDate,
+                expiryLabel: this.formatExpiryLabel(expiryCode, expiryDate),
+                daysLeft,
+                options: expiryOptions,
+                strikes,
+                maxPain: maxPainData.maxPain,
+                minPain: maxPainData.minPain,
+                painCurve: maxPainData.painCurve,
+                callOi,
+                putOi,
+                totalOi,
+                totalVolume,
+                pcr,
+                topStrike
+            };
+        }).sort((a, b) => a.expiryDate - b.expiryDate);
+    }
+
+    calculateTrueMaxPain(options, strikes) {
+        let maxPain = 0;
+        let minPain = Infinity;
+
+        const painCurve = strikes.map((candidate) => {
+            let totalPain = 0;
+            const expiryPrice = candidate.strike;
+
+            options.forEach((option) => {
+                if (option.type === 'C') {
+                    totalPain += Math.max(0, expiryPrice - option.strike) * option.openInterest;
+                } else {
+                    totalPain += Math.max(0, option.strike - expiryPrice) * option.openInterest;
+                }
+            });
+
+            if (totalPain < minPain) {
+                minPain = totalPain;
+                maxPain = expiryPrice;
+            }
+
+            return {
+                strike: expiryPrice,
+                pain: totalPain
+            };
+        });
+
+        return {
+            maxPain,
+            minPain,
+            painCurve
+        };
+    }
+
+    populateExpirySelect() {
+        if (!this.els.expiry) return;
+
+        const previous = this.els.expiry.value;
+
+        this.els.expiry.innerHTML = `
+            <option value="auto">Highest OI Expiry</option>
+            <option value="nearest">Nearest Expiry</option>
+        `;
+
+        this.expirySummaries.forEach((summary) => {
+            const option = document.createElement('option');
+            option.value = summary.expiryCode;
+            option.textContent = `${summary.expiryLabel} · OI ${this.formatOi(summary.totalOi)}`;
+            this.els.expiry.appendChild(option);
+        });
+
+        const stillExists = [...this.els.expiry.options].some((option) => option.value === previous);
+
+        if (stillExists) {
+            this.els.expiry.value = previous;
+        } else {
+            this.els.expiry.value = 'auto';
+        }
+    }
+
+    renderSelectedExpiry() {
+        const selected = this.getSelectedSummary();
+
+        if (!selected) return;
+
+        this.selectedSummary = selected;
+
+        const distancePct = this.spotPrice > 0
+            ? ((this.spotPrice - selected.maxPain) / this.spotPrice) * 100
+            : 0;
+
+        const distanceLabel = distancePct >= 0
+            ? `${Math.abs(distancePct).toFixed(2)}% above max pain`
+            : `${Math.abs(distancePct).toFixed(2)}% below max pain`;
+
+        if (this.els.price) this.els.price.textContent = this.formatCurrency(selected.maxPain, 0);
+        if (this.els.spot) this.els.spot.textContent = this.formatCurrency(this.spotPrice, 2);
+        if (this.els.distance) {
+            this.els.distance.textContent = `Spot is ${distanceLabel}`;
+            this.els.distance.className = distancePct >= 0 ? 'maxpain-positive' : 'maxpain-negative';
+        }
+        if (this.els.expiryLabel) this.els.expiryLabel.textContent = `Expiry: ${selected.expiryLabel}`;
+        if (this.els.pcr) this.els.pcr.textContent = selected.pcr.toFixed(2);
+        if (this.els.pcrLabel) {
+            this.els.pcrLabel.textContent = this.getPcrLabel(selected.pcr);
+            this.els.pcrLabel.className = this.getPcrClass(selected.pcr);
+        }
+        if (this.els.expiryOi) this.els.expiryOi.textContent = this.formatOi(selected.totalOi);
+        if (this.els.daysLeft) this.els.daysLeft.textContent = `Days left: ${selected.daysLeft}`;
+
+        this.renderInsights();
+        this.renderStrikeTable();
+        this.renderPainChart();
+        this.renderOiChart();
+    }
+
+    getSelectedSummary() {
+        if (!this.expirySummaries.length) return null;
+
+        const selected = this.els.expiry?.value || 'auto';
+
+        if (selected === 'nearest') {
+            return this.expirySummaries.find((item) => item.daysLeft >= 0) || this.expirySummaries[0];
+        }
+
+        if (selected === 'auto') {
+            return [...this.expirySummaries].sort((a, b) => b.totalOi - a.totalOi)[0];
+        }
+
+        return this.expirySummaries.find((item) => item.expiryCode === selected) || this.expirySummaries[0];
+    }
+
+    renderExpiryTable() {
+        if (!this.els.expiryTbody) return;
+
+        if (!this.expirySummaries.length) {
+            this.els.expiryTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                        No expiry data found.
+                    </td>
+                </tr>
+            `;
             return;
         }
 
-        tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 2rem;"><div class="loading-spinner"></div><div style="margin-top: 1rem; color: var(--text-muted);">Querying blockchain data...</div></td></tr>`;
-        totalUsdEl.textContent = 'Calculating...';
+        const totalOi = this.expirySummaries.reduce((sum, item) => sum + item.totalOi, 0);
+
+        if (this.els.totalOi) {
+            this.els.totalOi.textContent = `Total OI: ${this.formatOi(totalOi)}`;
+        }
+
+        this.els.expiryTbody.innerHTML = this.expirySummaries.map((item) => {
+            const pcrClass = this.getPcrClass(item.pcr);
+
+            return `
+                <tr>
+                    <td>
+                        <strong>${this.escapeHtml(item.expiryLabel)}</strong>
+                        <span class="maxpain-subtext">${this.escapeHtml(item.expiryCode)}</span>
+                    </td>
+                    <td>${item.daysLeft}</td>
+                    <td>${this.formatCurrency(item.maxPain, 0)}</td>
+                    <td class="positive-change">${this.formatOi(item.callOi)}</td>
+                    <td class="negative-change">${this.formatOi(item.putOi)}</td>
+                    <td class="${pcrClass}">${item.pcr.toFixed(2)}</td>
+                    <td>
+                        <button class="maxpain-select-expiry" data-expiry="${this.escapeHtml(item.expiryCode)}">View</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        this.els.expiryTbody.querySelectorAll('.maxpain-select-expiry').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (this.els.expiry) {
+                    this.els.expiry.value = button.dataset.expiry;
+                }
+
+                this.renderSelectedExpiry();
+            });
+        });
+    }
+
+    renderStrikeTable() {
+        if (!this.els.strikeTbody || !this.selectedSummary) return;
+
+        const minOi = Number(this.els.minOi?.value || 0);
+        const sort = this.els.strikeSort?.value || 'combined_desc';
+
+        let rows = this.selectedSummary.strikes
+            .filter((row) => row.combinedOi >= minOi)
+            .map((row) => {
+                const distance = this.spotPrice > 0 ? ((row.strike - this.spotPrice) / this.spotPrice) * 100 : 0;
+                const callShare = row.combinedOi > 0 ? (row.callOi / row.combinedOi) * 100 : 0;
+
+                return {
+                    ...row,
+                    distance,
+                    callShare
+                };
+            });
+
+        rows.sort((a, b) => {
+            if (sort === 'strike_asc') return a.strike - b.strike;
+            if (sort === 'call_desc') return b.callOi - a.callOi;
+            if (sort === 'put_desc') return b.putOi - a.putOi;
+            if (sort === 'pain_asc') return a.pain - b.pain;
+
+            return b.combinedOi - a.combinedOi;
+        });
+
+        rows = rows.slice(0, 40);
+
+        if (!rows.length) {
+            this.els.strikeTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                        No strikes match your filter.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.strikeTbody.innerHTML = rows.map((row) => {
+            const distanceClass = row.distance >= 0 ? 'maxpain-positive' : 'maxpain-negative';
+
+            return `
+                <tr>
+                    <td>
+                        <strong>${this.formatCurrency(row.strike, 0)}</strong>
+                        ${row.strike === this.selectedSummary.maxPain ? '<span class="maxpain-badge">MAX PAIN</span>' : ''}
+                    </td>
+                    <td class="positive-change">${this.formatOi(row.callOi)}</td>
+                    <td class="negative-change">${this.formatOi(row.putOi)}</td>
+                    <td>${this.formatOi(row.combinedOi)}</td>
+                    <td>
+                        <div class="maxpain-share-cell">
+                            <div class="maxpain-share-bar">
+                                <span style="width:${Math.min(row.callShare, 100).toFixed(2)}%"></span>
+                            </div>
+                            <small>${row.callShare.toFixed(1)}%</small>
+                        </div>
+                    </td>
+                    <td class="${distanceClass}">${row.distance >= 0 ? '+' : ''}${row.distance.toFixed(2)}%</td>
+                    <td>${this.formatPain(row.pain)}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    renderInsights() {
+        if (!this.els.insights || !this.selectedSummary) return;
+
+        const summary = this.selectedSummary;
+        const topStrike = summary.topStrike;
+        const distancePct = this.spotPrice > 0 ? ((this.spotPrice - summary.maxPain) / this.spotPrice) * 100 : 0;
+        const topShare = topStrike && summary.totalOi > 0 ? (topStrike.combinedOi / summary.totalOi) * 100 : 0;
+
+        const directionText = distancePct >= 0
+            ? `Spot is ${Math.abs(distancePct).toFixed(2)}% above max pain. If expiry gets closer, downside magnet risk may increase.`
+            : `Spot is ${Math.abs(distancePct).toFixed(2)}% below max pain. If expiry gets closer, upside magnet risk may increase.`;
+
+        const pcrText = summary.pcr > 1.2
+            ? 'Put OI is elevated versus calls. Market positioning is more defensive.'
+            : summary.pcr < 0.8
+                ? 'Call OI is dominant versus puts. Positioning is more bullish/speculative.'
+                : 'Put/Call ratio is balanced. No extreme options skew visible.';
+
+        const cards = [
+            {
+                icon: '🧲',
+                title: 'Max Pain Magnet',
+                text: directionText
+            },
+            {
+                icon: '⚖️',
+                title: 'Put / Call Ratio',
+                text: pcrText
+            },
+            {
+                icon: '🧱',
+                title: 'Largest OI Wall',
+                text: topStrike
+                    ? `${this.formatCurrency(topStrike.strike, 0)} has the largest combined OI with ${this.formatOi(topStrike.combinedOi)} contracts.`
+                    : 'No dominant strike wall detected.'
+            },
+            {
+                icon: '⏳',
+                title: 'Expiry Pressure',
+                text: `${summary.expiryLabel} expires in ${summary.daysLeft} day(s). The top strike holds ${topShare.toFixed(1)}% of selected expiry OI.`
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="maxpain-insight-card">
+                <div class="maxpain-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderPainChart() {
+        if (!this.els.painChart || typeof Chart === 'undefined' || !this.selectedSummary) return;
+
+        const ctx = this.els.painChart.getContext('2d');
+
+        const curve = this.compressCurve(this.selectedSummary.painCurve, 35);
+        const labels = curve.map((point) => this.formatCurrency(point.strike, 0));
+        const values = curve.map((point) => point.pain);
+
+        if (this.painChart) this.painChart.destroy();
+
+        this.painChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Estimated Option Payout',
+                    data: values,
+                    borderColor: '#F0B90B',
+                    backgroundColor: 'rgba(240,185,11,0.12)',
+                    borderWidth: 2,
+                    pointRadius: 2,
+                    tension: 0.25,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `Pain: ${this.formatPain(context.raw)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            color: '#848E9C',
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 8
+                        },
+                        grid: {
+                            color: 'rgba(255,255,255,0.04)'
+                        }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#848E9C',
+                            callback: (value) => this.formatPain(value)
+                        },
+                        grid: {
+                            color: 'rgba(255,255,255,0.05)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    renderOiChart() {
+        if (!this.els.oiChart || typeof Chart === 'undefined' || !this.selectedSummary) return;
+
+        const ctx = this.els.oiChart.getContext('2d');
+
+        const topRows = [...this.selectedSummary.strikes]
+            .sort((a, b) => b.combinedOi - a.combinedOi)
+            .slice(0, 16)
+            .sort((a, b) => a.strike - b.strike);
+
+        const labels = topRows.map((row) => this.formatCurrency(row.strike, 0));
+
+        if (this.oiChart) this.oiChart.destroy();
+
+        this.oiChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: 'Call OI',
+                        data: topRows.map((row) => row.callOi),
+                        backgroundColor: 'rgba(14,203,129,0.75)',
+                        borderColor: '#0ECB81',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Put OI',
+                        data: topRows.map((row) => row.putOi),
+                        backgroundColor: 'rgba(246,70,93,0.75)',
+                        borderColor: '#F6465D',
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#EAECEF'
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `${context.dataset.label}: ${this.formatOi(context.raw)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        stacked: true,
+                        ticks: {
+                            color: '#848E9C',
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 8
+                        },
+                        grid: {
+                            color: 'rgba(255,255,255,0.04)'
+                        }
+                    },
+                    y: {
+                        stacked: true,
+                        ticks: {
+                            color: '#848E9C',
+                            callback: (value) => this.formatOi(value)
+                        },
+                        grid: {
+                            color: 'rgba(255,255,255,0.05)'
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    getUnderlyingPrice(rawOptions) {
+        const candidates = rawOptions
+            .map((item) => Number(item.underlying_price || item.estimated_delivery_price || 0))
+            .filter((value) => Number.isFinite(value) && value > 0);
+
+        if (!candidates.length) return 0;
+
+        return candidates[0];
+    }
+
+    parseExpiryDate(code) {
+        const match = String(code).match(/^(\d{1,2})([A-Z]{3})(\d{2})$/);
+
+        if (!match) return new Date();
+
+        const day = Number(match[1]);
+        const monthMap = {
+            JAN: 0,
+            FEB: 1,
+            MAR: 2,
+            APR: 3,
+            MAY: 4,
+            JUN: 5,
+            JUL: 6,
+            AUG: 7,
+            SEP: 8,
+            OCT: 9,
+            NOV: 10,
+            DEC: 11
+        };
+
+        const month = monthMap[match[2]];
+        const year = 2000 + Number(match[3]);
+
+        return new Date(Date.UTC(year, month, day, 8, 0, 0));
+    }
+
+    getDaysLeft(date) {
+        const diff = date.getTime() - Date.now();
+        return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+    }
+
+    formatExpiryLabel(code, date) {
+        return date.toLocaleDateString(undefined, {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        });
+    }
+
+    compressCurve(curve, maxPoints) {
+        if (!curve || curve.length <= maxPoints) return curve || [];
+
+        const step = Math.ceil(curve.length / maxPoints);
+        const compressed = [];
+
+        for (let i = 0; i < curve.length; i += step) {
+            compressed.push(curve[i]);
+        }
+
+        const last = curve[curve.length - 1];
+
+        if (compressed[compressed.length - 1] !== last) {
+            compressed.push(last);
+        }
+
+        return compressed;
+    }
+
+    setLoading() {
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = true;
+        this.setStatus('Loading options chain...');
+
+        if (this.els.expiryTbody) {
+            this.els.expiryTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center" style="padding: 2rem;">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top: 1rem; color: var(--text-muted);">
+                            Loading expiry chain...
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        if (this.els.strikeTbody) {
+            this.els.strikeTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center" style="padding: 2rem;">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top: 1rem; color: var(--text-muted);">
+                            Calculating strike-level max pain...
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    renderError(message) {
+        this.setStatus(`Error: ${message}`);
+
+        if (this.els.price) this.els.price.textContent = '$--';
+        if (this.els.spot) this.els.spot.textContent = '$--';
+        if (this.els.pcr) this.els.pcr.textContent = '--';
+        if (this.els.expiryOi) this.els.expiryOi.textContent = '--';
+
+        if (this.els.insights) {
+            this.els.insights.innerHTML = `
+                <div class="maxpain-empty-note" style="color: var(--red);">
+                    ${this.escapeHtml(message)}
+                </div>
+            `;
+        }
+
+        if (this.els.expiryTbody) {
+            this.els.expiryTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center" style="padding: 2rem; color: var(--red);">
+                        Could not load options data.
+                    </td>
+                </tr>
+            `;
+        }
+
+        if (this.els.strikeTbody) {
+            this.els.strikeTbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center" style="padding: 2rem; color: var(--red);">
+                        No strike data available.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    setStatus(message) {
+        if (this.els.status) this.els.status.textContent = message;
+    }
+
+    getPcrLabel(pcr) {
+        if (pcr >= 1.3) return 'Sentiment: Defensive / Put-heavy';
+        if (pcr <= 0.75) return 'Sentiment: Bullish / Call-heavy';
+        return 'Sentiment: Balanced';
+    }
+
+    getPcrClass(pcr) {
+        if (pcr >= 1.3) return 'maxpain-negative';
+        if (pcr <= 0.75) return 'maxpain-positive';
+        return 'maxpain-neutral';
+    }
+
+    formatCurrency(value, digits = 2) {
+        const numeric = Number(value || 0);
+
+        return `$${numeric.toLocaleString(undefined, {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: digits
+        })}`;
+    }
+
+    formatOi(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e6) return `${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `${(numeric / 1e3).toFixed(2)}K`;
+
+        return numeric.toFixed(2);
+    }
+
+    formatPain(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e9) return `${(numeric / 1e9).toFixed(2)}B`;
+        if (numeric >= 1e6) return `${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `${(numeric / 1e3).toFixed(2)}K`;
+
+        return numeric.toFixed(0);
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+// 3. SMART MONEY WALLET TRACKER
+class WalletTracker {
+    constructor() {
+        this.apiKey = 'freekey';
+        this.storageKey = 'alphaNexus.trackedWallets';
+        this.assets = [];
+        this.operations = [];
+        this.totalUsd = 0;
+        this.currentAddress = '';
+        this.currentChain = 'eth';
+        this.allocationChart = null;
+
+        this.chains = {
+            eth: {
+                name: 'Ethereum',
+                native: 'ETH',
+                baseUrl: 'https://api.ethplorer.io',
+                explorerAddress: 'https://etherscan.io/address/',
+                explorerTx: 'https://etherscan.io/tx/'
+            },
+            bnb: {
+                name: 'BNB Chain',
+                native: 'BNB',
+                baseUrl: 'https://api.binplorer.com',
+                explorerAddress: 'https://bscscan.com/address/',
+                explorerTx: 'https://bscscan.com/tx/'
+            },
+            linea: {
+                name: 'Linea',
+                native: 'ETH',
+                baseUrl: 'https://api.lineaplorer.build',
+                explorerAddress: 'https://lineascan.build/address/',
+                explorerTx: 'https://lineascan.build/tx/'
+            },
+            blast: {
+                name: 'Blast',
+                native: 'ETH',
+                baseUrl: 'https://api.blastplorer.info',
+                explorerAddress: 'https://blastscan.io/address/',
+                explorerTx: 'https://blastscan.io/tx/'
+            }
+        };
+
+        this.cacheElements();
+        this.bindEvents();
+        this.renderSavedWallets();
+        this.updateChainBadge();
+    }
+
+    cacheElements() {
+        this.els = {
+            chain: document.getElementById('wallet-chain'),
+            address: document.getElementById('wallet-address'),
+            label: document.getElementById('wallet-label'),
+            scanBtn: document.getElementById('scan-wallet-btn'),
+            saveBtn: document.getElementById('save-wallet-btn'),
+            clearBtn: document.getElementById('clear-wallet-btn'),
+            exportBtn: document.getElementById('export-wallet-btn'),
+            status: document.getElementById('wallet-status'),
+            updated: document.getElementById('wallet-last-updated'),
+            savedList: document.getElementById('saved-wallets-list'),
+            tbody: document.getElementById('wallet-tbody'),
+            totalUsd: document.getElementById('wallet-total-usd'),
+            nativeBalance: document.getElementById('wallet-native-balance'),
+            tokenCount: document.getElementById('wallet-token-count'),
+            pricedCount: document.getElementById('wallet-priced-count'),
+            activityCount: document.getElementById('wallet-activity-count'),
+            lastActivity: document.getElementById('wallet-last-activity'),
+            score: document.getElementById('wallet-score'),
+            scoreLabel: document.getElementById('wallet-score-label'),
+            topHolding: document.getElementById('wallet-top-holding'),
+            chainBadge: document.getElementById('wallet-chain-badge'),
+            insights: document.getElementById('wallet-insights'),
+            minValue: document.getElementById('wallet-min-value'),
+            sort: document.getElementById('wallet-sort'),
+            activityList: document.getElementById('wallet-activity-list'),
+            allocationCanvas: document.getElementById('wallet-allocation-chart')
+        };
+    }
+
+    bindEvents() {
+        this.els.scanBtn?.addEventListener('click', () => this.scanWallet());
+
+        this.els.address?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') this.scanWallet();
+        });
+
+        this.els.chain?.addEventListener('change', () => {
+            this.currentChain = this.els.chain.value;
+            this.updateChainBadge();
+        });
+
+        this.els.saveBtn?.addEventListener('click', () => this.saveCurrentWallet());
+        this.els.clearBtn?.addEventListener('click', () => this.clearView());
+        this.els.exportBtn?.addEventListener('click', () => this.exportHoldingsCsv());
+        this.els.minValue?.addEventListener('input', () => this.renderHoldings());
+        this.els.sort?.addEventListener('change', () => this.renderHoldings());
+        this.els.savedList?.addEventListener('click', (event) => this.handleSavedWalletClick(event));
+    }
+
+    updateChainBadge() {
+        const chain = this.getChain();
+        if (this.els.chainBadge) this.els.chainBadge.textContent = chain.name;
+    }
+
+    getChain() {
+        return this.chains[this.els.chain?.value || this.currentChain] || this.chains.eth;
+    }
+
+    async scanWallet(addressOverride = null, chainOverride = null) {
+        const address = (addressOverride || this.els.address?.value || '').trim();
+
+        if (chainOverride && this.els.chain) this.els.chain.value = chainOverride;
+
+        this.currentChain = this.els.chain?.value || 'eth';
+        const chain = this.getChain();
+
+        if (!this.isEvmAddress(address)) {
+            alert('Please enter a valid EVM wallet address. It must start with 0x and contain 42 characters.');
+            return;
+        }
+
+        this.currentAddress = address;
+
+        if (this.els.address) this.els.address.value = address;
+
+        this.setLoading(`Scanning ${this.shortAddress(address)} on ${chain.name}...`);
 
         try {
-            console.log(`⏳ [Wallet] Scanning ${address}...`);
-            // Ethplorer Free API (Great for basic token balances without API key)
-            const res = await fetch(`https://api.ethplorer.io/getAddressInfo/${address}?apiKey=freekey`);
-            const data = await res.json();
+            const [info, history] = await Promise.all([
+                this.fetchJson(`${chain.baseUrl}/getAddressInfo/${address}?apiKey=${this.apiKey}&showETHTotals=true&showTxsCount=true`),
+                this.fetchJson(`${chain.baseUrl}/getAddressHistory/${address}?apiKey=${this.apiKey}&limit=30`).catch(() => ({ operations: [] }))
+            ]);
 
-            if (data.error) throw new Error(data.error.message);
-
-            let totalWalletValue = 0;
-            const assets = [];
-
-            // Add ETH Balance
-            if (data.ETH && data.ETH.balance > 0) {
-                const ethPrice = data.ETH.price ? data.ETH.price.rate : 0;
-                const ethValue = data.ETH.balance * ethPrice;
-                totalWalletValue += ethValue;
-                assets.push({ symbol: 'ETH', name: 'Ethereum', balance: data.ETH.balance, price: ethPrice, value: ethValue });
+            if (info.error) {
+                throw new Error(info.error.message || 'Address info request failed');
             }
 
-            // Add ERC20 Tokens
-            if (data.tokens) {
-                data.tokens.forEach(t => {
-                    const decimals = t.tokenInfo.decimals ? parseInt(t.tokenInfo.decimals) : 18;
-                    const balance = t.balance / Math.pow(10, decimals);
-                    const price = t.tokenInfo.price ? t.tokenInfo.price.rate : 0;
-                    const value = balance * price;
-                    
-                    if (value > 1) { // Only show tokens worth more than $1
-                        totalWalletValue += value;
-                        assets.push({ 
-                            symbol: t.tokenInfo.symbol || 'UNK', 
-                            name: t.tokenInfo.name || 'Unknown Token', 
-                            balance: balance, 
-                            price: price, 
-                            value: value 
-                        });
-                    }
-                });
+            const parsed = this.parseAddressInfo(info, chain);
+
+            this.assets = parsed.assets;
+            this.totalUsd = parsed.totalUsd;
+            this.operations = Array.isArray(history.operations) ? history.operations : [];
+
+            this.renderSummary(parsed, info);
+            this.renderHoldings();
+            this.renderAllocationChart();
+            this.renderInsights(parsed, info);
+            this.renderActivity();
+            this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
+
+            if (this.els.status) {
+                this.els.status.innerHTML = `Analysis complete for <a href="${chain.explorerAddress}${address}" target="_blank" rel="noopener">${this.shortAddress(address)}</a>`;
             }
 
-            // Sort by USD Value
-            assets.sort((a, b) => b.value - a.value);
-
-            // Render
-            totalUsdEl.textContent = `$${totalWalletValue.toLocaleString(undefined, {maximumFractionDigits: 2})}`;
-
-            if (assets.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 2rem; color: var(--text-muted);">No valuable assets found in this wallet.</td></tr>`;
-                return;
+            if (this.els.updated) {
+                this.els.updated.textContent = `Last update: ${new Date().toLocaleTimeString()}`;
             }
 
-            tbody.innerHTML = assets.map(a => `
-                <tr>
-                    <td><span style="font-weight:bold;">${a.symbol}</span> <span style="font-size:0.75rem; color:var(--text-secondary);">${a.name}</span></td>
-                    <td style="font-family: 'JetBrains Mono', monospace;">${a.balance >= 1 ? a.balance.toLocaleString(undefined,{maximumFractionDigits:2}) : a.balance.toLocaleString(undefined,{maximumFractionDigits:6})}</td>
-                    <td style="font-family: 'JetBrains Mono', monospace;">$${a.price >= 1 ? a.price.toLocaleString(undefined,{maximumFractionDigits:2}) : a.price.toLocaleString(undefined,{maximumFractionDigits:6})}</td>
-                    <td style="font-family: 'JetBrains Mono', monospace; font-weight: bold; color: var(--green);">$${a.value.toLocaleString(undefined,{maximumFractionDigits:2})}</td>
-                </tr>
-            `).join('');
-
-            console.log(`✅ [Wallet] Scan complete.`);
+            console.log(`✅ [Wallet] ${address} scanned on ${chain.name}`);
         } catch (error) {
             console.error('❌ [Wallet] Error:', error);
-            tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="padding: 2rem; color: var(--red);">Error fetching wallet data. API limit may be reached.</td></tr>`;
-            totalUsdEl.textContent = '$--';
+            this.renderError(error.message || 'Wallet data could not be fetched.');
         }
+    }
+
+    async fetchJson(url) {
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error(`API error: ${response.status}`);
+        }
+
+        return response.json();
+    }
+
+    parseAddressInfo(data, chain) {
+        const assets = [];
+        let totalUsd = 0;
+        let nativeBalance = 0;
+        let nativeValue = 0;
+
+        if (data.ETH && Number(data.ETH.balance) > 0) {
+            const price = data.ETH.price?.rate ? Number(data.ETH.price.rate) : 0;
+
+            nativeBalance = Number(data.ETH.balance) || 0;
+            nativeValue = nativeBalance * price;
+            totalUsd += nativeValue;
+
+            assets.push({
+                address: 'native',
+                symbol: chain.native,
+                name: `${chain.name} Native Asset`,
+                balance: nativeBalance,
+                price,
+                value: nativeValue,
+                change24h: data.ETH.price?.diff ? Number(data.ETH.price.diff) : 0,
+                decimals: 18,
+                type: 'native'
+            });
+        }
+
+        if (Array.isArray(data.tokens)) {
+            data.tokens.forEach((item) => {
+                const token = item.tokenInfo || {};
+                const decimals = Number(token.decimals || 0);
+                const divisor = decimals > 0 ? Math.pow(10, decimals) : 1;
+                const rawBalance = Number(item.rawBalance ?? item.balance ?? 0);
+                const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || rawBalance || 0);
+
+                const price = token.price?.rate ? Number(token.price.rate) : 0;
+                const value = balance * price;
+
+                if (!balance || balance <= 0) return;
+
+                totalUsd += value;
+
+                assets.push({
+                    address: token.address || '',
+                    symbol: token.symbol || 'UNKNOWN',
+                    name: token.name || token.symbol || 'Unknown Token',
+                    balance,
+                    price,
+                    value,
+                    change24h: token.price?.diff ? Number(token.price.diff) : 0,
+                    decimals,
+                    type: 'token'
+                });
+            });
+        }
+
+        assets.sort((a, b) => b.value - a.value);
+
+        return {
+            assets,
+            totalUsd,
+            nativeBalance,
+            nativeValue,
+            pricedCount: assets.filter((asset) => asset.price > 0).length,
+            unpricedCount: assets.filter((asset) => asset.price <= 0).length
+        };
+    }
+
+    renderSummary(parsed, rawInfo) {
+        const tokenCount = parsed.assets.length;
+        const recentCount = this.operations.length;
+        const lastOperation = this.operations[0];
+        const score = this.calculateWalletScore(parsed, rawInfo);
+
+        if (this.els.totalUsd) this.els.totalUsd.textContent = this.formatCurrency(parsed.totalUsd);
+        if (this.els.nativeBalance) this.els.nativeBalance.textContent = `Native: ${this.formatAmount(parsed.nativeBalance)} ${this.getChain().native}`;
+        if (this.els.tokenCount) this.els.tokenCount.textContent = tokenCount;
+        if (this.els.pricedCount) this.els.pricedCount.textContent = `Priced assets: ${parsed.pricedCount}`;
+        if (this.els.activityCount) this.els.activityCount.textContent = recentCount;
+        if (this.els.lastActivity) this.els.lastActivity.textContent = `Last activity: ${lastOperation?.timestamp ? this.formatDate(lastOperation.timestamp) : '--'}`;
+        if (this.els.score) this.els.score.textContent = `${score.value}/100`;
+        if (this.els.scoreLabel) {
+            this.els.scoreLabel.textContent = score.label;
+            this.els.scoreLabel.className = score.className;
+        }
+    }
+
+    renderHoldings() {
+        if (!this.els.tbody) return;
+
+        const minValue = Number(this.els.minValue?.value || 0);
+        const sortMode = this.els.sort?.value || 'value_desc';
+
+        let visibleAssets = this.assets.filter((asset) => asset.value >= minValue || asset.price === 0);
+
+        visibleAssets.sort((a, b) => {
+            switch (sortMode) {
+                case 'value_asc':
+                    return a.value - b.value;
+                case 'symbol_asc':
+                    return a.symbol.localeCompare(b.symbol);
+                case 'change_desc':
+                    return b.change24h - a.change24h;
+                case 'change_asc':
+                    return a.change24h - b.change24h;
+                case 'value_desc':
+                default:
+                    return b.value - a.value;
+            }
+        });
+
+        if (!visibleAssets.length) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                        No holdings match your filter.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.tbody.innerHTML = visibleAssets.map((asset) => {
+            const allocation = this.totalUsd > 0 ? (asset.value / this.totalUsd) * 100 : 0;
+            const changeClass = asset.change24h >= 0 ? 'positive-change' : 'negative-change';
+            const changeSymbol = asset.change24h >= 0 ? '+' : '';
+
+            return `
+                <tr>
+                    <td>
+                        <div class="wallet-token-cell">
+                            <div class="wallet-token-icon">${this.escapeHtml(asset.symbol.slice(0, 1).toUpperCase())}</div>
+                            <div>
+                                <strong>${this.escapeHtml(asset.symbol)}</strong>
+                                <span>${this.escapeHtml(asset.name)}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${this.formatAmount(asset.balance)}</td>
+                    <td>${asset.price > 0 ? this.formatCurrency(asset.price, 6) : '<span class="wallet-muted">Unpriced</span>'}</td>
+                    <td class="${changeClass}">${asset.price > 0 ? `${changeSymbol}${asset.change24h.toFixed(2)}%` : '--'}</td>
+                    <td>
+                        <div class="wallet-allocation-cell">
+                            <div class="wallet-progress">
+                                <span style="width:${Math.min(allocation, 100).toFixed(2)}%"></span>
+                            </div>
+                            <small>${allocation.toFixed(1)}%</small>
+                        </div>
+                    </td>
+                    <td>${this.formatCurrency(asset.value)}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    renderAllocationChart() {
+        if (!this.els.allocationCanvas || typeof Chart === 'undefined') return;
+
+        const ctx = this.els.allocationCanvas.getContext('2d');
+        const topAssets = this.assets
+            .filter((asset) => asset.value > 0)
+            .slice(0, 6);
+
+        const otherValue = this.assets
+            .filter((asset) => asset.value > 0)
+            .slice(6)
+            .reduce((sum, asset) => sum + asset.value, 0);
+
+        const labels = topAssets.map((asset) => asset.symbol);
+        const values = topAssets.map((asset) => asset.value);
+
+        if (otherValue > 0) {
+            labels.push('OTHER');
+            values.push(otherValue);
+        }
+
+        if (this.allocationChart) {
+            this.allocationChart.destroy();
+        }
+
+        if (!values.length) {
+            if (this.els.topHolding) this.els.topHolding.textContent = 'Top: --';
+            return;
+        }
+
+        if (this.els.topHolding) {
+            this.els.topHolding.textContent = `Top: ${labels[0]} ${((values[0] / this.totalUsd) * 100).toFixed(1)}%`;
+        }
+
+        this.allocationChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: [
+                        '#F0B90B',
+                        '#0ECB81',
+                        '#3B82F6',
+                        '#A855F7',
+                        '#F97316',
+                        '#F6465D',
+                        '#64748B'
+                    ],
+                    borderColor: '#161A1E',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#EAECEF',
+                            boxWidth: 10,
+                            padding: 14
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const value = context.raw || 0;
+                                const percentage = this.totalUsd > 0 ? (value / this.totalUsd) * 100 : 0;
+                                return `${context.label}: ${this.formatCurrency(value)} (${percentage.toFixed(1)}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    renderInsights(parsed, rawInfo) {
+        if (!this.els.insights) return;
+
+        const insights = [];
+        const topAsset = this.assets.find((asset) => asset.value > 0);
+        const stableSymbols = ['USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'USDE', 'PYUSD'];
+        const stableValue = this.assets
+            .filter((asset) => stableSymbols.includes(asset.symbol.toUpperCase()))
+            .reduce((sum, asset) => sum + asset.value, 0);
+
+        const stableRatio = this.totalUsd > 0 ? (stableValue / this.totalUsd) * 100 : 0;
+        const topRatio = topAsset && this.totalUsd > 0 ? (topAsset.value / this.totalUsd) * 100 : 0;
+        const txCount = Number(rawInfo.countTxs || rawInfo.txCount || 0);
+
+        if (topAsset) {
+            insights.push({
+                icon: topRatio > 60 ? '⚠️' : '👑',
+                title: 'Top Holding',
+                text: `${topAsset.symbol} represents ${topRatio.toFixed(1)}% of the visible portfolio.`
+            });
+        }
+
+        insights.push({
+            icon: stableRatio >= 35 ? '🛡️' : '🔥',
+            title: 'Stablecoin Exposure',
+            text: `${stableRatio.toFixed(1)}% of the wallet value is currently in major stablecoins.`
+        });
+
+        insights.push({
+            icon: parsed.unpricedCount > 0 ? '🧩' : '✅',
+            title: 'Pricing Coverage',
+            text: `${parsed.pricedCount} assets priced, ${parsed.unpricedCount} assets without reliable USD pricing.`
+        });
+
+        insights.push({
+            icon: this.operations.length >= 10 ? '⚡' : '🕰️',
+            title: 'Recent Activity',
+            text: `${this.operations.length} recent token operations loaded. Historical tx count: ${txCount || 'N/A'}.`
+        });
+
+        this.els.insights.innerHTML = insights.map((item) => `
+            <div class="wallet-insight-card">
+                <div class="wallet-insight-icon">${item.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(item.title)}</strong>
+                    <p>${this.escapeHtml(item.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderActivity() {
+        if (!this.els.activityList) return;
+
+        if (!this.operations.length) {
+            this.els.activityList.innerHTML = `
+                <div class="wallet-empty-note">
+                    No recent operations found, or this chain endpoint did not return activity data.
+                </div>
+            `;
+            return;
+        }
+
+        const chain = this.getChain();
+
+        this.els.activityList.innerHTML = this.operations.slice(0, 12).map((operation) => {
+            const tokenSymbol = operation.tokenInfo?.symbol || operation.symbol || 'TOKEN';
+            const tokenName = operation.tokenInfo?.name || tokenSymbol;
+            const txHash = operation.transactionHash || operation.hash || '';
+            const from = operation.from || '--';
+            const to = operation.to || '--';
+            const timestamp = operation.timestamp;
+            const type = operation.type || operation.operation || 'transfer';
+
+            let amount = operation.value || operation.amount || operation.rawValue || 0;
+            const decimals = Number(operation.tokenInfo?.decimals || 0);
+
+            if (decimals > 0 && Number(amount) > 0) {
+                amount = Number(amount) / Math.pow(10, decimals);
+            }
+
+            const directionClass = to.toLowerCase?.() === this.currentAddress.toLowerCase()
+                ? 'wallet-flow-in'
+                : 'wallet-flow-out';
+
+            const directionLabel = directionClass === 'wallet-flow-in' ? 'IN' : 'OUT';
+
+            return `
+                <div class="wallet-activity-item">
+                    <div class="wallet-flow-badge ${directionClass}">${directionLabel}</div>
+
+                    <div class="wallet-activity-main">
+                        <strong>${this.escapeHtml(type)} · ${this.escapeHtml(tokenSymbol)}</strong>
+                        <span>${this.escapeHtml(tokenName)} · ${this.formatAmount(amount)}</span>
+
+                        <div class="wallet-activity-addresses">
+                            <small>From: ${this.shortAddress(from)}</small>
+                            <small>To: ${this.shortAddress(to)}</small>
+                        </div>
+                    </div>
+
+                    <div class="wallet-activity-side">
+                        <span>${this.formatDate(timestamp)}</span>
+                        ${txHash ? `<a href="${chain.explorerTx}${txHash}" target="_blank" rel="noopener">${this.shortHash(txHash)}</a>` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    calculateWalletScore(parsed, rawInfo) {
+        let score = 0;
+
+        const total = parsed.totalUsd;
+        const assets = parsed.assets.length;
+        const priced = parsed.pricedCount;
+        const recentOps = this.operations.length;
+        const txCount = Number(rawInfo.countTxs || rawInfo.txCount || 0);
+
+        if (total >= 1000000) score += 35;
+        else if (total >= 250000) score += 28;
+        else if (total >= 50000) score += 20;
+        else if (total >= 10000) score += 12;
+        else if (total > 0) score += 6;
+
+        if (assets >= 30) score += 20;
+        else if (assets >= 15) score += 15;
+        else if (assets >= 6) score += 10;
+        else if (assets > 0) score += 5;
+
+        if (priced >= 10) score += 15;
+        else if (priced >= 5) score += 10;
+        else if (priced > 0) score += 5;
+
+        if (recentOps >= 20) score += 15;
+        else if (recentOps >= 10) score += 10;
+        else if (recentOps >= 3) score += 6;
+
+        if (txCount >= 1000) score += 15;
+        else if (txCount >= 250) score += 10;
+        else if (txCount >= 50) score += 5;
+
+        score = Math.min(100, score);
+
+        if (score >= 80) {
+            return {
+                value: score,
+                label: 'Institutional-grade / whale-like',
+                className: 'wallet-score-high'
+            };
+        }
+
+        if (score >= 60) {
+            return {
+                value: score,
+                label: 'Strong active wallet',
+                className: 'wallet-score-good'
+            };
+        }
+
+        if (score >= 35) {
+            return {
+                value: score,
+                label: 'Moderate on-chain footprint',
+                className: 'wallet-score-mid'
+            };
+        }
+
+        return {
+            value: score,
+            label: 'Low footprint / early wallet',
+            className: 'wallet-score-low'
+        };
+    }
+
+    saveCurrentWallet() {
+        if (!this.currentAddress || !this.isEvmAddress(this.currentAddress)) {
+            alert('Scan a wallet before saving it.');
+            return;
+        }
+
+        const wallets = this.getSavedWallets();
+        const key = `${this.currentChain}:${this.currentAddress.toLowerCase()}`;
+
+        const existingIndex = wallets.findIndex((wallet) => wallet.key === key);
+
+        const item = {
+            key,
+            chain: this.currentChain,
+            address: this.currentAddress,
+            label: this.els.label?.value?.trim() || this.shortAddress(this.currentAddress),
+            lastTotal: this.totalUsd,
+            updatedAt: new Date().toISOString()
+        };
+
+        if (existingIndex >= 0) {
+            wallets[existingIndex] = item;
+        } else {
+            wallets.unshift(item);
+        }
+
+        localStorage.setItem(this.storageKey, JSON.stringify(wallets.slice(0, 20)));
+        this.renderSavedWallets();
+    }
+
+    updateSavedWalletSnapshot(address, chainKey, totalUsd) {
+        const wallets = this.getSavedWallets();
+        const key = `${chainKey}:${address.toLowerCase()}`;
+        const wallet = wallets.find((item) => item.key === key);
+
+        if (!wallet) return;
+
+        wallet.lastTotal = totalUsd;
+        wallet.updatedAt = new Date().toISOString();
+
+        localStorage.setItem(this.storageKey, JSON.stringify(wallets));
+        this.renderSavedWallets();
+    }
+
+    getSavedWallets() {
+        try {
+            return JSON.parse(localStorage.getItem(this.storageKey) || '[]');
+        } catch {
+            return [];
+        }
+    }
+
+    renderSavedWallets() {
+        if (!this.els.savedList) return;
+
+        const wallets = this.getSavedWallets();
+
+        if (!wallets.length) {
+            this.els.savedList.innerHTML = '<div class="wallet-empty-note">No saved wallets yet.</div>';
+            return;
+        }
+
+        this.els.savedList.innerHTML = wallets.map((wallet) => {
+            const chainName = this.chains[wallet.chain]?.name || wallet.chain;
+
+            return `
+                <div class="saved-wallet-item" data-address="${this.escapeHtml(wallet.address)}" data-chain="${this.escapeHtml(wallet.chain)}">
+                    <div>
+                        <strong>${this.escapeHtml(wallet.label || this.shortAddress(wallet.address))}</strong>
+                        <span>${chainName} · ${this.shortAddress(wallet.address)}</span>
+                    </div>
+
+                    <div class="saved-wallet-actions">
+                        <small>${this.formatCurrency(wallet.lastTotal || 0)}</small>
+                        <button data-action="load">Scan</button>
+                        <button data-action="remove">×</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    handleSavedWalletClick(event) {
+        const button = event.target.closest('button');
+        const item = event.target.closest('.saved-wallet-item');
+
+        if (!button || !item) return;
+
+        const action = button.dataset.action;
+        const address = item.dataset.address;
+        const chain = item.dataset.chain;
+
+        if (action === 'load') {
+            this.scanWallet(address, chain);
+            return;
+        }
+
+        if (action === 'remove') {
+            const key = `${chain}:${address.toLowerCase()}`;
+            const wallets = this.getSavedWallets().filter((wallet) => wallet.key !== key);
+
+            localStorage.setItem(this.storageKey, JSON.stringify(wallets));
+            this.renderSavedWallets();
+        }
+    }
+
+    exportHoldingsCsv() {
+        if (!this.assets.length) {
+            alert('No wallet holdings to export. Scan a wallet first.');
+            return;
+        }
+
+        const rows = [
+            ['chain', 'wallet', 'symbol', 'name', 'balance', 'price_usd', 'value_usd', 'change_24h_pct'],
+            ...this.assets.map((asset) => [
+                this.getChain().name,
+                this.currentAddress,
+                asset.symbol,
+                asset.name,
+                asset.balance,
+                asset.price,
+                asset.value,
+                asset.change24h
+            ])
+        ];
+
+        const csv = rows
+            .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+            .join('\n');
+
+        const blob = new Blob([csv], {
+            type: 'text/csv;charset=utf-8;'
+        });
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+
+        a.href = url;
+        a.download = `wallet_holdings_${this.currentAddress.slice(0, 8)}.csv`;
+        a.click();
+
+        URL.revokeObjectURL(url);
+    }
+
+    clearView() {
+        this.assets = [];
+        this.operations = [];
+        this.totalUsd = 0;
+        this.currentAddress = '';
+
+        if (this.els.address) this.els.address.value = '';
+        if (this.els.label) this.els.label.value = '';
+        if (this.els.status) this.els.status.textContent = 'Enter a wallet address to start analysis.';
+        if (this.els.updated) this.els.updated.textContent = 'Last update: --';
+        if (this.els.totalUsd) this.els.totalUsd.textContent = '$--';
+        if (this.els.nativeBalance) this.els.nativeBalance.textContent = 'Native: --';
+        if (this.els.tokenCount) this.els.tokenCount.textContent = '--';
+        if (this.els.pricedCount) this.els.pricedCount.textContent = 'Priced assets: --';
+        if (this.els.activityCount) this.els.activityCount.textContent = '--';
+        if (this.els.lastActivity) this.els.lastActivity.textContent = 'Last activity: --';
+        if (this.els.score) this.els.score.textContent = '--';
+        if (this.els.scoreLabel) this.els.scoreLabel.textContent = 'Scan required';
+        if (this.els.topHolding) this.els.topHolding.textContent = 'Top: --';
+
+        if (this.els.insights) {
+            this.els.insights.innerHTML = '<div class="wallet-empty-note">Signals will appear after scanning a wallet.</div>';
+        }
+
+        if (this.els.activityList) {
+            this.els.activityList.innerHTML = '<div class="wallet-empty-note">Recent transactions will appear here after scanning.</div>';
+        }
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center" style="padding: 2rem; color: var(--text-muted);">
+                        Enter a wallet address to scan its tokens.
+                    </td>
+                </tr>
+            `;
+        }
+
+        if (this.allocationChart) {
+            this.allocationChart.destroy();
+            this.allocationChart = null;
+        }
+    }
+
+    setLoading(message) {
+        if (this.els.status) this.els.status.textContent = message;
+        if (this.els.totalUsd) this.els.totalUsd.textContent = 'Calculating...';
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center" style="padding: 2rem;">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top: 1rem; color: var(--text-muted);">
+                            Querying wallet balances and token flows...
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        if (this.els.activityList) {
+            this.els.activityList.innerHTML = '<div class="wallet-empty-note">Loading recent operations...</div>';
+        }
+    }
+
+    renderError(message) {
+        if (this.els.status) this.els.status.textContent = `Error: ${message}`;
+        if (this.els.totalUsd) this.els.totalUsd.textContent = '$--';
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center" style="padding: 2rem; color: var(--red);">
+                        ${this.escapeHtml(message)} API limit may be reached.
+                    </td>
+                </tr>
+            `;
+        }
+
+        if (this.els.activityList) {
+            this.els.activityList.innerHTML = '<div class="wallet-empty-note">Could not load recent operations.</div>';
+        }
+    }
+
+    isEvmAddress(address) {
+        return /^0x[a-fA-F0-9]{40}$/.test(address);
+    }
+
+    shortAddress(address) {
+        if (!address || address.length < 12) return address || '--';
+        return `${address.slice(0, 6)}...${address.slice(-4)}`;
+    }
+
+    shortHash(hash) {
+        if (!hash || hash.length < 14) return hash || '--';
+        return `${hash.slice(0, 8)}...${hash.slice(-6)}`;
+    }
+
+    formatCurrency(value, maxDigits = 2) {
+        const numeric = Number(value || 0);
+
+        if (Math.abs(numeric) > 0 && Math.abs(numeric) < 0.01) {
+            return `$${numeric.toLocaleString(undefined, {
+                maximumFractionDigits: 8
+            })}`;
+        }
+
+        return `$${numeric.toLocaleString(undefined, {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: maxDigits
+        })}`;
+    }
+
+    formatAmount(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric === 0) return '0';
+
+        if (Math.abs(numeric) < 1) {
+            return numeric.toLocaleString(undefined, {
+                maximumFractionDigits: 8
+            });
+        }
+
+        if (Math.abs(numeric) < 1000) {
+            return numeric.toLocaleString(undefined, {
+                maximumFractionDigits: 4
+            });
+        }
+
+        return numeric.toLocaleString(undefined, {
+            maximumFractionDigits: 2
+        });
+    }
+
+    formatDate(timestamp) {
+        if (!timestamp) return '--';
+        return new Date(Number(timestamp) * 1000).toLocaleString();
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
 }
 
@@ -6131,5 +8294,5 @@ class WalletTracker {
 document.addEventListener('DOMContentLoaded', () => {
     if(document.getElementById('ta-screener')) window.taScreener = new TAScreener();
     if(document.getElementById('max-pain')) window.maxPainRadar = new MaxPainRadar();
-    if(document.getElementById('wallet-tracker')) window.walletTracker = new WalletTracker();
+    if (document.getElementById('wallet-tracker')) window.walletTracker = new WalletTracker();
 });
