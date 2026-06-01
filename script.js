@@ -6730,6 +6730,3029 @@ document.addEventListener('DOMContentLoaded', () => {
 // PREMIUM ALPHA MODULES (Auto TA, Max Pain, Wallet Tracker)
 // ============================================================================
 
+// ============================================
+// NARRATIVE RADAR
+// ============================================
+class NarrativeRadar {
+    constructor() {
+        this.loaded = false;
+        this.results = [];
+        this.trendingCoinIds = new Set();
+        this.trendingCategoryIds = new Set();
+        this.scoreChart = null;
+        this.isScanning = false;
+
+    this.narratives = [
+    {
+        key: 'ai',
+        name: 'AI',
+        icon: '🤖',
+        preferredIds: ['artificial-intelligence', 'ai-agents'],
+        keywords: ['artificial intelligence', 'ai']
+    },
+    {
+        key: 'rwa',
+        name: 'RWA',
+        icon: '🏦',
+        preferredIds: ['real-world-assets-rwa'],
+        keywords: ['real world assets', 'rwa']
+    },
+    {
+        key: 'depin',
+        name: 'DePIN',
+        icon: '📡',
+        preferredIds: ['depin', 'decentralized-physical-infrastructure-network-depin'],
+        keywords: ['depin', 'physical infrastructure']
+    },
+    {
+        key: 'gaming',
+        name: 'Gaming',
+        icon: '🎮',
+        preferredIds: ['gaming', 'gaming-blockchains'],
+        keywords: ['gaming', 'gamefi']
+    },
+    {
+        key: 'layer2',
+        name: 'Layer 2',
+        icon: '🧱',
+        preferredIds: ['layer-2'],
+        keywords: ['layer 2', 'layer-2', 'l2']
+    },
+    {
+        key: 'meme',
+        name: 'Meme',
+        icon: '🐸',
+        preferredIds: ['meme-token'],
+        keywords: ['meme']
+    },
+    {
+        key: 'restaking',
+        name: 'Restaking',
+        icon: '♻️',
+        preferredIds: ['restaking', 'liquid-restaking-tokens'],
+        keywords: ['restaking', 'liquid restaking']
+    },
+    {
+        key: 'perpdex',
+        name: 'Perp DEX',
+        icon: '📈',
+        preferredIds: ['decentralized-perpetuals', 'perpetuals'],
+        keywords: ['perpetual', 'perps', 'decentralized perpetuals']
+    },
+    {
+        key: 'modular',
+        name: 'Modular',
+        icon: '🧩',
+        preferredIds: ['modular-blockchain'],
+        keywords: ['modular blockchain', 'modular']
+    }
+];
+
+        this.cacheElements();
+        this.bindEvents();
+        this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            sort: document.getElementById('narrative-sort'),
+            view: document.getElementById('narrative-view'),
+            limit: document.getElementById('narrative-limit'),
+            refreshBtn: document.getElementById('narrative-refresh-btn'),
+            status: document.getElementById('narrative-status'),
+            lastUpdate: document.getElementById('narrative-last-update'),
+            leader: document.getElementById('narrative-leader'),
+            leaderNote: document.getElementById('narrative-leader-note'),
+            bullishCount: document.getElementById('narrative-bullish-count'),
+            weakCount: document.getElementById('narrative-weak-count'),
+            trendingCount: document.getElementById('narrative-trending-count'),
+            insights: document.getElementById('narrative-insights'),
+            cards: document.getElementById('narrative-cards'),
+            tbody: document.getElementById('narrative-tbody'),
+            chart: document.getElementById('narrative-score-chart')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.runScan(true));
+        this.els.sort?.addEventListener('change', () => this.render());
+        this.els.view?.addEventListener('change', () => this.render());
+        this.els.limit?.addEventListener('change', () => this.runScan(true));
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('narrative-radar');
+
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.runScan();
+            }
+        };
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'narrative-radar') {
+                link.addEventListener('click', () => setTimeout(check, 120));
+            }
+        });
+
+        setTimeout(check, 300);
+    }
+
+async runScan(force = false) {
+    if (this.isScanning) return;
+    if (this.loaded && !force) return;
+
+    this.isScanning = true;
+    this.loaded = true;
+    this.setLoading();
+
+    try {
+        const limit = Number(this.els.limit?.value || 15);
+
+        this.setStatus('Loading CoinGecko category map and trending data...');
+
+        const [categoryList, trending] = await Promise.all([
+            this.fetchJson('https://api.coingecko.com/api/v3/coins/categories/list'),
+            this.fetchJson('https://api.coingecko.com/api/v3/search/trending').catch(() => ({ coins: [], categories: [] }))
+        ]);
+
+        this.parseTrending(trending);
+
+        const resolved = this.narratives.map((narrative) => ({
+            ...narrative,
+            categoryId: this.resolveCategoryId(narrative, categoryList)
+        }));
+
+        this.setStatus('Scanning narrative market data...');
+
+        const results = [];
+
+        for (const narrative of resolved) {
+            const data = await this.fetchNarrativeData(narrative, limit);
+            if (data) results.push(data);
+
+            await this.sleep(3500);
+        }
+
+        this.results = results.filter(Boolean);
+
+        this.render();
+        this.renderSummary();
+        this.renderInsights();
+        this.renderChart();
+
+        this.setStatus(`${this.results.length} narratives scanned successfully.`);
+
+        if (this.els.lastUpdate) {
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+        }
+    } catch (error) {
+        console.error('❌ [Narrative Radar] Error:', error);
+        this.renderError(error.message || 'Narrative scan failed.');
+    } finally {
+        this.isScanning = false;
+
+        if (this.els.refreshBtn) {
+            this.els.refreshBtn.disabled = false;
+        }
+    }
+}
+
+async fetchNarrativeData(narrative, limit) {
+    const candidateIds = [
+        narrative.categoryId,
+        ...(narrative.preferredIds || [])
+    ].filter(Boolean);
+
+    let coins = [];
+    let usedCategoryId = null;
+
+    for (const categoryId of [...new Set(candidateIds)]) {
+        const params = new URLSearchParams({
+            vs_currency: 'usd',
+            category: categoryId,
+            order: 'market_cap_desc',
+            per_page: String(limit),
+            page: '1',
+            sparkline: 'false',
+            price_change_percentage: '24h,7d'
+        });
+
+        const url = `https://api.coingecko.com/api/v3/coins/markets?${params.toString()}`;
+
+        try {
+            const result = await this.fetchJson(url);
+
+            if (Array.isArray(result) && result.length > 0) {
+                coins = result;
+                usedCategoryId = categoryId;
+                break;
+            }
+        } catch (error) {
+            console.warn(`[Narrative Radar] ${narrative.name} category failed: ${categoryId}`, error);
+            await this.sleep(3000);
+        }
+    }
+
+    if (!Array.isArray(coins) || !coins.length) {
+        return {
+            ...narrative,
+            categoryId: candidateIds[0] || narrative.categoryId,
+            coins: [],
+            marketCap: 0,
+            volume: 0,
+            avg24h: 0,
+            avg7d: 0,
+            volumeIntensity: 0,
+            trendingOverlap: 0,
+            score: 0,
+            signal: 'No Data',
+            signalClass: 'narrative-neutral'
+        };
+    }
+
+    const marketCap = coins.reduce((sum, coin) => sum + Number(coin.market_cap || 0), 0);
+    const volume = coins.reduce((sum, coin) => sum + Number(coin.total_volume || 0), 0);
+
+    const avg24h = this.average(
+        coins.map((coin) =>
+            Number(coin.price_change_percentage_24h_in_currency ?? coin.price_change_percentage_24h ?? 0)
+        )
+    );
+
+    const avg7d = this.average(
+        coins.map((coin) =>
+            Number(coin.price_change_percentage_7d_in_currency ?? 0)
+        )
+    );
+
+    const volumeIntensity = marketCap > 0 ? (volume / marketCap) * 100 : 0;
+
+    const trendingCoins = coins.filter((coin) => this.trendingCoinIds.has(coin.id)).length;
+    const categoryTrending = this.trendingCategoryIds.has(usedCategoryId) ? 1 : 0;
+    const trendingOverlap = trendingCoins + categoryTrending;
+
+    const score = this.calculateNarrativeScore({
+        avg24h,
+        avg7d,
+        volumeIntensity,
+        trendingOverlap
+    });
+
+    const signal = this.getSignal(score, avg24h, avg7d);
+
+    return {
+        ...narrative,
+        categoryId: usedCategoryId || candidateIds[0],
+        coins,
+        marketCap,
+        volume,
+        avg24h,
+        avg7d,
+        volumeIntensity,
+        trendingOverlap,
+        score,
+        signal: signal.label,
+        signalClass: signal.className
+    };
+}
+
+    parseTrending(trending) {
+        this.trendingCoinIds = new Set();
+        this.trendingCategoryIds = new Set();
+
+        if (Array.isArray(trending?.coins)) {
+            trending.coins.forEach((item) => {
+                const id = item?.item?.id;
+                if (id) this.trendingCoinIds.add(id);
+            });
+        }
+
+        if (Array.isArray(trending?.categories)) {
+            trending.categories.forEach((item) => {
+                const id = item?.id || item?.category_id;
+                if (id) this.trendingCategoryIds.add(id);
+            });
+        }
+    }
+
+    resolveCategoryId(narrative, categoryList) {
+        if (!Array.isArray(categoryList)) return narrative.preferredIds[0];
+
+        for (const id of narrative.preferredIds) {
+            if (categoryList.some((cat) => cat.category_id === id)) return id;
+        }
+
+        const found = categoryList.find((cat) => {
+            const id = String(cat.category_id || '').toLowerCase();
+            const name = String(cat.name || '').toLowerCase();
+
+            return narrative.keywords.some((keyword) =>
+                id.includes(keyword.toLowerCase().replace(/\s+/g, '-')) ||
+                name.includes(keyword.toLowerCase())
+            );
+        });
+
+        return found?.category_id || narrative.preferredIds[0];
+    }
+
+    calculateNarrativeScore({ avg24h, avg7d, volumeIntensity, trendingOverlap }) {
+        const momentum24 = Math.max(-25, Math.min(25, avg24h)) * 1.2;
+        const momentum7d = Math.max(-40, Math.min(40, avg7d)) * 0.9;
+        const volumeScore = Math.min(25, volumeIntensity * 2);
+        const trendScore = Math.min(20, trendingOverlap * 8);
+
+        return Math.round(50 + momentum24 + momentum7d + volumeScore + trendScore);
+    }
+
+    getSignal(score, avg24h, avg7d) {
+        if (score >= 85 && avg24h > 0 && avg7d > 0) {
+            return { label: 'Strong Rotation In', className: 'narrative-strong' };
+        }
+
+        if (score >= 65) {
+            return { label: 'Bullish Momentum', className: 'narrative-bullish' };
+        }
+
+        if (score <= 35) {
+            return { label: 'Rotation Out', className: 'narrative-bearish' };
+        }
+
+        return { label: 'Neutral / Watch', className: 'narrative-neutral' };
+    }
+
+    render() {
+        this.renderCards();
+        this.renderTable();
+    }
+
+    getVisibleResults() {
+        const sort = this.els.sort?.value || 'score_desc';
+        const view = this.els.view?.value || 'all';
+
+        let data = [...this.results];
+
+        data = data.filter((item) => {
+            if (view === 'bullish') return item.score >= 65;
+            if (view === 'weak') return item.score <= 45;
+            if (view === 'trending') return item.trendingOverlap > 0;
+            return true;
+        });
+
+        data.sort((a, b) => {
+            if (sort === 'change24_desc') return b.avg24h - a.avg24h;
+            if (sort === 'change7d_desc') return b.avg7d - a.avg7d;
+            if (sort === 'volume_desc') return b.volumeIntensity - a.volumeIntensity;
+            if (sort === 'mcap_desc') return b.marketCap - a.marketCap;
+            return b.score - a.score;
+        });
+
+        return data;
+    }
+
+    renderSummary() {
+        if (!this.results.length) return;
+
+        const leader = [...this.results].sort((a, b) => b.score - a.score)[0];
+        const bullish = this.results.filter((item) => item.score >= 65).length;
+        const weak = this.results.filter((item) => item.score <= 45).length;
+        const trending = this.results.filter((item) => item.trendingOverlap > 0).length;
+
+        if (this.els.leader) this.els.leader.textContent = leader ? `${leader.icon} ${leader.name}` : '--';
+        if (this.els.leaderNote) this.els.leaderNote.textContent = leader ? `${leader.signal} · Score ${leader.score}` : 'Waiting for scan';
+        if (this.els.bullishCount) this.els.bullishCount.textContent = bullish;
+        if (this.els.weakCount) this.els.weakCount.textContent = weak;
+        if (this.els.trendingCount) this.els.trendingCount.textContent = trending;
+    }
+
+    renderCards() {
+        if (!this.els.cards) return;
+
+        const data = this.getVisibleResults();
+
+        if (!data.length) {
+            this.els.cards.innerHTML = '<div class="narrative-empty-note">No narratives match selected filters.</div>';
+            return;
+        }
+
+        this.els.cards.innerHTML = data.map((item) => {
+            const change24Class = item.avg24h >= 0 ? 'positive-change' : 'negative-change';
+            const change7Class = item.avg7d >= 0 ? 'positive-change' : 'negative-change';
+
+            return `
+                <div class="narrative-card">
+                    <div class="narrative-card-top">
+                        <div>
+                            <strong>${item.icon} ${this.escapeHtml(item.name)}</strong>
+                            <span>${this.escapeHtml(item.categoryId || 'category')}</span>
+                        </div>
+                        <div class="narrative-score ${item.signalClass}">
+                            ${item.score}
+                        </div>
+                    </div>
+
+                    <div class="narrative-card-metrics">
+                        <div>
+                            <small>24h</small>
+                            <b class="${change24Class}">${item.avg24h >= 0 ? '+' : ''}${item.avg24h.toFixed(2)}%</b>
+                        </div>
+                        <div>
+                            <small>7d</small>
+                            <b class="${change7Class}">${item.avg7d >= 0 ? '+' : ''}${item.avg7d.toFixed(2)}%</b>
+                        </div>
+                        <div>
+                            <small>Volume / MC</small>
+                            <b>${item.volumeIntensity.toFixed(2)}%</b>
+                        </div>
+                    </div>
+
+                    <div class="narrative-card-footer">
+                        <span>${this.escapeHtml(item.signal)}</span>
+                        <small>${this.formatCurrency(item.marketCap)} MC</small>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    renderTable() {
+        if (!this.els.tbody) return;
+
+        const rows = this.getVisibleResults()
+            .flatMap((narrative) => {
+                return narrative.coins.slice(0, 5).map((coin) => ({
+                    narrative,
+                    coin
+                }));
+            });
+
+        if (!rows.length) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        No coin data available for selected filters.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.tbody.innerHTML = rows.map(({ narrative, coin }) => {
+            const change24 = Number(coin.price_change_percentage_24h_in_currency ?? coin.price_change_percentage_24h ?? 0);
+            const change7 = Number(coin.price_change_percentage_7d_in_currency ?? 0);
+            const change24Class = change24 >= 0 ? 'positive-change' : 'negative-change';
+            const change7Class = change7 >= 0 ? 'positive-change' : 'negative-change';
+
+            return `
+                <tr>
+                    <td>
+                        <span class="narrative-name-chip">${narrative.icon} ${this.escapeHtml(narrative.name)}</span>
+                    </td>
+                    <td>
+                        <div class="narrative-coin-cell">
+                            <img src="${this.escapeHtml(coin.image || '')}" alt="">
+                            <div>
+                                <strong>${this.escapeHtml(coin.symbol?.toUpperCase() || '')}</strong>
+                                <span>${this.escapeHtml(coin.name || '')}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${this.formatPrice(coin.current_price)}</td>
+                    <td class="${change24Class}">${change24 >= 0 ? '+' : ''}${change24.toFixed(2)}%</td>
+                    <td class="${change7Class}">${change7 >= 0 ? '+' : ''}${change7.toFixed(2)}%</td>
+                    <td>${this.formatCurrency(coin.market_cap || 0)}</td>
+                    <td>${this.formatCurrency(coin.total_volume || 0)}</td>
+                    <td>
+                        <span class="narrative-signal ${narrative.signalClass}">
+                            ${this.escapeHtml(narrative.signal)}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    renderInsights() {
+        if (!this.els.insights) return;
+
+        if (!this.results.length) {
+            this.els.insights.innerHTML = '<div class="narrative-empty-note">Narrative insights will appear after scanning.</div>';
+            return;
+        }
+
+        const sorted = [...this.results].sort((a, b) => b.score - a.score);
+        const leader = sorted[0];
+        const laggard = sorted[sorted.length - 1];
+        const bullish = this.results.filter((item) => item.score >= 65);
+        const trending = this.results.filter((item) => item.trendingOverlap > 0);
+
+        const cards = [
+            {
+                icon: '🚀',
+                title: 'Strongest Rotation',
+                text: leader ? `${leader.name} leads with score ${leader.score}, ${leader.avg24h.toFixed(2)}% avg 24h and ${leader.avg7d.toFixed(2)}% avg 7d.` : 'No leader detected.'
+            },
+            {
+                icon: '🧊',
+                title: 'Weakest Narrative',
+                text: laggard ? `${laggard.name} is weakest with score ${laggard.score}. Watch for rotation out risk.` : 'No weak sector detected.'
+            },
+            {
+                icon: '📈',
+                title: 'Bullish Breadth',
+                text: `${bullish.length} of ${this.results.length} tracked narratives have bullish momentum.`
+            },
+            {
+                icon: '🔥',
+                title: 'Trending Overlap',
+                text: `${trending.length} narratives overlap with current CoinGecko trending coins/categories.`
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="narrative-insight-card">
+                <div class="narrative-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderChart() {
+        if (!this.els.chart || typeof Chart === 'undefined') return;
+
+        const ctx = this.els.chart.getContext('2d');
+        const sorted = [...this.results].sort((a, b) => b.score - a.score);
+
+        if (this.scoreChart) this.scoreChart.destroy();
+
+        this.scoreChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: sorted.map((item) => item.name),
+                datasets: [{
+                    label: 'Narrative Alpha Score',
+                    data: sorted.map((item) => item.score),
+                    backgroundColor: 'rgba(240,185,11,0.65)',
+                    borderColor: '#F0B90B',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#EAECEF' }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `Score: ${context.raw}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    y: {
+                        min: 0,
+                        max: 120,
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    setLoading() {
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = true;
+        this.setStatus('Preparing narrative scan...');
+
+        if (this.els.cards) {
+            this.els.cards.innerHTML = '<div class="narrative-empty-note">Scanning narrative categories...</div>';
+        }
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top:1rem;">Loading category market data...</div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    renderError(message) {
+        this.setStatus(`Narrative scan failed: ${message}`);
+
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
+
+        if (this.els.cards) {
+            this.els.cards.innerHTML = `<div class="narrative-empty-note" style="color:var(--red);">${this.escapeHtml(message)}</div>`;
+        }
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--red)">
+                        Narrative scan failed. CoinGecko may be rate-limited.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    setStatus(message) {
+        if (this.els.status) this.els.status.textContent = message;
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
+    }
+
+async fetchJson(url, retries = 1) {
+    let fetchUrl = url;
+
+    if (url.includes('api.coingecko.com')) {
+        const urlObj = new URL(url);
+
+        const proxyParams = new URLSearchParams();
+        proxyParams.set('endpoint', urlObj.pathname);
+
+        urlObj.searchParams.forEach((value, key) => {
+            proxyParams.set(key, value);
+        });
+
+        fetchUrl = `/api/coingecko?${proxyParams.toString()}`;
+    }
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+        const response = await fetch(fetchUrl);
+
+        let data = null;
+
+        try {
+            data = await response.json();
+        } catch {
+            data = null;
+        }
+
+        if (response.ok) {
+            return data;
+        }
+
+        if (response.status === 429) {
+            throw new Error('CoinGecko rate limit reached. Please wait 1-2 minutes and scan again.');
+        }
+
+        if (response.status >= 500 && attempt < retries) {
+            console.warn('[Narrative Radar] CoinGecko proxy retry...', response.status);
+            await this.sleep(3000);
+            continue;
+        }
+
+        throw new Error(data?.error || data?.status?.error_message || `API error: ${response.status}`);
+    }
+}
+
+    average(values) {
+        const clean = values.filter((value) => Number.isFinite(value));
+        if (!clean.length) return 0;
+        return clean.reduce((sum, value) => sum + value, 0) / clean.length;
+    }
+
+    sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    formatCurrency(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e12) return `$${(numeric / 1e12).toFixed(2)}T`;
+        if (numeric >= 1e9) return `$${(numeric / 1e9).toFixed(2)}B`;
+        if (numeric >= 1e6) return `$${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `$${(numeric / 1e3).toFixed(1)}K`;
+
+        return `$${numeric.toFixed(0)}`;
+    }
+
+    formatPrice(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 100) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+        if (numeric >= 1) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+
+        return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+
+
+// ============================================
+// ETF / RWA / TREASURY DASHBOARD
+// ============================================
+class InstitutionalDashboard {
+    constructor() {
+        this.loaded = false;
+        this.isLoading = false;
+        this.data = null;
+
+        this.cacheElements();
+        this.bindEvents();
+        this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            refreshBtn: document.getElementById('inst-refresh-btn'),
+            status: document.getElementById('inst-status'),
+
+            btcLatest: document.getElementById('inst-btc-etf-latest'),
+            btcNote: document.getElementById('inst-btc-etf-note'),
+            ethLatest: document.getElementById('inst-eth-etf-latest'),
+            ethNote: document.getElementById('inst-eth-etf-note'),
+            rwaTvl: document.getElementById('inst-rwa-tvl'),
+            treasuryBtc: document.getElementById('inst-treasury-btc'),
+
+            btcList: document.getElementById('inst-btc-etf-list'),
+            ethList: document.getElementById('inst-eth-etf-list'),
+            rwaTbody: document.getElementById('inst-rwa-tbody'),
+            treasuryTbody: document.getElementById('inst-treasury-tbody')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.loadData(true));
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('institutional-dashboard');
+
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.loadData();
+            }
+        };
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'institutional-dashboard') {
+                link.addEventListener('click', () => setTimeout(check, 150));
+            }
+        });
+
+        setTimeout(check, 300);
+    }
+
+    async loadData(force = false) {
+        if (this.isLoading) return;
+        if (this.loaded && !force) return;
+
+        this.loaded = true;
+        this.isLoading = true;
+        this.setStatus('Loading ETF, RWA and treasury data...');
+
+        try {
+            const response = await fetch('/api/institutional-dashboard');
+            const payload = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                throw new Error(payload?.error || `Institutional API error: ${response.status}`);
+            }
+
+            this.data = payload;
+            this.render();
+
+            this.setStatus(`Institutional data loaded. Last update: ${new Date().toLocaleTimeString()}`);
+        } catch (error) {
+            console.error('❌ [Institutional Dashboard]', error);
+            this.setStatus(`Institutional dashboard failed: ${error.message}`);
+        } finally {
+            this.isLoading = false;
+        }
+    }
+
+    render() {
+        if (!this.data) return;
+
+        this.renderSummary();
+        this.renderEtfLists();
+        this.renderRwaTable();
+        this.renderTreasuryTable();
+    }
+
+    renderSummary() {
+        const btc = this.data.etf?.btc;
+        const eth = this.data.etf?.eth;
+
+        if (this.els.btcLatest) {
+            const latest = btc?.latest?.totalFlowUsdM;
+
+            this.els.btcLatest.textContent = latest === undefined || latest === null
+                ? '--'
+                : `${latest >= 0 ? '+' : ''}$${latest.toFixed(1)}M`;
+
+            this.els.btcLatest.className = latest >= 0 ? 'positive-change' : 'negative-change';
+        }
+
+        if (this.els.btcNote) {
+            this.els.btcNote.textContent = btc?.latest
+                ? `${btc.latest.date} · 7D: ${btc.totalLast7 >= 0 ? '+' : ''}$${btc.totalLast7.toFixed(1)}M`
+                : 'No BTC ETF data';
+        }
+
+        if (this.els.ethLatest) {
+            const latest = eth?.latest?.totalFlowUsdM;
+
+            this.els.ethLatest.textContent = latest === undefined || latest === null
+                ? '--'
+                : `${latest >= 0 ? '+' : ''}$${latest.toFixed(1)}M`;
+
+            this.els.ethLatest.className = latest >= 0 ? 'positive-change' : 'negative-change';
+        }
+
+        if (this.els.ethNote) {
+            this.els.ethNote.textContent = eth?.latest
+                ? `${eth.latest.date} · 7D: ${eth.totalLast7 >= 0 ? '+' : ''}$${eth.totalLast7.toFixed(1)}M`
+                : 'No ETH ETF data';
+        }
+
+        if (this.els.rwaTvl) {
+            this.els.rwaTvl.textContent = this.formatCurrency(this.data.rwa?.totalTvl || 0);
+        }
+
+        if (this.els.treasuryBtc) {
+            this.els.treasuryBtc.textContent = `${this.formatAmount(this.data.treasury?.totalBtc || 0)} BTC`;
+        }
+    }
+
+    renderEtfLists() {
+        this.renderEtfList(this.els.btcList, this.data.etf?.btc?.last7 || []);
+        this.renderEtfList(this.els.ethList, this.data.etf?.eth?.last7 || []);
+    }
+
+    renderEtfList(container, rows) {
+        if (!container) return;
+
+        if (!rows.length) {
+            container.innerHTML = '<div class="inst-empty-note">No ETF rows available.</div>';
+            return;
+        }
+
+        container.innerHTML = rows.slice().reverse().map((row) => `
+            <div class="inst-list-item">
+                <div>
+                    <strong>${this.escapeHtml(row.date)}</strong>
+                    <span>${this.escapeHtml(row.asset)} ETF Total Flow</span>
+                </div>
+                <b class="${row.totalFlowUsdM >= 0 ? 'positive-change' : 'negative-change'}">
+                    ${row.totalFlowUsdM >= 0 ? '+' : ''}$${row.totalFlowUsdM.toFixed(1)}M
+                </b>
+            </div>
+        `).join('');
+    }
+
+    renderRwaTable() {
+        if (!this.els.rwaTbody) return;
+
+        const rows = this.data.rwa?.protocols || [];
+
+        if (!rows.length) {
+            this.els.rwaTbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">
+                        No RWA protocols found.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.rwaTbody.innerHTML = rows.slice(0, 15).map((item) => `
+            <tr>
+                <td><strong>${this.escapeHtml(item.name)}</strong></td>
+                <td>${this.escapeHtml(item.category || 'RWA')}</td>
+                <td>${this.formatCurrency(item.tvl)}</td>
+                <td class="${item.change_1d >= 0 ? 'positive-change' : 'negative-change'}">
+                    ${item.change_1d >= 0 ? '+' : ''}${item.change_1d.toFixed(2)}%
+                </td>
+                <td class="${item.change_7d >= 0 ? 'positive-change' : 'negative-change'}">
+                    ${item.change_7d >= 0 ? '+' : ''}${item.change_7d.toFixed(2)}%
+                </td>
+                <td>${item.chains?.length || 0}</td>
+            </tr>
+        `).join('');
+    }
+
+    renderTreasuryTable() {
+        if (!this.els.treasuryTbody) return;
+
+        const rows = this.data.treasury?.companies || [];
+        const total = this.data.treasury?.totalBtc || 0;
+
+        if (!rows.length) {
+            this.els.treasuryTbody.innerHTML = `
+                <tr>
+                    <td colspan="3" class="text-center" style="padding:2rem;color:var(--text-secondary)">
+                        No treasury rows parsed.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.treasuryTbody.innerHTML = rows.map((item) => {
+            const share = total > 0 ? (item.btc / total) * 100 : 0;
+
+            return `
+                <tr>
+                    <td><strong>${this.escapeHtml(item.name)}</strong></td>
+                    <td>${this.formatAmount(item.btc)} BTC</td>
+                    <td>${share.toFixed(1)}%</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    setStatus(message) {
+        if (this.els.status) this.els.status.textContent = message;
+    }
+
+    formatCurrency(value) {
+        const n = Number(value || 0);
+        const sign = n < 0 ? '-' : '';
+        const abs = Math.abs(n);
+
+        if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(2)}T`;
+        if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+        if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+        if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
+
+        return `${sign}$${abs.toFixed(0)}`;
+    }
+
+    formatAmount(value) {
+        const n = Number(value || 0);
+        return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+
+
+// ============================================
+// CEX RESERVES / REAL DEFILLAMA CEX TRANSPARENCY
+// ============================================
+class CexReserveDashboard {
+    constructor() {
+        this.loaded = false;
+        this.isLoading = false;
+        this.data = [];
+        this.assetsChart = null;
+        this.inflowChart = null;
+
+        this.cacheElements();
+        this.bindEvents();
+        this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            search: document.getElementById('cex-search'),
+            sort: document.getElementById('cex-sort'),
+            filter: document.getElementById('cex-filter'),
+            minAssets: document.getElementById('cex-min-assets'),
+            refreshBtn: document.getElementById('cex-refresh-btn'),
+            status: document.getElementById('cex-status'),
+            lastUpdate: document.getElementById('cex-last-update'),
+
+            totalAssets: document.getElementById('cex-total-assets'),
+            totalNote: document.getElementById('cex-total-note'),
+            cleanAssets: document.getElementById('cex-clean-assets'),
+            inflow24h: document.getElementById('cex-inflow-24h'),
+            highRiskCount: document.getElementById('cex-high-risk-count'),
+
+            assetsChart: document.getElementById('cex-assets-chart'),
+            inflowChart: document.getElementById('cex-inflow-chart'),
+            insights: document.getElementById('cex-insights'),
+            riskFlags: document.getElementById('cex-risk-flags'),
+            tbody: document.getElementById('cex-tbody')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.loadData(true));
+        this.els.search?.addEventListener('input', () => this.render());
+        this.els.sort?.addEventListener('change', () => this.render());
+        this.els.filter?.addEventListener('change', () => this.render());
+        this.els.minAssets?.addEventListener('change', () => this.render());
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('cex-reserves');
+
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.loadData();
+            }
+        };
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'cex-reserves') {
+                link.addEventListener('click', () => setTimeout(check, 150));
+            }
+        });
+
+        setTimeout(check, 300);
+    }
+
+    async loadData(force = false) {
+        if (this.isLoading) return;
+        if (this.loaded && !force) return;
+
+        this.isLoading = true;
+        this.loaded = true;
+        this.setLoading();
+
+        try {
+            const response = await fetch('/api/defillama-cex-transparency');
+            const payload = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                throw new Error(payload?.error || `CEX Transparency proxy error: ${response.status}`);
+            }
+
+            this.data = Array.isArray(payload?.cexs)
+                ? payload.cexs.map((item) => this.enrichCex(item))
+                : [];
+
+            this.render();
+
+            if (this.els.lastUpdate) {
+                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            }
+
+            this.setStatus(`${this.data.length} real DeFiLlama CEX Transparency rows loaded.`);
+        } catch (error) {
+            console.error('❌ [CEX Transparency] Error:', error);
+            this.renderError(error.message || 'Failed to load real CEX data.');
+        } finally {
+            this.isLoading = false;
+
+            if (this.els.refreshBtn) {
+                this.els.refreshBtn.disabled = false;
+            }
+        }
+    }
+
+    enrichCex(item) {
+        const assets = Number(item.assets || 0);
+        const cleanAssets = Number(item.cleanAssets || 0);
+        const inflow24h = Number(item.inflow24h || 0);
+        const inflow7d = Number(item.inflow7d || 0);
+        const inflow1m = Number(item.inflow1m || 0);
+        const spotVolume = Number(item.spotVolume || 0);
+        const openInterest24h = Number(item.openInterest24h || 0);
+        const avgLeverage = Number(item.avgLeverage || 0);
+
+        const cleanRatio = assets > 0 && cleanAssets > 0
+            ? (cleanAssets / assets) * 100
+            : 0;
+
+        const oiToAssets = assets > 0 && openInterest24h > 0
+            ? (openInterest24h / assets) * 100
+            : 0;
+
+        const risk = this.calculateRisk({
+            assets,
+            cleanRatio,
+            inflow24h,
+            inflow7d,
+            inflow1m,
+            openInterest24h,
+            oiToAssets,
+            avgLeverage
+        });
+
+        const signal = this.getSignal({
+            inflow24h,
+            inflow7d,
+            inflow1m,
+            riskScore: risk.score,
+            oiToAssets,
+            avgLeverage
+        });
+
+        return {
+            ...item,
+            assets,
+            cleanAssets,
+            inflow24h,
+            inflow7d,
+            inflow1m,
+            spotVolume,
+            openInterest24h,
+            avgLeverage,
+            cleanRatio,
+            oiToAssets,
+            risk,
+            signal
+        };
+    }
+
+    calculateRisk({ assets, cleanRatio, inflow24h, inflow7d, inflow1m, oiToAssets, avgLeverage }) {
+        let score = 0;
+
+        if (inflow24h <= -250000000) score += 30;
+        else if (inflow24h <= -100000000) score += 22;
+        else if (inflow24h <= -25000000) score += 12;
+
+        if (inflow7d <= -500000000) score += 28;
+        else if (inflow7d <= -150000000) score += 18;
+        else if (inflow7d <= -50000000) score += 10;
+
+        if (inflow1m <= -1000000000) score += 20;
+        else if (inflow1m <= -300000000) score += 12;
+
+        if (cleanRatio > 0 && cleanRatio < 75) score += 12;
+        if (assets < 500000000) score += 6;
+
+        if (oiToAssets >= 100) score += 18;
+        else if (oiToAssets >= 50) score += 10;
+
+        if (avgLeverage >= 2.5) score += 14;
+        else if (avgLeverage >= 1.5) score += 8;
+
+        score = Math.max(0, Math.min(100, Math.round(score)));
+
+        if (score >= 70) {
+            return { score, label: 'High', className: 'cex-risk-high' };
+        }
+
+        if (score >= 40) {
+            return { score, label: 'Medium', className: 'cex-risk-mid' };
+        }
+
+        return { score, label: 'Low', className: 'cex-risk-low' };
+    }
+
+    getSignal({ inflow24h, inflow7d, inflow1m, riskScore, oiToAssets, avgLeverage }) {
+        if (riskScore >= 70) {
+            return {
+                label: 'Reserve Stress',
+                className: 'cex-signal-risk'
+            };
+        }
+
+        if (avgLeverage >= 2 || oiToAssets >= 70) {
+            return {
+                label: 'Derivatives Heavy',
+                className: 'cex-signal-derivatives'
+            };
+        }
+
+        if (inflow24h > 0 && inflow7d > 0) {
+            return {
+                label: 'Net Inflow',
+                className: 'cex-signal-inflow'
+            };
+        }
+
+        if (inflow24h < 0 && inflow7d < 0) {
+            return {
+                label: 'Net Outflow',
+                className: 'cex-signal-outflow'
+            };
+        }
+
+        if (inflow1m > 0) {
+            return {
+                label: 'Monthly Inflow',
+                className: 'cex-signal-inflow'
+            };
+        }
+
+        return {
+            label: 'Stable / Watch',
+            className: 'cex-signal-neutral'
+        };
+    }
+
+    getVisibleData() {
+        const query = (this.els.search?.value || '').trim().toLowerCase();
+        const sort = this.els.sort?.value || 'assets_desc';
+        const filter = this.els.filter?.value || 'all';
+        const minAssets = Number(this.els.minAssets?.value || 0);
+
+        let rows = [...this.data];
+
+        if (query) {
+            rows = rows.filter((item) =>
+                String(item.name || '').toLowerCase().includes(query)
+            );
+        }
+
+        rows = rows.filter((item) => item.assets >= minAssets);
+
+        rows = rows.filter((item) => {
+            if (filter === 'net_inflow') return item.inflow24h > 0;
+            if (filter === 'net_outflow') return item.inflow24h < 0;
+            if (filter === 'high_risk') return item.risk.score >= 70;
+            if (filter === 'derivatives_heavy') return item.signal.label === 'Derivatives Heavy';
+
+            return true;
+        });
+
+        rows.sort((a, b) => {
+            if (sort === 'clean_assets_desc') return b.cleanAssets - a.cleanAssets;
+            if (sort === 'inflow_24h_desc') return b.inflow24h - a.inflow24h;
+            if (sort === 'inflow_7d_desc') return b.inflow7d - a.inflow7d;
+            if (sort === 'inflow_1m_desc') return b.inflow1m - a.inflow1m;
+            if (sort === 'risk_desc') return b.risk.score - a.risk.score;
+
+            return b.assets - a.assets;
+        });
+
+        return rows;
+    }
+
+    render() {
+        const rows = this.getVisibleData();
+
+        this.renderSummary(rows);
+        this.renderCharts(rows);
+        this.renderInsights(rows);
+        this.renderRiskFlags(rows);
+        this.renderTable(rows);
+    }
+
+    renderSummary(rows) {
+        const all = this.data;
+
+        const totalAssets = all.reduce((sum, item) => sum + item.assets, 0);
+        const totalCleanAssets = all.reduce((sum, item) => sum + item.cleanAssets, 0);
+        const total24hInflows = all.reduce((sum, item) => sum + item.inflow24h, 0);
+        const highRisk = all.filter((item) => item.risk.score >= 70);
+        const largest = [...all].sort((a, b) => b.assets - a.assets)[0];
+
+        if (this.els.totalAssets) this.els.totalAssets.textContent = this.formatCurrency(totalAssets);
+        if (this.els.cleanAssets) this.els.cleanAssets.textContent = this.formatCurrency(totalCleanAssets);
+
+        if (this.els.inflow24h) {
+            this.els.inflow24h.textContent = `${total24hInflows >= 0 ? '+' : ''}${this.formatCurrency(total24hInflows)}`;
+            this.els.inflow24h.className = total24hInflows >= 0 ? 'positive-change' : 'negative-change';
+        }
+
+        if (this.els.totalNote) {
+            this.els.totalNote.textContent = largest
+                ? `${all.length} CEXs · largest: ${largest.name}`
+                : 'Waiting for data';
+        }
+
+        if (this.els.highRiskCount) {
+            this.els.highRiskCount.textContent = highRisk.length;
+        }
+    }
+
+    renderCharts(rows) {
+        this.renderAssetsChart(rows);
+        this.renderInflowChart(rows);
+    }
+
+    renderAssetsChart(rows) {
+        if (!this.els.assetsChart || typeof Chart === 'undefined') return;
+
+        const chartRows = [...rows].sort((a, b) => b.assets - a.assets).slice(0, 12);
+        const ctx = this.els.assetsChart.getContext('2d');
+
+        if (this.assetsChart) this.assetsChart.destroy();
+
+        this.assetsChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: chartRows.map((item) => item.name),
+                datasets: [{
+                    label: 'Assets',
+                    data: chartRows.map((item) => item.assets),
+                    backgroundColor: 'rgba(240,185,11,0.65)',
+                    borderColor: '#F0B90B',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#EAECEF' }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => this.formatCurrency(context.raw)
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#848E9C',
+                            callback: (value) => this.formatCurrency(value)
+                        },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    renderInflowChart(rows) {
+        if (!this.els.inflowChart || typeof Chart === 'undefined') return;
+
+        const chartRows = [...rows]
+            .sort((a, b) => Math.abs(b.inflow24h) - Math.abs(a.inflow24h))
+            .slice(0, 12);
+
+        const ctx = this.els.inflowChart.getContext('2d');
+
+        if (this.inflowChart) this.inflowChart.destroy();
+
+        this.inflowChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: chartRows.map((item) => item.name),
+                datasets: [{
+                    label: 'Real 24h Inflows',
+                    data: chartRows.map((item) => item.inflow24h),
+                    backgroundColor: chartRows.map((item) =>
+                        item.inflow24h >= 0
+                            ? 'rgba(14,203,129,0.65)'
+                            : 'rgba(246,70,93,0.65)'
+                    ),
+                    borderColor: chartRows.map((item) =>
+                        item.inflow24h >= 0
+                            ? '#0ECB81'
+                            : '#F6465D'
+                    ),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#EAECEF' }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => this.formatCurrency(context.raw)
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    y: {
+                        ticks: {
+                            color: '#848E9C',
+                            callback: (value) => this.formatCurrency(value)
+                        },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    renderInsights(rows) {
+        if (!this.els.insights) return;
+
+        if (!rows.length) {
+            this.els.insights.innerHTML = '<div class="cex-empty-note">No CEX data matches selected filters.</div>';
+            return;
+        }
+
+        const all = this.data;
+        const totalAssets = all.reduce((sum, item) => sum + item.assets, 0);
+        const largest = [...all].sort((a, b) => b.assets - a.assets)[0];
+        const biggestInflow = [...all].sort((a, b) => b.inflow24h - a.inflow24h)[0];
+        const biggestOutflow = [...all].sort((a, b) => a.inflow24h - b.inflow24h)[0];
+        const net24h = all.reduce((sum, item) => sum + item.inflow24h, 0);
+
+        const largestDominance = largest && totalAssets > 0
+            ? (largest.assets / totalAssets) * 100
+            : 0;
+
+        const cards = [
+            {
+                icon: '🏦',
+                title: 'Largest CEX Assets',
+                text: largest
+                    ? `${largest.name} holds ${largestDominance.toFixed(1)}% of tracked CEX assets.`
+                    : 'No largest CEX found.'
+            },
+            {
+                icon: net24h >= 0 ? '📥' : '📤',
+                title: 'Real 24h Net Inflows',
+                text: `Total tracked 24h inflows: ${net24h >= 0 ? '+' : ''}${this.formatCurrency(net24h)}.`
+            },
+            {
+                icon: '🚀',
+                title: 'Biggest 24h Inflow',
+                text: biggestInflow
+                    ? `${biggestInflow.name}: ${biggestInflow.inflow24h >= 0 ? '+' : ''}${this.formatCurrency(biggestInflow.inflow24h)}.`
+                    : 'No positive inflow detected.'
+            },
+            {
+                icon: '⚠️',
+                title: 'Biggest 24h Outflow',
+                text: biggestOutflow
+                    ? `${biggestOutflow.name}: ${this.formatCurrency(biggestOutflow.inflow24h)}.`
+                    : 'No negative outflow detected.'
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="cex-insight-card">
+                <div class="cex-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderRiskFlags(rows) {
+        if (!this.els.riskFlags) return;
+
+        const all = this.data;
+        const flags = [];
+
+        const totalAssets = all.reduce((sum, item) => sum + item.assets, 0);
+        const largest = [...all].sort((a, b) => b.assets - a.assets)[0];
+        const largestDominance = largest && totalAssets > 0
+            ? (largest.assets / totalAssets) * 100
+            : 0;
+
+        const highRisk = all.filter((item) => item.risk.score >= 70);
+        const majorOutflows = all.filter((item) => item.inflow24h <= -100000000);
+        const derivativesHeavy = all.filter((item) => item.signal.label === 'Derivatives Heavy');
+
+        if (largestDominance >= 60 && largest) {
+            flags.push({
+                icon: '🎯',
+                title: 'High reserve concentration',
+                text: `${largest.name} controls ${largestDominance.toFixed(1)}% of tracked CEX assets.`
+            });
+        }
+
+        if (majorOutflows.length) {
+            flags.push({
+                icon: '📤',
+                title: 'Large real 24h outflows',
+                text: `${majorOutflows.length} exchanges show more than $100M 24h net outflow.`
+            });
+        }
+
+        if (highRisk.length) {
+            flags.push({
+                icon: '🚨',
+                title: 'High risk CEX profiles',
+                text: `${highRisk.length} exchanges have high reserve/leverage stress score.`
+            });
+        }
+
+        if (derivativesHeavy.length) {
+            flags.push({
+                icon: '📈',
+                title: 'Derivatives-heavy exchanges',
+                text: `${derivativesHeavy.length} exchanges show high OI/assets or leverage pressure.`
+            });
+        }
+
+        if (!flags.length) {
+            flags.push({
+                icon: '✅',
+                title: 'No major reserve stress',
+                text: 'No extreme concentration, large outflow, or leverage stress detected.'
+            });
+        }
+
+        this.els.riskFlags.innerHTML = flags.map((flag) => `
+            <div class="cex-flag-item">
+                <div class="cex-flag-icon">${flag.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(flag.title)}</strong>
+                    <p>${this.escapeHtml(flag.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderTable(rows) {
+        if (!this.els.tbody) return;
+
+        if (!rows.length) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="11" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        No CEX data matches selected filters.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.tbody.innerHTML = rows.map((item) => {
+            const inflow24Class = item.inflow24h >= 0 ? 'positive-change' : 'negative-change';
+            const inflow7Class = item.inflow7d >= 0 ? 'positive-change' : 'negative-change';
+            const inflow1mClass = item.inflow1m >= 0 ? 'positive-change' : 'negative-change';
+
+            return `
+                <tr>
+                    <td>
+                        <div class="cex-exchange-cell">
+                            <div>
+                                <strong>${this.escapeHtml(item.name)}</strong>
+                                <span>DeFiLlama CEX</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${this.formatCurrency(item.assets)}</td>
+                    <td>${item.cleanAssets ? this.formatCurrency(item.cleanAssets) : '--'}</td>
+                    <td class="${inflow24Class}">
+                        ${item.inflow24h >= 0 ? '+' : ''}${this.formatCurrency(item.inflow24h)}
+                    </td>
+                    <td class="${inflow7Class}">
+                        ${item.inflow7d >= 0 ? '+' : ''}${this.formatCurrency(item.inflow7d)}
+                    </td>
+                    <td class="${inflow1mClass}">
+                        ${item.inflow1m >= 0 ? '+' : ''}${this.formatCurrency(item.inflow1m)}
+                    </td>
+                    <td>${item.spotVolume ? this.formatCurrency(item.spotVolume) : '--'}</td>
+                    <td>${item.openInterest24h ? this.formatCurrency(item.openInterest24h) : '--'}</td>
+                    <td>${item.avgLeverage ? `${item.avgLeverage.toFixed(2)}x` : '--'}</td>
+                    <td>
+                        <span class="cex-risk-pill ${item.risk.className}">
+                            ${item.risk.label} · ${item.risk.score}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="cex-signal ${item.signal.className}">
+                            ${this.escapeHtml(item.signal.label)}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    setLoading() {
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = true;
+        this.setStatus('Loading real DeFiLlama CEX Transparency data...');
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="11" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top:1rem;">Loading real CEX transparency data...</div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    renderError(message) {
+        this.setStatus(`CEX Transparency load failed: ${message}`);
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="11" class="text-center" style="padding:2.5rem;color:var(--red)">
+                        ${this.escapeHtml(message)}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    setStatus(message) {
+        if (this.els.status) this.els.status.textContent = message;
+    }
+
+    formatCurrency(value) {
+        const numeric = Number(value || 0);
+        const sign = numeric < 0 ? '-' : '';
+        const abs = Math.abs(numeric);
+
+        if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(2)}T`;
+        if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+        if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+        if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
+
+        return `${sign}$${abs.toFixed(0)}`;
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+
+
+
+// ============================================
+// FUNDING + OPEN INTEREST HEATMAP
+// ============================================
+class FundingOiHeatmap {
+    constructor() {
+        this.loaded = false;
+        this.isScanning = false;
+        this.results = [];
+        this.scoreChart = null;
+
+        this.symbolGroups = {
+            majors: [
+                'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+                'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'LTCUSDT'
+            ],
+            top: [
+                'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+                'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT',
+                'LTCUSDT', 'BCHUSDT', 'TRXUSDT', 'NEARUSDT', 'WLDUSDT',
+                'TIAUSDT', 'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT',
+                'OPUSDT', 'ARBUSDT', '1000PEPEUSDT', 'WIFUSDT', 'ONDOUSDT',
+                'RENDERUSDT'
+            ],
+            alts: [
+                'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 'AVAXUSDT',
+                'LINKUSDT', 'DOTUSDT', 'NEARUSDT', 'WLDUSDT', 'TIAUSDT',
+                'INJUSDT', 'APTUSDT', 'SUIUSDT', 'SEIUSDT', 'OPUSDT',
+                'ARBUSDT', 'ORDIUSDT', 'RENDERUSDT', 'ONDOUSDT', 'JUPUSDT'
+            ],
+            meme: [
+                'DOGEUSDT', '1000PEPEUSDT', '1000SHIBUSDT', 'WIFUSDT',
+                '1000BONKUSDT', 'FLOKIUSDT', 'MEMEUSDT', 'PEOPLEUSDT'
+            ]
+        };
+
+        this.cacheElements();
+        this.bindEvents();
+        this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            symbolGroup: document.getElementById('foi-symbol-group'),
+            period: document.getElementById('foi-period'),
+            signalFilter: document.getElementById('foi-signal-filter'),
+            minScore: document.getElementById('foi-min-score'),
+            refreshBtn: document.getElementById('foi-refresh-btn'),
+            status: document.getElementById('foi-status'),
+            lastUpdate: document.getElementById('foi-last-update'),
+
+            dominantSignal: document.getElementById('foi-dominant-signal'),
+            dominantNote: document.getElementById('foi-dominant-note'),
+            avgFunding: document.getElementById('foi-avg-funding'),
+            avgOi: document.getElementById('foi-avg-oi'),
+            crowdedCount: document.getElementById('foi-crowded-count'),
+
+            insights: document.getElementById('foi-insights'),
+            tbody: document.getElementById('foi-tbody'),
+            chart: document.getElementById('foi-score-chart')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.runScan(true));
+        this.els.symbolGroup?.addEventListener('change', () => this.runScan(true));
+        this.els.period?.addEventListener('change', () => this.runScan(true));
+        this.els.signalFilter?.addEventListener('change', () => this.render());
+        this.els.minScore?.addEventListener('change', () => this.render());
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('funding-oi-heatmap');
+
+            if (sec && sec.classList.contains('active') && !this.loaded) {
+                this.runScan();
+            }
+        };
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'funding-oi-heatmap') {
+                link.addEventListener('click', () => setTimeout(check, 120));
+            }
+        });
+
+        setTimeout(check, 300);
+    }
+
+    async runScan(force = false) {
+        if (this.isScanning) return;
+        if (this.loaded && !force) return;
+
+        this.isScanning = true;
+        this.loaded = true;
+        this.setLoading();
+
+        try {
+            const symbols = this.getSymbols();
+            const period = this.els.period?.value || '1h';
+            const results = [];
+
+            this.setStatus(`Scanning ${symbols.length} Binance Futures symbols...`);
+
+            for (const symbol of symbols) {
+                const item = await this.fetchSymbolData(symbol, period);
+
+                if (item) {
+                    results.push(item);
+                    this.renderPartial(results);
+                }
+
+                await this.sleep(220);
+            }
+
+            this.results = results.sort((a, b) => b.score - a.score);
+
+            this.render();
+            this.renderSummary();
+            this.renderInsights();
+            this.renderChart();
+
+            if (this.els.lastUpdate) {
+                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            }
+
+            this.setStatus(`${this.results.length} futures symbols scanned successfully.`);
+        } catch (error) {
+            console.error('❌ [Funding OI Heatmap] Error:', error);
+            this.renderError(error.message || 'Funding + OI scan failed.');
+        } finally {
+            this.isScanning = false;
+
+            if (this.els.refreshBtn) {
+                this.els.refreshBtn.disabled = false;
+            }
+        }
+    }
+
+    async fetchSymbolData(symbol, period) {
+        try {
+            const [ticker, oiNow, fundingHistory, oiHist, longShort] = await Promise.all([
+                this.fetchBinance('/fapi/v1/ticker/24hr', { symbol }),
+                this.fetchBinance('/fapi/v1/openInterest', { symbol }).catch(() => null),
+                this.fetchBinance('/fapi/v1/fundingRate', { symbol, limit: 1 }).catch(() => []),
+                this.fetchBinance('/futures/data/openInterestHist', { symbol, period, limit: 2 }).catch(() => []),
+                this.fetchBinance('/futures/data/topLongShortAccountRatio', { symbol, period, limit: 1 }).catch(() => [])
+            ]);
+
+            const price = Number(ticker.lastPrice || 0);
+            const priceChange24h = Number(ticker.priceChangePercent || 0);
+            const quoteVolume = Number(ticker.quoteVolume || 0);
+
+            const currentOiContracts = Number(oiNow?.openInterest || 0);
+
+            const fundingItem = Array.isArray(fundingHistory) ? fundingHistory[0] : null;
+            const fundingRate = Number(fundingItem?.fundingRate || 0);
+            const fundingPct = fundingRate * 100;
+
+            const oiChangePct = this.calculateOiChange(oiHist);
+            const oiValue = this.getOiValue(oiHist, currentOiContracts, price);
+
+            const ratioItem = Array.isArray(longShort) ? longShort[0] : null;
+            const longShortRatio = Number(ratioItem?.longShortRatio || 0);
+            const longAccount = Number(ratioItem?.longAccount || 0);
+            const shortAccount = Number(ratioItem?.shortAccount || 0);
+
+            const signal = this.getSignal({
+                priceChange24h,
+                oiChangePct,
+                fundingPct,
+                longShortRatio
+            });
+
+            const score = this.calculateScore({
+                priceChange24h,
+                oiChangePct,
+                fundingPct,
+                longShortRatio,
+                quoteVolume
+            });
+
+            return {
+                symbol,
+                price,
+                priceChange24h,
+                quoteVolume,
+                currentOiContracts,
+                oiValue,
+                oiChangePct,
+                fundingRate,
+                fundingPct,
+                longShortRatio,
+                longAccount,
+                shortAccount,
+                score,
+                signal: signal.label,
+                signalKey: signal.key,
+                signalClass: signal.className,
+                explanation: signal.explanation
+            };
+        } catch (error) {
+            console.warn(`[Funding OI] ${symbol} skipped:`, error);
+            return null;
+        }
+    }
+
+    calculateOiChange(oiHist) {
+        if (!Array.isArray(oiHist) || oiHist.length < 2) return 0;
+
+        const prev = oiHist[0];
+        const curr = oiHist[oiHist.length - 1];
+
+        const prevValue = Number(prev.sumOpenInterestValue || prev.sumOpenInterest || 0);
+        const currValue = Number(curr.sumOpenInterestValue || curr.sumOpenInterest || 0);
+
+        if (!prevValue || !currValue) return 0;
+
+        return ((currValue - prevValue) / prevValue) * 100;
+    }
+
+    getOiValue(oiHist, currentOiContracts, price) {
+        if (Array.isArray(oiHist) && oiHist.length) {
+            const last = oiHist[oiHist.length - 1];
+            const value = Number(last.sumOpenInterestValue || 0);
+
+            if (value > 0) return value;
+        }
+
+        return currentOiContracts * price;
+    }
+
+    getSignal({ priceChange24h, oiChangePct, fundingPct, longShortRatio }) {
+        const highFunding = fundingPct >= 0.05;
+        const negativeFunding = fundingPct <= -0.03;
+        const oiUp = oiChangePct >= 2;
+        const oiDown = oiChangePct <= -2;
+        const priceUp = priceChange24h >= 0.5;
+        const priceDown = priceChange24h <= -0.5;
+        const longHeavy = longShortRatio >= 1.4;
+        const shortHeavy = longShortRatio > 0 && longShortRatio <= 0.75;
+
+        if (highFunding && oiUp && longHeavy) {
+            return {
+                key: 'crowded',
+                label: 'Crowded Long Risk',
+                className: 'foi-risk',
+                explanation: 'Funding is high, OI is rising and top traders are long-heavy.'
+            };
+        }
+
+        if (negativeFunding && oiUp && shortHeavy) {
+            return {
+                key: 'crowded',
+                label: 'Crowded Short Risk',
+                className: 'foi-risk',
+                explanation: 'Funding is negative, OI is rising and top traders are short-heavy.'
+            };
+        }
+
+        if (priceUp && oiUp) {
+            return {
+                key: 'long_buildup',
+                label: 'Long Buildup',
+                className: 'foi-bullish',
+                explanation: 'Price and OI are both rising. New long exposure may be entering.'
+            };
+        }
+
+        if (priceDown && oiUp) {
+            return {
+                key: 'short_buildup',
+                label: 'Short Buildup',
+                className: 'foi-bearish',
+                explanation: 'Price is falling while OI rises. New short exposure may be building.'
+            };
+        }
+
+        if (priceUp && oiDown) {
+            return {
+                key: 'flush',
+                label: 'Short Squeeze / Closing',
+                className: 'foi-squeeze',
+                explanation: 'Price is rising while OI falls. Shorts may be closing or getting squeezed.'
+            };
+        }
+
+        if (priceDown && oiDown) {
+            return {
+                key: 'flush',
+                label: 'Long Flush',
+                className: 'foi-flush',
+                explanation: 'Price and OI are both falling. Long leverage may be unwinding.'
+            };
+        }
+
+        return {
+            key: 'neutral',
+            label: 'Neutral / Watch',
+            className: 'foi-neutral',
+            explanation: 'No strong positioning imbalance detected.'
+        };
+    }
+
+    calculateScore({ priceChange24h, oiChangePct, fundingPct, longShortRatio, quoteVolume }) {
+        const priceScore = Math.min(25, Math.abs(priceChange24h) * 2);
+        const oiScore = Math.min(35, Math.abs(oiChangePct) * 3);
+        const fundingScore = Math.min(25, Math.abs(fundingPct) * 500);
+        const ratioScore = longShortRatio > 0 ? Math.min(15, Math.abs(longShortRatio - 1) * 20) : 0;
+        const volumeScore = quoteVolume >= 500000000 ? 8 : quoteVolume >= 100000000 ? 4 : 0;
+
+        return Math.round(priceScore + oiScore + fundingScore + ratioScore + volumeScore);
+    }
+
+    render() {
+        this.renderTable();
+        this.renderSummary();
+        this.renderInsights();
+        this.renderChart();
+    }
+
+    renderPartial(results) {
+        const oldResults = this.results;
+        this.results = results;
+        this.renderTable();
+        this.results = oldResults;
+    }
+
+    getVisibleResults() {
+        const signalFilter = this.els.signalFilter?.value || 'all';
+        const minScore = Number(this.els.minScore?.value || 0);
+
+        return [...this.results]
+            .filter((item) => {
+                if (item.score < minScore) return false;
+                if (signalFilter === 'all') return true;
+                return item.signalKey === signalFilter;
+            })
+            .sort((a, b) => b.score - a.score);
+    }
+
+    renderSummary() {
+        if (!this.results.length) return;
+
+        const avgFunding = this.average(this.results.map((item) => item.fundingPct));
+        const avgOi = this.average(this.results.map((item) => item.oiChangePct));
+        const crowded = this.results.filter((item) => item.signalKey === 'crowded').length;
+        const signalCounts = this.countSignals(this.results);
+        const dominant = signalCounts[0];
+
+        if (this.els.dominantSignal) {
+            this.els.dominantSignal.textContent = dominant ? dominant.label : '--';
+        }
+
+        if (this.els.dominantNote) {
+            this.els.dominantNote.textContent = dominant
+                ? `${dominant.count} symbols · strongest market positioning theme`
+                : 'Waiting for scan';
+        }
+
+        if (this.els.avgFunding) {
+            this.els.avgFunding.textContent = `${avgFunding >= 0 ? '+' : ''}${avgFunding.toFixed(4)}%`;
+            this.els.avgFunding.className = avgFunding >= 0 ? 'foi-positive' : 'foi-negative';
+        }
+
+        if (this.els.avgOi) {
+            this.els.avgOi.textContent = `${avgOi >= 0 ? '+' : ''}${avgOi.toFixed(2)}%`;
+            this.els.avgOi.className = avgOi >= 0 ? 'foi-positive' : 'foi-negative';
+        }
+
+        if (this.els.crowdedCount) {
+            this.els.crowdedCount.textContent = crowded;
+        }
+    }
+
+    countSignals(items) {
+        const map = {};
+
+        items.forEach((item) => {
+            if (!map[item.signal]) {
+                map[item.signal] = {
+                    label: item.signal,
+                    count: 0
+                };
+            }
+
+            map[item.signal].count += 1;
+        });
+
+        return Object.values(map).sort((a, b) => b.count - a.count);
+    }
+
+    renderInsights() {
+        if (!this.els.insights) return;
+
+        if (!this.results.length) {
+            this.els.insights.innerHTML = '<div class="foi-empty-note">Insights will appear after scanning futures data.</div>';
+            return;
+        }
+
+        const strongest = [...this.results].sort((a, b) => b.score - a.score)[0];
+        const highestFunding = [...this.results].sort((a, b) => b.fundingPct - a.fundingPct)[0];
+        const lowestFunding = [...this.results].sort((a, b) => a.fundingPct - b.fundingPct)[0];
+        const largestOiRise = [...this.results].sort((a, b) => b.oiChangePct - a.oiChangePct)[0];
+
+        const cards = [
+            {
+                icon: '🔥',
+                title: 'Strongest Setup',
+                text: strongest
+                    ? `${strongest.symbol} leads with score ${strongest.score}: ${strongest.signal}.`
+                    : 'No strong setup detected.'
+            },
+            {
+                icon: '💸',
+                title: 'Highest Funding',
+                text: highestFunding
+                    ? `${highestFunding.symbol} has the highest funding at ${highestFunding.fundingPct.toFixed(4)}%.`
+                    : 'Funding data unavailable.'
+            },
+            {
+                icon: '🧊',
+                title: 'Most Negative Funding',
+                text: lowestFunding
+                    ? `${lowestFunding.symbol} has the lowest funding at ${lowestFunding.fundingPct.toFixed(4)}%.`
+                    : 'Funding data unavailable.'
+            },
+            {
+                icon: '📈',
+                title: 'Largest OI Expansion',
+                text: largestOiRise
+                    ? `${largestOiRise.symbol} OI changed ${largestOiRise.oiChangePct >= 0 ? '+' : ''}${largestOiRise.oiChangePct.toFixed(2)}%.`
+                    : 'OI history unavailable.'
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="foi-insight-card">
+                <div class="foi-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderTable() {
+        if (!this.els.tbody) return;
+
+        const rows = this.getVisibleResults();
+
+        if (!rows.length) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        No futures data matches selected filters.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        this.els.tbody.innerHTML = rows.map((item) => {
+            const priceClass = item.priceChange24h >= 0 ? 'positive-change' : 'negative-change';
+            const oiClass = item.oiChangePct >= 0 ? 'positive-change' : 'negative-change';
+            const fundingClass = item.fundingPct >= 0 ? 'positive-change' : 'negative-change';
+
+            return `
+                <tr>
+                    <td>
+                        <strong>${this.escapeHtml(item.symbol)}</strong>
+                    </td>
+                    <td>${this.formatPrice(item.price)}</td>
+                    <td class="${priceClass}">
+                        ${item.priceChange24h >= 0 ? '+' : ''}${item.priceChange24h.toFixed(2)}%
+                    </td>
+                    <td>${this.formatCurrency(item.oiValue)}</td>
+                    <td class="${oiClass}">
+                        ${item.oiChangePct >= 0 ? '+' : ''}${item.oiChangePct.toFixed(2)}%
+                    </td>
+                    <td class="${fundingClass}">
+                        ${item.fundingPct >= 0 ? '+' : ''}${item.fundingPct.toFixed(4)}%
+                    </td>
+                    <td>
+                        <span class="foi-ratio-pill">
+                            ${item.longShortRatio ? item.longShortRatio.toFixed(2) : '--'}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="foi-score-cell">
+                            <div class="foi-score-bar">
+                                <span style="width:${Math.min(item.score, 100)}%"></span>
+                            </div>
+                            <small>${item.score}</small>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="foi-signal ${item.signalClass}" title="${this.escapeHtml(item.explanation)}">
+                            ${this.escapeHtml(item.signal)}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    renderChart() {
+        if (!this.els.chart || typeof Chart === 'undefined') return;
+
+        const rows = [...this.results].sort((a, b) => b.score - a.score).slice(0, 15);
+        const ctx = this.els.chart.getContext('2d');
+
+        if (this.scoreChart) this.scoreChart.destroy();
+
+        this.scoreChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: rows.map((item) => item.symbol.replace('USDT', '')),
+                datasets: [{
+                    label: 'Positioning Score',
+                    data: rows.map((item) => item.score),
+                    backgroundColor: 'rgba(240,185,11,0.65)',
+                    borderColor: '#F0B90B',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#EAECEF' }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `Score: ${context.raw}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        max: 110,
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    setLoading() {
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = true;
+        this.setStatus('Preparing futures positioning scan...');
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        <div class="loading-spinner"></div>
+                        <div style="margin-top:1rem;">Loading Binance Futures data...</div>
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    renderError(message) {
+        this.setStatus(`Funding + OI scan failed: ${message}`);
+
+        if (this.els.refreshBtn) {
+            this.els.refreshBtn.disabled = false;
+        }
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center" style="padding:2.5rem;color:var(--red)">
+                        ${this.escapeHtml(message)}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    setStatus(message) {
+        if (this.els.status) this.els.status.textContent = message;
+    }
+
+    getSymbols() {
+        const group = this.els.symbolGroup?.value || 'top';
+        return this.symbolGroups[group] || this.symbolGroups.top;
+    }
+
+    async fetchBinance(endpoint, params = {}) {
+        const search = new URLSearchParams();
+        search.set('endpoint', endpoint);
+
+        Object.entries(params).forEach(([key, value]) => {
+            search.set(key, String(value));
+        });
+
+        const response = await fetch(`/api/binance-futures?${search.toString()}`);
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            throw new Error(data?.error || `Binance proxy error: ${response.status}`);
+        }
+
+        return data;
+    }
+
+    average(values) {
+        const clean = values.filter((value) => Number.isFinite(value));
+        if (!clean.length) return 0;
+
+        return clean.reduce((sum, value) => sum + value, 0) / clean.length;
+    }
+
+    sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    formatCurrency(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e12) return `$${(numeric / 1e12).toFixed(2)}T`;
+        if (numeric >= 1e9) return `$${(numeric / 1e9).toFixed(2)}B`;
+        if (numeric >= 1e6) return `$${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `$${(numeric / 1e3).toFixed(1)}K`;
+
+        return `$${numeric.toFixed(0)}`;
+    }
+
+    formatPrice(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1000) {
+            return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+        }
+
+        if (numeric >= 1) {
+            return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+        }
+
+        return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+
+// ============================================
+// PORTFOLIO RISK ANALYZER
+// ============================================
+class PortfolioRiskAnalyzer {
+    constructor() {
+        this.narrativeChart = null;
+        this.concentrationChart = null;
+
+        this.narrativeMap = {
+            stable: ['USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'USDE', 'PYUSD', 'LUSD', 'FRAX'],
+            bitcoin: ['BTC', 'WBTC'],
+            ethereum: ['ETH', 'WETH', 'STETH', 'WSTETH'],
+            l1: ['SOL', 'BNB', 'AVAX', 'APT', 'SUI', 'SEI', 'TIA', 'ATOM', 'NEAR', 'DOT', 'ADA', 'XRP', 'TRX'],
+            l2: ['ARB', 'OP', 'STRK', 'ZK', 'MANTA', 'METIS', 'IMX'],
+            defi: ['UNI', 'AAVE', 'MKR', 'LDO', 'CRV', 'CVX', 'SNX', 'COMP', 'BAL', 'PENDLE', 'ENA', 'ONDO', 'JUP'],
+            ai: ['RNDR', 'RENDER', 'FET', 'AGIX', 'OCEAN', 'TAO', 'ARKM', 'WLD', 'AI'],
+            meme: ['DOGE', 'SHIB', 'PEPE', 'FLOKI', 'BONK', 'WIF', 'MEME', 'TURBO'],
+            rwa: ['ONDO', 'PENDLE', 'MKR', 'CFG', 'POLYX'],
+            gaming: ['GALA', 'AXS', 'SAND', 'MANA', 'IMX', 'RON']
+        };
+
+        this.cacheElements();
+        this.bindEvents();
+        this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            mode: document.getElementById('pra-risk-mode'),
+            stables: document.getElementById('pra-stables'),
+            refreshBtn: document.getElementById('pra-refresh-btn'),
+            status: document.getElementById('pra-status'),
+            lastUpdate: document.getElementById('pra-last-update'),
+
+            riskScore: document.getElementById('pra-risk-score'),
+            riskLabel: document.getElementById('pra-risk-label'),
+            totalValue: document.getElementById('pra-total-value'),
+            topPosition: document.getElementById('pra-top-position'),
+            topPositionNote: document.getElementById('pra-top-position-note'),
+            stableBuffer: document.getElementById('pra-stable-buffer'),
+
+            narrativeChart: document.getElementById('pra-narrative-chart'),
+            concentrationChart: document.getElementById('pra-concentration-chart'),
+            insights: document.getElementById('pra-insights'),
+            flags: document.getElementById('pra-flags'),
+            tbody: document.getElementById('pra-tbody')
+        };
+    }
+
+    bindEvents() {
+        this.els.refreshBtn?.addEventListener('click', () => this.analyze());
+        this.els.mode?.addEventListener('change', () => this.analyze());
+        this.els.stables?.addEventListener('change', () => this.analyze());
+
+        window.addEventListener('storage', (event) => {
+            if (['portfolio', 'prices'].includes(event.key)) {
+                this.analyze();
+            }
+        });
+    }
+
+observeSection() {
+    const check = () => {
+        const portfolioSection = document.getElementById('portfolio');
+
+        if (portfolioSection && portfolioSection.classList.contains('active')) {
+            this.analyze();
+        }
+    };
+
+    document.querySelectorAll('.sidebar-link').forEach((link) => {
+        if (link.dataset.section === 'portfolio') {
+            link.addEventListener('click', () => setTimeout(check, 250));
+        }
+    });
+
+    setTimeout(check, 500);
+}
+
+    analyze() {
+        const positions = this.getPositions();
+
+        if (!positions.length) {
+            this.renderEmpty();
+            return;
+        }
+
+        const metrics = this.calculateMetrics(positions);
+
+        this.renderSummary(metrics);
+        this.renderCharts(metrics);
+        this.renderInsights(metrics);
+        this.renderFlags(metrics);
+        this.renderTable(metrics);
+
+        if (this.els.lastUpdate) {
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+        }
+
+        if (this.els.status) {
+            this.els.status.textContent = `${positions.length} portfolio positions analyzed.`;
+        }
+    }
+
+    getPositions() {
+        let portfolio = {};
+        let prices = {};
+
+        try {
+            portfolio = JSON.parse(localStorage.getItem('portfolio') || '{}');
+            prices = JSON.parse(localStorage.getItem('prices') || '{}');
+        } catch {
+            portfolio = {};
+            prices = {};
+        }
+
+        return Object.entries(portfolio)
+            .map(([coinId, amount]) => {
+                const priceObj = prices[coinId] || {};
+                const price = Number(priceObj.usd || 0);
+                const qty = Number(amount || 0);
+                const value = qty * price;
+                const symbol = this.extractSymbol(coinId);
+                const name = this.formatCoinName(coinId);
+                const narrative = this.classifyNarrative(symbol);
+
+                return {
+                    coinId,
+                    symbol,
+                    name,
+                    amount: qty,
+                    price,
+                    value,
+                    change24h: Number(priceObj.usd_24h_change || 0),
+                    change7d: Number(priceObj.usd_7d_change || 0),
+                    narrative
+                };
+            })
+            .filter((item) => item.amount > 0 && item.value > 0)
+            .sort((a, b) => b.value - a.value);
+    }
+
+    calculateMetrics(positions) {
+        const totalValue = positions.reduce((sum, item) => sum + item.value, 0);
+
+        const enriched = positions.map((item) => ({
+            ...item,
+            allocation: totalValue > 0 ? (item.value / totalValue) * 100 : 0
+        }));
+
+        const top = enriched[0] || null;
+        const topAllocation = top?.allocation || 0;
+
+        const stableSymbols = this.getStableSymbols();
+        const stableValue = enriched
+            .filter((item) => stableSymbols.includes(item.symbol))
+            .reduce((sum, item) => sum + item.value, 0);
+
+        const stableRatio = totalValue > 0 ? (stableValue / totalValue) * 100 : 0;
+
+        const narrativeExposure = {};
+
+        enriched.forEach((item) => {
+            if (!narrativeExposure[item.narrative]) {
+                narrativeExposure[item.narrative] = 0;
+            }
+
+            narrativeExposure[item.narrative] += item.value;
+        });
+
+        const narrativeRows = Object.entries(narrativeExposure)
+            .map(([name, value]) => ({
+                name,
+                value,
+                percent: totalValue > 0 ? (value / totalValue) * 100 : 0
+            }))
+            .sort((a, b) => b.value - a.value);
+
+        const highBetaValue = enriched
+            .filter((item) => ['Meme', 'AI', 'Gaming', 'L1 / High Beta'].includes(item.narrative))
+            .reduce((sum, item) => sum + item.value, 0);
+
+        const highBetaRatio = totalValue > 0 ? (highBetaValue / totalValue) * 100 : 0;
+
+        const negative24hCount = enriched.filter((item) => item.change24h < 0).length;
+        const negative7dCount = enriched.filter((item) => item.change7d < 0).length;
+        const avg24h = this.average(enriched.map((item) => item.change24h));
+        const avg7d = this.average(enriched.map((item) => item.change7d));
+
+        const risk = this.calculateRiskScore({
+            topAllocation,
+            stableRatio,
+            highBetaRatio,
+            negative24hCount,
+            negative7dCount,
+            positionCount: enriched.length,
+            avg24h,
+            avg7d
+        });
+
+        return {
+            positions: enriched,
+            totalValue,
+            top,
+            topAllocation,
+            stableValue,
+            stableRatio,
+            narrativeRows,
+            highBetaValue,
+            highBetaRatio,
+            negative24hCount,
+            negative7dCount,
+            avg24h,
+            avg7d,
+            risk
+        };
+    }
+
+    calculateRiskScore({
+        topAllocation,
+        stableRatio,
+        highBetaRatio,
+        negative24hCount,
+        negative7dCount,
+        positionCount,
+        avg24h,
+        avg7d
+    }) {
+        const mode = this.els.mode?.value || 'balanced';
+        let score = 0;
+
+        if (topAllocation >= 60) score += 35;
+        else if (topAllocation >= 40) score += 25;
+        else if (topAllocation >= 25) score += 15;
+        else score += 5;
+
+        if (stableRatio < 3) score += 20;
+        else if (stableRatio < 10) score += 12;
+        else if (stableRatio > 60) score += 8;
+
+        if (highBetaRatio >= 60) score += 25;
+        else if (highBetaRatio >= 35) score += 16;
+        else if (highBetaRatio >= 20) score += 8;
+
+        if (positionCount < 3) score += 12;
+        else if (positionCount > 18) score += 8;
+
+        score += Math.min(15, negative24hCount * 2);
+        score += Math.min(15, negative7dCount * 2);
+
+        if (avg24h < -5) score += 8;
+        if (avg7d < -12) score += 10;
+
+        if (mode === 'conservative') score += 10;
+        if (mode === 'aggressive') score -= 8;
+
+        score = Math.max(0, Math.min(100, Math.round(score)));
+
+        if (score >= 75) {
+            return { score, label: 'High Risk', className: 'pra-risk-high' };
+        }
+
+        if (score >= 45) {
+            return { score, label: 'Medium Risk', className: 'pra-risk-mid' };
+        }
+
+        return { score, label: 'Low Risk', className: 'pra-risk-low' };
+    }
+
+    renderSummary(metrics) {
+        if (this.els.riskScore) {
+            this.els.riskScore.textContent = `${metrics.risk.score}/100`;
+            this.els.riskScore.className = metrics.risk.className;
+        }
+
+        if (this.els.riskLabel) {
+            this.els.riskLabel.textContent = metrics.risk.label;
+        }
+
+        if (this.els.totalValue) {
+            this.els.totalValue.textContent = this.formatCurrency(metrics.totalValue);
+        }
+
+        if (this.els.topPosition) {
+            this.els.topPosition.textContent = metrics.top
+                ? `${metrics.top.symbol} · ${metrics.topAllocation.toFixed(1)}%`
+                : '--';
+        }
+
+        if (this.els.topPositionNote) {
+            this.els.topPositionNote.textContent = metrics.top
+                ? `${this.formatCurrency(metrics.top.value)} position value`
+                : 'Concentration';
+        }
+
+        if (this.els.stableBuffer) {
+            this.els.stableBuffer.textContent = `${metrics.stableRatio.toFixed(1)}%`;
+        }
+    }
+
+    renderCharts(metrics) {
+        this.renderNarrativeChart(metrics);
+        this.renderConcentrationChart(metrics);
+    }
+
+    renderNarrativeChart(metrics) {
+        if (!this.els.narrativeChart || typeof Chart === 'undefined') return;
+
+        const ctx = this.els.narrativeChart.getContext('2d');
+
+        if (this.narrativeChart) this.narrativeChart.destroy();
+
+        this.narrativeChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: metrics.narrativeRows.map((item) => item.name),
+                datasets: [{
+                    data: metrics.narrativeRows.map((item) => item.value),
+                    backgroundColor: [
+                        '#F0B90B', '#0ECB81', '#3B82F6', '#F6465D',
+                        '#8B5CF6', '#EC4899', '#14B8A6', '#F59E0B',
+                        '#64748B', '#22C55E'
+                    ],
+                    borderColor: '#1E2328',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { color: '#848E9C', font: { size: 11 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const value = Number(context.raw || 0);
+                                const pct = metrics.totalValue > 0 ? (value / metrics.totalValue) * 100 : 0;
+                                return `${context.label}: ${this.formatCurrency(value)} (${pct.toFixed(1)}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    renderConcentrationChart(metrics) {
+        if (!this.els.concentrationChart || typeof Chart === 'undefined') return;
+
+        const rows = metrics.positions.slice(0, 10);
+        const ctx = this.els.concentrationChart.getContext('2d');
+
+        if (this.concentrationChart) this.concentrationChart.destroy();
+
+        this.concentrationChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: rows.map((item) => item.symbol),
+                datasets: [{
+                    label: 'Allocation %',
+                    data: rows.map((item) => item.allocation),
+                    backgroundColor: 'rgba(240,185,11,0.65)',
+                    borderColor: '#F0B90B',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#EAECEF' }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: { color: '#848E9C' },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    renderInsights(metrics) {
+        if (!this.els.insights) return;
+
+        const dominantNarrative = metrics.narrativeRows[0];
+        const top = metrics.top;
+
+        const cards = [
+            {
+                icon: '🎯',
+                title: 'Main Concentration',
+                text: top
+                    ? `${top.symbol} is ${metrics.topAllocation.toFixed(1)}% of portfolio value.`
+                    : 'No concentration detected.'
+            },
+            {
+                icon: '🧭',
+                title: 'Dominant Narrative',
+                text: dominantNarrative
+                    ? `${dominantNarrative.name} controls ${dominantNarrative.percent.toFixed(1)}% of the portfolio.`
+                    : 'No narrative exposure found.'
+            },
+            {
+                icon: '🛡️',
+                title: 'Stablecoin Buffer',
+                text: `Stable buffer is ${metrics.stableRatio.toFixed(1)}%.`
+            },
+            {
+                icon: '📉',
+                title: 'Momentum Pressure',
+                text: `${metrics.negative24hCount} assets are negative on 24h, ${metrics.negative7dCount} assets are negative on 7d.`
+            }
+        ];
+
+        this.els.insights.innerHTML = cards.map((card) => `
+            <div class="pra-insight-card">
+                <div class="pra-insight-icon">${card.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(card.title)}</strong>
+                    <p>${this.escapeHtml(card.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderFlags(metrics) {
+        if (!this.els.flags) return;
+
+        const flags = [];
+
+        if (metrics.topAllocation >= 50 && metrics.top) {
+            flags.push({
+                icon: '🚨',
+                title: 'High concentration risk',
+                text: `${metrics.top.symbol} is above 50% of portfolio value.`
+            });
+        }
+
+        if (metrics.stableRatio < 5) {
+            flags.push({
+                icon: '🛡️',
+                title: 'Low defensive buffer',
+                text: 'Stablecoin ratio is below 5%, so drawdown protection is limited.'
+            });
+        }
+
+        if (metrics.highBetaRatio >= 40) {
+            flags.push({
+                icon: '🎲',
+                title: 'High beta exposure',
+                text: `${metrics.highBetaRatio.toFixed(1)}% of portfolio is in high-beta narratives.`
+            });
+        }
+
+        if (metrics.negative7dCount >= Math.ceil(metrics.positions.length / 2)) {
+            flags.push({
+                icon: '📉',
+                title: 'Broad weakness',
+                text: 'More than half of positions are negative on 7d momentum.'
+            });
+        }
+
+        if (metrics.positions.length < 3) {
+            flags.push({
+                icon: '🧺',
+                title: 'Low diversification',
+                text: 'Portfolio has fewer than 3 priced positions.'
+            });
+        }
+
+        if (!flags.length) {
+            flags.push({
+                icon: '✅',
+                title: 'No major red flag',
+                text: 'No extreme concentration, low buffer, or broad weakness detected.'
+            });
+        }
+
+        this.els.flags.innerHTML = flags.map((flag) => `
+            <div class="pra-flag-item">
+                <div class="pra-flag-icon">${flag.icon}</div>
+                <div>
+                    <strong>${this.escapeHtml(flag.title)}</strong>
+                    <p>${this.escapeHtml(flag.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    renderTable(metrics) {
+        if (!this.els.tbody) return;
+
+        this.els.tbody.innerHTML = metrics.positions.map((item) => {
+            const change24Class = item.change24h >= 0 ? 'positive-change' : 'negative-change';
+            const change7Class = item.change7d >= 0 ? 'positive-change' : 'negative-change';
+            const riskTag = this.getPositionRiskTag(item);
+
+            return `
+                <tr>
+                    <td>
+                        <div class="pra-asset-cell">
+                            <strong>${this.escapeHtml(item.symbol)}</strong>
+                            <span>${this.escapeHtml(item.name)}</span>
+                        </div>
+                    </td>
+                    <td>${this.formatAmount(item.amount)}</td>
+                    <td>${this.formatPrice(item.price)}</td>
+                    <td>${this.formatCurrency(item.value)}</td>
+                    <td>${item.allocation.toFixed(1)}%</td>
+                    <td class="${change24Class}">
+                        ${item.change24h >= 0 ? '+' : ''}${item.change24h.toFixed(2)}%
+                    </td>
+                    <td class="${change7Class}">
+                        ${item.change7d >= 0 ? '+' : ''}${item.change7d.toFixed(2)}%
+                    </td>
+                    <td>
+                        <span class="pra-narrative-chip">${this.escapeHtml(item.narrative)}</span>
+                    </td>
+                    <td>
+                        <span class="pra-position-risk ${riskTag.className}">
+                            ${riskTag.label}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    getPositionRiskTag(item) {
+        if (item.allocation >= 40) return { label: 'Concentrated', className: 'pra-pos-high' };
+        if (item.narrative === 'Meme') return { label: 'High Beta', className: 'pra-pos-high' };
+        if (item.change7d <= -15) return { label: 'Weak 7D', className: 'pra-pos-mid' };
+        if (item.narrative === 'Stablecoin') return { label: 'Defensive', className: 'pra-pos-low' };
+
+        return { label: 'Normal', className: 'pra-pos-neutral' };
+    }
+
+    renderEmpty() {
+        if (this.els.status) this.els.status.textContent = 'No priced portfolio positions found.';
+        if (this.els.riskScore) this.els.riskScore.textContent = '--';
+        if (this.els.riskLabel) this.els.riskLabel.textContent = 'Add assets in Portfolio Tracker first.';
+        if (this.els.totalValue) this.els.totalValue.textContent = '$0';
+        if (this.els.topPosition) this.els.topPosition.textContent = '--';
+        if (this.els.topPositionNote) this.els.topPositionNote.textContent = 'Concentration';
+        if (this.els.stableBuffer) this.els.stableBuffer.textContent = '--';
+
+        if (this.els.insights) {
+            this.els.insights.innerHTML = '<div class="pra-empty-note">No priced portfolio data found. Add assets in Portfolio Tracker and refresh prices first.</div>';
+        }
+
+        if (this.els.flags) {
+            this.els.flags.innerHTML = '<div class="pra-empty-note">Risk flags will appear after analysis.</div>';
+        }
+
+        if (this.els.tbody) {
+            this.els.tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                        No priced portfolio data found.
+                    </td>
+                </tr>
+            `;
+        }
+
+        if (this.narrativeChart) {
+            this.narrativeChart.destroy();
+            this.narrativeChart = null;
+        }
+
+        if (this.concentrationChart) {
+            this.concentrationChart.destroy();
+            this.concentrationChart = null;
+        }
+    }
+
+    classifyNarrative(symbol) {
+        const upper = String(symbol || '').toUpperCase();
+
+        for (const [key, list] of Object.entries(this.narrativeMap)) {
+            if (list.includes(upper)) {
+                return this.getNarrativeLabel(key);
+            }
+        }
+
+        return 'Other';
+    }
+
+    getNarrativeLabel(key) {
+        const labels = {
+            stable: 'Stablecoin',
+            bitcoin: 'Bitcoin',
+            ethereum: 'Ethereum',
+            l1: 'L1 / High Beta',
+            l2: 'Layer 2',
+            defi: 'DeFi',
+            ai: 'AI',
+            meme: 'Meme',
+            rwa: 'RWA',
+            gaming: 'Gaming'
+        };
+
+        return labels[key] || 'Other';
+    }
+
+    getStableSymbols() {
+        const raw = this.els.stables?.value || '';
+        const fromInput = raw
+            .split(',')
+            .map((item) => item.trim().toUpperCase())
+            .filter(Boolean);
+
+        return fromInput.length ? fromInput : this.narrativeMap.stable;
+    }
+
+    extractSymbol(coinId) {
+        if (!coinId) return '';
+
+        if (coinId.includes('-')) {
+            return coinId.split('-')[0].toUpperCase();
+        }
+
+        return coinId.toUpperCase().substring(0, 10);
+    }
+
+    formatCoinName(coinId) {
+        if (!coinId) return 'Unknown';
+
+        if (coinId.includes('-')) {
+            const parts = coinId.split('-');
+            const name = parts.slice(1).join(' ');
+
+            return name
+                .split(' ')
+                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ');
+        }
+
+        return coinId.charAt(0).toUpperCase() + coinId.slice(1);
+    }
+
+    average(values) {
+        const clean = values.filter((value) => Number.isFinite(value));
+
+        if (!clean.length) return 0;
+
+        return clean.reduce((sum, value) => sum + value, 0) / clean.length;
+    }
+
+    formatCurrency(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e9) return `$${(numeric / 1e9).toFixed(2)}B`;
+        if (numeric >= 1e6) return `$${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `$${(numeric / 1e3).toFixed(1)}K`;
+
+        return `$${numeric.toFixed(2)}`;
+    }
+
+    formatPrice(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1000) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+        if (numeric >= 1) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+
+        return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+    }
+
+    formatAmount(value) {
+        const numeric = Number(value || 0);
+
+        if (numeric >= 1e9) return `${(numeric / 1e9).toFixed(2)}B`;
+        if (numeric >= 1e6) return `${(numeric / 1e6).toFixed(2)}M`;
+        if (numeric >= 1e3) return `${(numeric / 1e3).toFixed(2)}K`;
+
+        return numeric.toLocaleString(undefined, { maximumFractionDigits: 6 });
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+
+
 // 1. AUTO TA SCREENER
 class TAScreener {
     constructor() {
@@ -9738,7 +12761,17 @@ if (this.els.riskFlags) {
 
 // Initialize New Modules when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
-    if(document.getElementById('ta-screener')) window.taScreener = new TAScreener();
-    if(document.getElementById('max-pain')) window.maxPainRadar = new MaxPainRadar();
+    if (document.getElementById('narrative-radar')) window.narrativeRadar = new NarrativeRadar();
+    if (document.getElementById('funding-oi-heatmap')) window.fundingOiHeatmap = new FundingOiHeatmap();
+    if (document.getElementById('portfolio-risk-analyzer')) window.portfolioRiskAnalyzer = new PortfolioRiskAnalyzer();
+
+    if (document.getElementById('cex-reserves')) {
+        window.cexReserveDashboard = new CexReserveDashboard();
+    }
+if (document.getElementById('institutional-dashboard')) {
+    window.institutionalDashboard = new InstitutionalDashboard();
+}
+    if (document.getElementById('ta-screener')) window.taScreener = new TAScreener();
+    if (document.getElementById('max-pain')) window.maxPainRadar = new MaxPainRadar();
     if (document.getElementById('wallet-tracker')) window.walletTracker = new WalletTracker();
 });
