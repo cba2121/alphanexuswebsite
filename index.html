@@ -76,12 +76,20 @@
                 <button class="sidebar-link" data-section="liquidations">💥 <span>Liquidations</span></button>
                 <button class="sidebar-link" data-section="correlation">🔗 <span>Correlation</span></button>
 
-                <div class="sidebar-group-label">On-Chain</div>
+                <div class="sidebar-group-label">On-Chain - Cex Reserves</div>
                 <button class="sidebar-link" data-section="whale-alert">🐋 <span>Whale Alerts</span></button>
                 <button class="sidebar-link" data-section="btc-metrics">₿ <span>BTC Metrics</span></button>
+                <button class="sidebar-link" data-section="cex-reserves">
+    🏦 <span>CEX Reserves</span>
+</button>  
 
-                  <div class="sidebar-group-label">Macro</div>
+                  <div class="sidebar-group-label">Macro & Institutional</div>
                 <button class="sidebar-link" data-section="macro-calendar">🌍 <span>Macro & Calendar</span></button>
+
+<button class="sidebar-link" data-section="institutional-dashboard">
+    🏛️ <span>ETF / RWA / Treasury</span>
+</button>
+                  
 
                 <div class="sidebar-group-label">DeFi</div>
                 <button class="sidebar-link" data-section="defi-tracker">💧 <span>DeFi Tracker</span></button>
@@ -93,7 +101,12 @@
                 <button class="sidebar-link" data-section="ta-screener">🤖 <span>Auto TA Screener</span></button>
                 <button class="sidebar-link" data-section="max-pain">🎯 <span>Options Max Pain</span></button>
                 <button class="sidebar-link" data-section="wallet-tracker">🕵️‍♂️ <span>Smart Money Tracker</span></button>
-
+            <button class="sidebar-link" data-section="narrative-radar">
+    🧭 <span>Narrative Radar</span>
+</button>
+<button class="sidebar-link" data-section="funding-oi-heatmap">
+    🔥 <span>Funding + OI Heatmap</span>
+</button>
                 <div class="sidebar-group-label">More</div>
                 <button class="sidebar-link" data-section="crypto-news">📰 <span>News</span></button>
                 <button class="sidebar-link" data-section="portfolio">💼 <span>Portfolio</span></button>
@@ -1323,7 +1336,142 @@
                     <button id="addAssetBtn" class="action-btn">Add Asset</button>
                     <button id="exportBtn" class="action-btn">Export CSV</button>
                 </div>
+<div id="portfolio-risk-analyzer" class="portfolio-risk-embedded">
+    <div class="panel-header">
+        <div>
+            <h3>🛡️ Portfolio Risk Analyzer</h3>
+            <span class="pra-mini-note">
+                Concentration, narrative exposure, stablecoin buffer and high-beta risk.
+            </span>
+        </div>
 
+        <div class="pra-inline-actions">
+            <select id="pra-risk-mode">
+                <option value="balanced" selected>Balanced</option>
+                <option value="conservative">Conservative</option>
+                <option value="aggressive">Aggressive</option>
+            </select>
+
+            <button id="pra-refresh-btn" class="refresh-btn">🔄 Analyze</button>
+        </div>
+    </div>
+
+    <div class="pra-control-panel compact">
+        <div class="screener-filter">
+            <label>Stablecoin Symbols</label>
+            <input id="pra-stables" type="text" value="USDT,USDC,DAI,FDUSD,TUSD,USDE,PYUSD">
+        </div>
+
+        <div class="pra-status-row">
+            <span id="pra-status">Reads your Portfolio Tracker data from localStorage.</span>
+            <small id="pra-last-update">Last Update: --</small>
+        </div>
+    </div>
+
+    <div class="pra-summary-grid">
+        <div class="pra-stat-card hero">
+            <span>Risk Score</span>
+            <strong id="pra-risk-score">--</strong>
+            <small id="pra-risk-label">Waiting for portfolio data</small>
+        </div>
+
+        <div class="pra-stat-card">
+            <span>Total Value</span>
+            <strong id="pra-total-value">$0</strong>
+            <small>Saved portfolio prices</small>
+        </div>
+
+        <div class="pra-stat-card">
+            <span>Top Position</span>
+            <strong id="pra-top-position">--</strong>
+            <small id="pra-top-position-note">Concentration</small>
+        </div>
+
+        <div class="pra-stat-card">
+            <span>Stable Buffer</span>
+            <strong id="pra-stable-buffer">--</strong>
+            <small>Portfolio defense ratio</small>
+        </div>
+    </div>
+
+    <div class="pra-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📊 Narrative Exposure</h3>
+                <span class="pra-mini-note">Allocation by theme</span>
+            </div>
+            <div class="panel-body pra-chart-body">
+                <canvas id="pra-narrative-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧩 Position Concentration</h3>
+                <span class="pra-mini-note">Top holdings by value</span>
+            </div>
+            <div class="panel-body pra-chart-body">
+                <canvas id="pra-concentration-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="pra-detail-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 Risk Insights</h3>
+            </div>
+            <div class="panel-body">
+                <div id="pra-insights" class="pra-insights">
+                    <div class="pra-empty-note">Insights will appear after analysis.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>⚠️ Risk Flags</h3>
+            </div>
+            <div class="panel-body">
+                <div id="pra-flags" class="pra-flags">
+                    <div class="pra-empty-note">Risk flags will appear after analysis.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>📋 Position Risk Breakdown</h3>
+            <span class="pra-mini-note">Asset-level risk analysis</span>
+        </div>
+
+        <div class="panel-body defi-table-body">
+            <table class="defi-table pra-table">
+                <thead>
+                    <tr>
+                        <th>Asset</th>
+                        <th>Amount</th>
+                        <th>Price</th>
+                        <th>Value</th>
+                        <th>Allocation</th>
+                        <th>24h</th>
+                        <th>7d</th>
+                        <th>Narrative</th>
+                        <th>Risk Tag</th>
+                    </tr>
+                </thead>
+                <tbody id="pra-tbody">
+                    <tr>
+                        <td colspan="9" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                            Add assets in Portfolio Tracker, then run analysis.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
                 <div class="asset-table-container">
                     <table class="asset-table">
                         <thead>
@@ -2172,7 +2320,6 @@
                 <select id="maxpain-asset">
                     <option value="BTC" selected>Bitcoin Options</option>
                     <option value="ETH">Ethereum Options</option>
-                    <option value="SOL">Solana Options</option>
                 </select>
             </div>
 
@@ -2581,6 +2728,572 @@
         </div>
     </div>
 </section>
+          <section id="narrative-radar" class="page">
+    <h2>Narrative Radar</h2>
+    <p class="section-description">
+        Track crypto narratives by sector performance, market cap, volume intensity, trending overlap and momentum score.
+    </p>
+
+    <div class="narrative-control-panel">
+        <div class="narrative-control-grid">
+            <div class="screener-filter">
+                <label>Sort By</label>
+                <select id="narrative-sort">
+                    <option value="score_desc" selected>Alpha Score ↓</option>
+                    <option value="change24_desc">24h Performance ↓</option>
+                    <option value="change7d_desc">7d Performance ↓</option>
+                    <option value="volume_desc">Volume Intensity ↓</option>
+                    <option value="mcap_desc">Market Cap ↓</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>View</label>
+                <select id="narrative-view">
+                    <option value="all" selected>All Narratives</option>
+                    <option value="bullish">Bullish Only</option>
+                    <option value="weak">Weak / Rotating Out</option>
+                    <option value="trending">Trending Overlap</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Coins Per Narrative</label>
+                <select id="narrative-limit">
+                    <option value="10">Top 10</option>
+                    <option value="15" selected>Top 15</option>
+                    <option value="20">Top 20</option>
+                </select>
+            </div>
+
+            <div class="screener-filter narrative-refresh-wrap">
+                <label>&nbsp;</label>
+                <button id="narrative-refresh-btn" class="refresh-btn">🔄 Scan Narratives</button>
+            </div>
+        </div>
+
+        <div class="narrative-status-row">
+            <span id="narrative-status">Open this tab or click scan to analyze market narratives.</span>
+            <small id="narrative-last-update">Last Update: --</small>
+        </div>
+    </div>
+
+    <div class="narrative-summary-grid">
+        <div class="narrative-stat-card hero">
+            <span>Leading Narrative</span>
+            <strong id="narrative-leader">--</strong>
+            <small id="narrative-leader-note">Waiting for scan</small>
+        </div>
+
+        <div class="narrative-stat-card">
+            <span>Bullish Narratives</span>
+            <strong id="narrative-bullish-count">--</strong>
+            <small>Positive 24h + 7d momentum</small>
+        </div>
+
+        <div class="narrative-stat-card">
+            <span>Weak Narratives</span>
+            <strong id="narrative-weak-count">--</strong>
+            <small>Negative rotation risk</small>
+        </div>
+
+        <div class="narrative-stat-card">
+            <span>Trending Overlap</span>
+            <strong id="narrative-trending-count">--</strong>
+            <small>CoinGecko 24h trending match</small>
+        </div>
+    </div>
+
+    <div class="narrative-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📊 Narrative Score Map</h3>
+                <span class="narrative-mini-note">Alpha score by sector</span>
+            </div>
+            <div class="panel-body narrative-chart-body">
+                <canvas id="narrative-score-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 Market Rotation Insights</h3>
+            </div>
+            <div class="panel-body">
+                <div id="narrative-insights" class="narrative-insights">
+                    <div class="narrative-empty-note">Narrative insights will appear after scanning.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="narrative-cards" class="narrative-cards">
+        <div class="narrative-empty-note">Narrative cards will appear after scanning.</div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>🔥 Top Narrative Coins</h3>
+            <span class="narrative-mini-note">Best performers inside each sector</span>
+        </div>
+
+        <div class="panel-body defi-table-body">
+            <table class="defi-table narrative-table">
+                <thead>
+                    <tr>
+                        <th>Narrative</th>
+                        <th>Coin</th>
+                        <th>Price</th>
+                        <th>24h</th>
+                        <th>7d</th>
+                        <th>Market Cap</th>
+                        <th>Volume</th>
+                        <th>Signal</th>
+                    </tr>
+                </thead>
+                <tbody id="narrative-tbody">
+                    <tr>
+                        <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                            Run a scan to view top narrative coins.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+        <section id="funding-oi-heatmap" class="page">
+    <h2>Funding + OI Heatmap</h2>
+    <p class="section-description">
+        Track futures positioning with funding rates, open interest changes, price action and long/short trader bias.
+    </p>
+
+    <div class="foi-control-panel">
+        <div class="foi-control-grid">
+            <div class="screener-filter">
+                <label>Symbol Group</label>
+                <select id="foi-symbol-group">
+                    <option value="majors">Majors</option>
+                    <option value="top" selected>Top Futures</option>
+                    <option value="alts">Altcoins</option>
+                    <option value="meme">Meme / High Beta</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>OI Period</label>
+                <select id="foi-period">
+                    <option value="5m">5m</option>
+                    <option value="15m">15m</option>
+                    <option value="1h" selected>1h</option>
+                    <option value="4h">4h</option>
+                    <option value="1d">1d</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Signal Filter</label>
+                <select id="foi-signal-filter">
+                    <option value="all" selected>All Signals</option>
+                    <option value="long_buildup">Long Buildup</option>
+                    <option value="short_buildup">Short Buildup</option>
+                    <option value="crowded">Crowded Risk</option>
+                    <option value="flush">Flush / Deleveraging</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Min Score</label>
+                <select id="foi-min-score">
+                    <option value="0" selected>All</option>
+                    <option value="40">40+</option>
+                    <option value="60">60+</option>
+                    <option value="80">80+</option>
+                </select>
+            </div>
+
+            <div class="screener-filter foi-refresh-wrap">
+                <label>&nbsp;</label>
+                <button id="foi-refresh-btn" class="refresh-btn">🔄 Scan Futures</button>
+            </div>
+        </div>
+
+        <div class="foi-status-row">
+            <span id="foi-status">Open this tab or click scan to analyze futures positioning.</span>
+            <small id="foi-last-update">Last Update: --</small>
+        </div>
+    </div>
+
+    <div class="foi-summary-grid">
+        <div class="foi-stat-card hero">
+            <span>Dominant Signal</span>
+            <strong id="foi-dominant-signal">--</strong>
+            <small id="foi-dominant-note">Waiting for scan</small>
+        </div>
+
+        <div class="foi-stat-card">
+            <span>Avg Funding</span>
+            <strong id="foi-avg-funding">--</strong>
+            <small>Across selected symbols</small>
+        </div>
+
+        <div class="foi-stat-card">
+            <span>Avg OI Change</span>
+            <strong id="foi-avg-oi">--</strong>
+            <small>Selected OI period</small>
+        </div>
+
+        <div class="foi-stat-card">
+            <span>Crowded Risk</span>
+            <strong id="foi-crowded-count">--</strong>
+            <small>High OI + extreme funding</small>
+        </div>
+    </div>
+
+    <div class="foi-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📊 Futures Pressure Map</h3>
+                <span class="foi-mini-note">Score by symbol</span>
+            </div>
+            <div class="panel-body foi-chart-body">
+                <canvas id="foi-score-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 Positioning Insights</h3>
+            </div>
+            <div class="panel-body">
+                <div id="foi-insights" class="foi-insights">
+                    <div class="foi-empty-note">Insights will appear after scanning futures data.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>🔥 Funding + Open Interest Heatmap</h3>
+            <span class="foi-mini-note">Price + OI + Funding + Long/Short ratio</span>
+        </div>
+
+        <div class="panel-body defi-table-body">
+            <table class="defi-table foi-table">
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Price</th>
+                        <th>24h</th>
+                        <th>OI</th>
+                        <th>OI Change</th>
+                        <th>Funding</th>
+                        <th>Top L/S</th>
+                        <th>Score</th>
+                        <th>Signal</th>
+                    </tr>
+                </thead>
+                <tbody id="foi-tbody">
+                    <tr>
+                        <td colspan="9" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                            Run a scan to view futures positioning.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section> 
+<section id="cex-reserves" class="page">
+    <h2>CEX Reserves / Exchange Flow Dashboard</h2>
+    <p class="section-description">
+        Real DeFiLlama CEX Transparency data: assets, clean assets, 24h inflows, 7d inflows, 1m inflows, spot volume and open interest.
+    </p>
+
+    <div class="cex-control-panel">
+        <div class="cex-control-grid">
+            <div class="screener-filter">
+                <label>Search Exchange</label>
+                <input type="text" id="cex-search" placeholder="Binance, OKX, Bybit...">
+            </div>
+
+            <div class="screener-filter">
+                <label>Sort By</label>
+                <select id="cex-sort">
+                    <option value="assets_desc" selected>Assets ↓</option>
+                    <option value="clean_assets_desc">Clean Assets ↓</option>
+                    <option value="inflow_24h_desc">24h Inflows ↓</option>
+                    <option value="inflow_7d_desc">7d Inflows ↓</option>
+                    <option value="inflow_1m_desc">1m Inflows ↓</option>
+                    <option value="risk_desc">Risk Score ↓</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Filter</label>
+                <select id="cex-filter">
+                    <option value="all" selected>All CEXs</option>
+                    <option value="net_inflow">24h Net Inflow</option>
+                    <option value="net_outflow">24h Net Outflow</option>
+                    <option value="high_risk">High Risk</option>
+                    <option value="derivatives_heavy">Derivatives Heavy</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Minimum Assets</label>
+                <select id="cex-min-assets">
+                    <option value="0" selected>All</option>
+                    <option value="100000000">$100M+</option>
+                    <option value="1000000000">$1B+</option>
+                    <option value="5000000000">$5B+</option>
+                    <option value="10000000000">$10B+</option>
+                </select>
+            </div>
+
+            <div class="screener-filter cex-refresh-wrap">
+                <label>&nbsp;</label>
+                <button id="cex-refresh-btn" class="refresh-btn">🔄 Refresh CEX Data</button>
+            </div>
+        </div>
+
+        <div class="cex-status-row">
+            <span id="cex-status">Open this tab or click refresh to load real DeFiLlama CEX Transparency data.</span>
+            <small id="cex-last-update">Last Update: --</small>
+        </div>
+    </div>
+
+    <div class="cex-summary-grid">
+        <div class="cex-stat-card hero">
+            <span>Total Assets</span>
+            <strong id="cex-total-assets">--</strong>
+            <small id="cex-total-note">Waiting for data</small>
+        </div>
+
+        <div class="cex-stat-card">
+            <span>Total Clean Assets</span>
+            <strong id="cex-clean-assets">--</strong>
+            <small>Real DeFiLlama clean assets</small>
+        </div>
+
+        <div class="cex-stat-card">
+            <span>24h Net Inflows</span>
+            <strong id="cex-inflow-24h">--</strong>
+            <small>Real DeFiLlama inflow metric</small>
+        </div>
+
+        <div class="cex-stat-card">
+            <span>High Risk CEXs</span>
+            <strong id="cex-high-risk-count">--</strong>
+            <small>Outflow / leverage stress</small>
+        </div>
+    </div>
+
+    <div class="cex-analytics-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>📊 Assets Ranking</h3>
+                <span class="cex-mini-note">Top CEXs by real tracked assets</span>
+            </div>
+            <div class="panel-body cex-chart-body">
+                <canvas id="cex-assets-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🌊 Real 24h Inflows</h3>
+                <span class="cex-mini-note">Direct DeFiLlama 24h inflow column</span>
+            </div>
+            <div class="panel-body cex-chart-body">
+                <canvas id="cex-inflow-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="cex-detail-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🧠 CEX Flow Insights</h3>
+            </div>
+            <div class="panel-body">
+                <div id="cex-insights" class="cex-insights">
+                    <div class="cex-empty-note">Insights will appear after loading CEX data.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>⚠️ Reserve Risk Flags</h3>
+            </div>
+            <div class="panel-body">
+                <div id="cex-risk-flags" class="cex-risk-flags">
+                    <div class="cex-empty-note">Risk flags will appear after loading CEX data.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="defi-panel full-width">
+        <div class="panel-header">
+            <h3>🏦 CEX Transparency Table</h3>
+            <span class="cex-mini-note">Assets, clean assets, inflows, spot volume, OI and leverage</span>
+        </div>
+
+        <div class="panel-body defi-table-body">
+            <table class="defi-table cex-table">
+                <thead>
+                    <tr>
+                        <th>Exchange</th>
+                        <th>Assets</th>
+                        <th>Clean Assets</th>
+                        <th>24h Inflows</th>
+                        <th>7d Inflows</th>
+                        <th>1m Inflows</th>
+                        <th>Spot Volume</th>
+                        <th>24h OI</th>
+                        <th>Avg Lev.</th>
+                        <th>Risk</th>
+                        <th>Signal</th>
+                    </tr>
+                </thead>
+                <tbody id="cex-tbody">
+                    <tr>
+                        <td colspan="11" class="text-center" style="padding:2.5rem;color:var(--text-secondary)">
+                            Load CEX transparency data to view table.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+     <section id="institutional-dashboard" class="page">
+    <h2>ETF / RWA / Treasury Dashboard</h2>
+    <p class="section-description">
+        Track spot ETF flows, RWA protocol TVL and public Bitcoin treasury exposure.
+    </p>
+
+    <div class="inst-control-panel">
+        <div class="inst-status-row">
+            <span id="inst-status">Open this tab or click refresh to load institutional data.</span>
+            <button id="inst-refresh-btn" class="refresh-btn">🔄 Refresh Data</button>
+        </div>
+    </div>
+
+    <div class="inst-summary-grid">
+        <div class="inst-stat-card hero">
+            <span>BTC ETF Latest Flow</span>
+            <strong id="inst-btc-etf-latest">--</strong>
+            <small id="inst-btc-etf-note">Waiting for data</small>
+        </div>
+
+        <div class="inst-stat-card">
+            <span>ETH ETF Latest Flow</span>
+            <strong id="inst-eth-etf-latest">--</strong>
+            <small id="inst-eth-etf-note">Waiting for data</small>
+        </div>
+
+        <div class="inst-stat-card">
+            <span>RWA TVL</span>
+            <strong id="inst-rwa-tvl">--</strong>
+            <small>DeFiLlama protocol TVL</small>
+        </div>
+
+        <div class="inst-stat-card">
+            <span>Public Treasury BTC</span>
+            <strong id="inst-treasury-btc">--</strong>
+            <small>BitcoinTreasuries parsed data</small>
+        </div>
+    </div>
+
+    <div class="inst-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>₿ BTC ETF Flow</h3>
+                <span class="inst-mini-note">Farside last 7 rows, US$m</span>
+            </div>
+            <div class="panel-body">
+                <div id="inst-btc-etf-list" class="inst-list">
+                    <div class="inst-empty-note">BTC ETF data will appear here.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>Ξ ETH ETF Flow</h3>
+                <span class="inst-mini-note">Farside last 7 rows, US$m</span>
+            </div>
+            <div class="panel-body">
+                <div id="inst-eth-etf-list" class="inst-list">
+                    <div class="inst-empty-note">ETH ETF data will appear here.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="inst-grid">
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🌐 Top RWA Protocols</h3>
+                <span class="inst-mini-note">Real DeFiLlama TVL data</span>
+            </div>
+
+            <div class="panel-body defi-table-body">
+                <table class="defi-table inst-table">
+                    <thead>
+                        <tr>
+                            <th>Protocol</th>
+                            <th>Category</th>
+                            <th>TVL</th>
+                            <th>24h</th>
+                            <th>7d</th>
+                            <th>Chains</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inst-rwa-tbody">
+                        <tr>
+                            <td colspan="6" class="text-center" style="padding:2rem;color:var(--text-secondary)">
+                                Load data to view RWA protocols.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="defi-panel">
+            <div class="panel-header">
+                <h3>🏢 Public BTC Treasuries</h3>
+                <span class="inst-mini-note">Top parsed treasury companies</span>
+            </div>
+
+            <div class="panel-body defi-table-body">
+                <table class="defi-table inst-table">
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>BTC</th>
+                            <th>Share</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inst-treasury-tbody">
+                        <tr>
+                            <td colspan="3" class="text-center" style="padding:2rem;color:var(--text-secondary)">
+                                Load data to view treasury companies.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>     
     </main>
     </div>
 
