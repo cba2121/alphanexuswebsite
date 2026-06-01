@@ -4450,6 +4450,332 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ============================================
+// BITCOIN CYCLE INDICATORS (Binance klines)
+// Pi Cycle, Mayer Multiple, 200W MA, Stock-to-Flow
+// ============================================
+class CycleIndicators {
+    constructor() {
+        this.loaded = false;
+        this.chart = null;
+        this.observeSection();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('cycle-indicators');
+            if (sec && sec.classList.contains('active') && !this.loaded) this.load();
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'cycle-indicators') l.addEventListener('click', () => setTimeout(check, 120));
+        });
+        setTimeout(check, 500);
+    }
+
+    sma(arr, period, endIdx) {
+        if (endIdx + 1 < period) return null;
+        let sum = 0;
+        for (let i = endIdx - period + 1; i <= endIdx; i++) sum += arr[i];
+        return sum / period;
+    }
+
+    async load() {
+        this.loaded = true;
+        try {
+            // Günlük klines (Pi Cycle 350DMA + Mayer 200DMA için)
+            const dailyUrl = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000';
+            const weeklyUrl = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1w&limit=300';
+            const [daily, weekly] = await Promise.all([
+                fetch(dailyUrl).then(r => r.json()),
+                fetch(weeklyUrl).then(r => r.json())
+            ]);
+
+            const closes = daily.map(k => parseFloat(k[4]));
+            const times = daily.map(k => k[0]);
+            const price = closes[closes.length - 1];
+            const lastIdx = closes.length - 1;
+
+            // Pi Cycle: 111DMA & 350DMA×2
+            const dma111 = this.sma(closes, 111, lastIdx);
+            const dma350 = this.sma(closes, 350, lastIdx);
+            const dma350x2 = dma350 ? dma350 * 2 : null;
+            const dma200 = this.sma(closes, 200, lastIdx);
+
+            // 200-Week MA
+            const wCloses = weekly.map(k => parseFloat(k[4]));
+            const wma200 = this.sma(wCloses, 200, wCloses.length - 1);
+
+            // Stock-to-Flow
+            const stock = 19850000;           // ~ dolaşımdaki arz
+            const blocksPerYear = 144 * 365;
+            const flow = 3.125 * blocksPerYear; // halving sonrası blok ödülü
+            const s2f = stock / flow;
+            // Basit S2F model (PlanB regresyonuna yakın): price = e^(3.3*ln(S2F) - 1.5)
+            const s2fModel = Math.exp(3.3 * Math.log(s2f) - 1.5);
+
+            const mayer = (dma200 && price) ? price / dma200 : null;
+
+            this.renderCards({ price, dma111, dma350x2, dma200, wma200, s2f, s2fModel, mayer });
+            this.renderBand(mayer);
+            this.renderChart(times, closes, dma111, dma350);
+
+            const upd = document.getElementById('cyc-update');
+            if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString() + ' · Source: Binance';
+        } catch (e) {
+            console.error('CycleIndicators error:', e);
+            this.loaded = false;
+        }
+    }
+
+    fmtUsd(v) {
+        if (v == null) return '--';
+        return '$' + Math.round(v).toLocaleString();
+    }
+
+    renderCards(d) {
+        // Pi Cycle
+        const piEl = document.getElementById('cyc-pi-status');
+        const piRatioEl = document.getElementById('cyc-pi-ratio');
+        if (d.dma111 && d.dma350x2) {
+            const ratio = d.dma111 / d.dma350x2;
+            let status, color;
+            if (ratio >= 0.95)      { status = '🔴 Top Signal'; color = 'var(--red)'; }
+            else if (ratio >= 0.8)  { status = '🟡 Heating Up'; color = 'var(--yellow)'; }
+            else                    { status = '🟢 Not Topped'; color = 'var(--green)'; }
+            if (piEl) { piEl.textContent = status; piEl.style.color = color; }
+            if (piRatioEl) piRatioEl.textContent = `111DMA is ${(ratio*100).toFixed(0)}% of 350DMA×2`;
+        }
+
+        // Mayer Multiple
+        const mayerEl = document.getElementById('cyc-mayer');
+        const mayerZoneEl = document.getElementById('cyc-mayer-zone');
+        if (d.mayer) {
+            if (mayerEl) {
+                mayerEl.textContent = d.mayer.toFixed(2);
+                mayerEl.style.color = d.mayer >= 2.4 ? 'var(--red)' : d.mayer <= 1 ? 'var(--green)' : 'var(--text-primary)';
+            }
+            if (mayerZoneEl) {
+                let z = 'Fair zone';
+                if (d.mayer >= 2.4) z = 'Overheated (>2.4)';
+                else if (d.mayer <= 1) z = 'Undervalued (<1.0)';
+                mayerZoneEl.textContent = z;
+            }
+        }
+
+        // 200-Week MA
+        const wmaEl = document.getElementById('cyc-200w');
+        const wmaNoteEl = document.getElementById('cyc-200w-note');
+        if (d.wma200) {
+            if (wmaEl) wmaEl.textContent = this.fmtUsd(d.wma200);
+            if (wmaNoteEl && d.price) {
+                const pct = ((d.price - d.wma200) / d.wma200) * 100;
+                wmaNoteEl.textContent = `Price ${pct >= 0 ? '+' : ''}${pct.toFixed(0)}% vs 200WMA`;
+            }
+        }
+
+        // Stock-to-Flow
+        const s2fEl = document.getElementById('cyc-s2f');
+        const s2fModelEl = document.getElementById('cyc-s2f-model');
+        if (s2fEl) s2fEl.textContent = d.s2f.toFixed(0);
+        if (s2fModelEl) s2fModelEl.textContent = 'Model: ' + this.fmtUsd(d.s2fModel);
+    }
+
+    renderBand(mayer) {
+        // Mayer Multiple'a göre 6 bölgeye eşle (Fire Sale ... Bubble)
+        const marker = document.getElementById('cyc-band-marker');
+        const label = document.getElementById('cyc-band-label');
+        if (!marker || mayer == null) return;
+        // Mayer 0.5 → 0%, 3.0 → 100% aralığına map
+        let pct = ((mayer - 0.5) / (3.0 - 0.5)) * 100;
+        pct = Math.max(2, Math.min(98, pct));
+        marker.style.left = pct + '%';
+
+        let name;
+        if (mayer < 0.8) name = 'Fire Sale';
+        else if (mayer < 1.1) name = 'Accumulate';
+        else if (mayer < 1.5) name = 'Cheap';
+        else if (mayer < 2.0) name = 'Fair';
+        else if (mayer < 2.4) name = 'Getting Hot';
+        else name = 'Bubble';
+        if (label) label.textContent = name;
+    }
+
+    renderChart(times, closes, dma111arr, dma350arr) {
+        const canvas = document.getElementById('cycle-pi-chart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        // Son 365 günü göster, MA dizilerini hesapla
+        const n = closes.length;
+        const dma111 = [], dma350x2 = [];
+        for (let i = 0; i < n; i++) {
+            dma111.push(this.sma(closes, 111, i));
+            const d350 = this.sma(closes, 350, i);
+            dma350x2.push(d350 ? d350 * 2 : null);
+        }
+        const start = Math.max(0, n - 365);
+        const labels = times.slice(start).map(t => {
+            const d = new Date(t);
+            return (d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2);
+        });
+
+        if (this.chart) this.chart.destroy();
+        this.chart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    { label: 'BTC Price', data: closes.slice(start), borderColor: '#F0B90B', borderWidth: 1.5, pointRadius: 0, tension: 0.1 },
+                    { label: '111 DMA', data: dma111.slice(start), borderColor: '#0ECB81', borderWidth: 1.5, pointRadius: 0, tension: 0.1 },
+                    { label: '350 DMA × 2', data: dma350x2.slice(start), borderColor: '#F6465D', borderWidth: 1.5, pointRadius: 0, tension: 0.1 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'index' },
+                plugins: { legend: { labels: { color: '#EAECEF', boxWidth: 12, font: { size: 11 } } } },
+                scales: {
+                    x: { ticks: { color: '#848E9C', maxTicksLimit: 10, font: { size: 10 } }, grid: { color: 'rgba(43,49,57,0.5)' } },
+                    y: { ticks: { color: '#848E9C', font: { size: 10 }, callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: 'rgba(43,49,57,0.5)' } }
+                }
+            }
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('cycle-indicators')) window.cycleIndicators = new CycleIndicators();
+});
+
+// ============================================
+// BITCOIN SEASONALITY (Binance monthly klines)
+// ============================================
+class Seasonality {
+    constructor() {
+        this.loaded = false;
+        this.observeSection();
+    }
+
+    observeSection() {
+        const check = () => {
+            const sec = document.getElementById('seasonality');
+            if (sec && sec.classList.contains('active') && !this.loaded) this.load();
+        };
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            if (l.dataset.section === 'seasonality') l.addEventListener('click', () => setTimeout(check, 120));
+        });
+        setTimeout(check, 500);
+    }
+
+    async load() {
+        this.loaded = true;
+        try {
+            const url = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1M&limit=120';
+            const data = await fetch(url).then(r => r.json());
+
+            // Her ay için getiri: (close-open)/open
+            const byYear = {};
+            data.forEach(k => {
+                const d = new Date(k[0]);
+                const year = d.getUTCFullYear();
+                const month = d.getUTCMonth(); // 0-11
+                const open = parseFloat(k[1]);
+                const close = parseFloat(k[4]);
+                if (!open) return;
+                const ret = ((close - open) / open) * 100;
+                if (!byYear[year]) byYear[year] = {};
+                byYear[year][month] = ret;
+            });
+
+            this.render(byYear);
+        } catch (e) {
+            console.error('Seasonality error:', e);
+            this.loaded = false;
+            const grid = document.getElementById('seasonality-grid');
+            if (grid) grid.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-secondary)">Failed to load seasonality data.</div>';
+        }
+    }
+
+    color(ret) {
+        if (ret == null) return 'background:var(--bg-panel)';
+        const capped = Math.max(-40, Math.min(40, ret));
+        if (capped >= 0) {
+            const a = 0.15 + (capped / 40) * 0.85;
+            return `background:rgba(14,203,129,${a.toFixed(2)})`;
+        } else {
+            const a = 0.15 + (Math.abs(capped) / 40) * 0.85;
+            return `background:rgba(246,70,93,${a.toFixed(2)})`;
+        }
+    }
+
+    render(byYear) {
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const years = Object.keys(byYear).map(Number).sort();
+
+        // Heatmap tablo
+        let html = '<table class="seasonality-table"><thead><tr><th></th>';
+        months.forEach(m => html += `<th>${m}</th>`);
+        html += '<th>Year</th></tr></thead><tbody>';
+
+        years.forEach(y => {
+            html += `<tr><td class="seas-year-label">${y}</td>`;
+            let yearSum = 0, hasYear = false;
+            for (let m = 0; m < 12; m++) {
+                const ret = byYear[y][m];
+                if (ret == null) {
+                    html += `<td class="seas-cell" style="background:var(--bg-panel);color:var(--text-muted)">·</td>`;
+                } else {
+                    html += `<td class="seas-cell" style="${this.color(ret)}">${ret >= 0 ? '+' : ''}${ret.toFixed(0)}</td>`;
+                }
+            }
+            // Yıllık getiri (Ocak open → Aralık close yaklaşık): ayları topla (basit)
+            const vals = Object.values(byYear[y]);
+            const yTotal = vals.reduce((s, v) => s + v, 0);
+            html += `<td class="seas-cell" style="${this.color(yTotal)}">${yTotal >= 0 ? '+' : ''}${yTotal.toFixed(0)}</td>`;
+            html += '</tr>';
+        });
+
+        // Ortalama satırı
+        html += '<tr class="seas-avg-row"><td class="seas-avg-label">Avg</td>';
+        const monthAvgs = [];
+        for (let m = 0; m < 12; m++) {
+            const vals = years.map(y => byYear[y][m]).filter(v => v != null);
+            const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+            monthAvgs.push(avg);
+            if (avg == null) html += `<td class="seas-cell">·</td>`;
+            else html += `<td class="seas-cell" style="${this.color(avg)}">${avg >= 0 ? '+' : ''}${avg.toFixed(0)}</td>`;
+        }
+        html += '<td></td></tr></tbody></table>';
+
+        const grid = document.getElementById('seasonality-grid');
+        if (grid) grid.innerHTML = html;
+
+        // Ortalama bar grafiği
+        const maxAbs = Math.max(...monthAvgs.filter(v => v != null).map(v => Math.abs(v)), 1);
+        let barsHtml = '<div class="seas-avg-bars">';
+        monthAvgs.forEach((avg, i) => {
+            const v = avg || 0;
+            const h = (Math.abs(v) / maxAbs) * 100;
+            const color = v >= 0 ? 'var(--green)' : 'var(--red)';
+            barsHtml += `
+                <div class="seas-avg-bar-col">
+                    <span class="seas-avg-val" style="color:${color}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>
+                    <div class="seas-avg-bar" style="height:${h}%;background:${color}"></div>
+                    <span class="seas-avg-month">${months[i]}</span>
+                </div>`;
+        });
+        barsHtml += '</div>';
+        const avgEl = document.getElementById('seasonality-avg');
+        if (avgEl) avgEl.innerHTML = barsHtml;
+
+        const upd = document.getElementById('seas-update');
+        if (upd) upd.textContent = `${years[0]}–${years[years.length-1]} · Binance`;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('seasonality')) window.seasonality = new Seasonality();
+});
+
+// ============================================
 // CORRELATION MATRIX (Binance klines)
 // ============================================
 class CorrelationMatrix {
@@ -6057,6 +6383,272 @@ async function convertCrypto() {
         resultEl.innerHTML = "<span style='color: var(--red, #ef4444);'>Error fetching conversion data.</span>";
     }
 }
+
+// ============================================
+// MULTIPLE CHARTS WORKSPACE
+// ============================================
+class MultipleChartsWorkspace {
+    constructor() {
+        this.loaded = false;
+        this.storageKey = 'alphaNexus.multipleChartsWorkspace';
+
+        this.defaultSymbols = [
+            'BTCUSDT',
+            'ETHUSDT',
+            'SOLUSDT',
+            'BNBUSDT',
+            'XRPUSDT',
+            'DOGEUSDT'
+        ];
+
+        this.cacheElements();
+        this.loadSavedState();
+        this.bindEvents();
+        this.observeSection();
+    }
+
+    cacheElements() {
+        this.els = {
+            layout: document.getElementById('mcw-layout'),
+            interval: document.getElementById('mcw-interval'),
+            style: document.getElementById('mcw-style'),
+            symbols: document.getElementById('mcw-symbols'),
+            renderBtn: document.getElementById('mcw-render-btn'),
+            saveBtn: document.getElementById('mcw-save-btn'),
+            status: document.getElementById('mcw-status'),
+            lastUpdate: document.getElementById('mcw-last-update'),
+            grid: document.getElementById('mcw-grid')
+        };
+    }
+
+    bindEvents() {
+        this.els.renderBtn?.addEventListener('click', () => this.renderWorkspace(true));
+        this.els.saveBtn?.addEventListener('click', () => this.saveWorkspace());
+
+        this.els.layout?.addEventListener('change', () => this.renderWorkspace(true));
+        this.els.interval?.addEventListener('change', () => this.renderWorkspace(true));
+        this.els.style?.addEventListener('change', () => this.renderWorkspace(true));
+
+        document.querySelectorAll('.mcw-preset-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const symbols = btn.dataset.symbols || '';
+                const layout = btn.dataset.layout || '4';
+
+                if (this.els.symbols) this.els.symbols.value = symbols;
+                if (this.els.layout) this.els.layout.value = layout;
+
+                this.renderWorkspace(true);
+            });
+        });
+    }
+
+    observeSection() {
+        const check = () => {
+            const section = document.getElementById('multiple-charts');
+
+            if (section && section.classList.contains('active') && !this.loaded) {
+                this.renderWorkspace();
+            }
+        };
+
+        document.querySelectorAll('.sidebar-link').forEach((link) => {
+            if (link.dataset.section === 'multiple-charts') {
+                link.addEventListener('click', () => setTimeout(check, 180));
+            }
+        });
+
+        setTimeout(check, 500);
+    }
+
+    renderWorkspace(force = false) {
+        if (this.loaded && !force) return;
+
+        this.loaded = true;
+
+        if (!this.els.grid) return;
+
+        if (typeof TradingView === 'undefined') {
+            this.renderError('TradingView library is not loaded.');
+            return;
+        }
+
+        this.setStatus('Rendering multiple charts...');
+
+        const layout = Number(this.els.layout?.value || 4);
+        const symbols = this.getSymbols(layout);
+        const interval = this.els.interval?.value || '60';
+        const style = this.els.style?.value || '1';
+
+        this.els.grid.dataset.layout = String(layout);
+        this.els.grid.innerHTML = '';
+
+        symbols.forEach((symbol, index) => {
+            const normalized = this.normalizeSymbol(symbol);
+            const containerId = `mcw-chart-${index}-${Date.now()}`;
+
+            const card = document.createElement('div');
+            card.className = 'mcw-chart-card';
+
+            card.innerHTML = `
+                <div class="mcw-chart-header">
+                    <strong>${this.escapeHtml(normalized)}</strong>
+                    <span>${this.escapeHtml(this.getIntervalLabel(interval))}</span>
+                </div>
+                <div id="${containerId}" class="mcw-chart-container"></div>
+            `;
+
+            this.els.grid.appendChild(card);
+
+            this.createWidget({
+                containerId,
+                symbol: normalized,
+                interval,
+                style
+            });
+        });
+
+        if (this.els.lastUpdate) {
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+        }
+
+        this.setStatus(`${symbols.length} charts rendered successfully.`);
+    }
+
+    createWidget({ containerId, symbol, interval, style }) {
+        new TradingView.widget({
+            autosize: true,
+            symbol,
+            interval,
+            timezone: 'Etc/UTC',
+            theme: 'dark',
+            style,
+            locale: 'en',
+            enable_publishing: false,
+            backgroundColor: '#161A1E',
+            gridColor: '#2B3139',
+            allow_symbol_change: true,
+            hide_side_toolbar: false,
+            hide_top_toolbar: false,
+            withdateranges: true,
+            save_image: false,
+            studies: [],
+            container_id: containerId
+        });
+    }
+
+    getSymbols(layout) {
+        const raw = this.els.symbols?.value || '';
+
+        let symbols = raw
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean);
+
+        if (!symbols.length) {
+            symbols = [...this.defaultSymbols];
+        }
+
+        while (symbols.length < layout) {
+            symbols.push(this.defaultSymbols[symbols.length % this.defaultSymbols.length]);
+        }
+
+        return symbols.slice(0, layout);
+    }
+
+    normalizeSymbol(symbol) {
+        let s = String(symbol || '').trim().toUpperCase();
+
+        if (!s) return 'BINANCE:BTCUSDT';
+
+        if (s.includes(':')) {
+            return s;
+        }
+
+        s = s
+            .replace('/', '')
+            .replace('-', '')
+            .replace('_', '');
+
+        const knownQuotes = ['USDT', 'USDC', 'USD', 'BTC', 'ETH', 'TRY', 'EUR'];
+        const hasQuote = knownQuotes.some((quote) => s.endsWith(quote));
+
+        if (!hasQuote) {
+            s = `${s}USDT`;
+        }
+
+        return `BINANCE:${s}`;
+    }
+
+    getIntervalLabel(interval) {
+        const labels = {
+            '1': '1m',
+            '5': '5m',
+            '15': '15m',
+            '30': '30m',
+            '60': '1h',
+            '240': '4h',
+            D: '1D',
+            W: '1W'
+        };
+
+        return labels[interval] || interval;
+    }
+
+    saveWorkspace() {
+        const state = {
+            layout: this.els.layout?.value || '4',
+            interval: this.els.interval?.value || '60',
+            style: this.els.style?.value || '1',
+            symbols: this.els.symbols?.value || ''
+        };
+
+        localStorage.setItem(this.storageKey, JSON.stringify(state));
+        this.setStatus('Workspace saved locally.');
+    }
+
+    loadSavedState() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(this.storageKey) || '{}');
+
+            if (saved.layout && this.els.layout) this.els.layout.value = saved.layout;
+            if (saved.interval && this.els.interval) this.els.interval.value = saved.interval;
+            if (saved.style && this.els.style) this.els.style.value = saved.style;
+            if (saved.symbols && this.els.symbols) this.els.symbols.value = saved.symbols;
+        } catch {
+            // ignore broken localStorage
+        }
+    }
+
+    renderError(message) {
+        this.setStatus(`Multiple Charts failed: ${message}`);
+
+        if (this.els.grid) {
+            this.els.grid.innerHTML = `
+                <div class="mcw-empty-note" style="color:var(--red);">
+                    ${this.escapeHtml(message)}
+                </div>
+            `;
+        }
+    }
+
+    setStatus(message) {
+        if (this.els.status) {
+            this.els.status.textContent = message;
+        }
+    }
+
+    escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+}
+
+
+
 // ============================================
 // ADVANCED CHART (TradingView Advanced widget)
 // ============================================
@@ -12764,7 +13356,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('narrative-radar')) window.narrativeRadar = new NarrativeRadar();
     if (document.getElementById('funding-oi-heatmap')) window.fundingOiHeatmap = new FundingOiHeatmap();
     if (document.getElementById('portfolio-risk-analyzer')) window.portfolioRiskAnalyzer = new PortfolioRiskAnalyzer();
-
+if (document.getElementById('multiple-charts')) {
+    window.multipleChartsWorkspace = new MultipleChartsWorkspace();
+}
     if (document.getElementById('cex-reserves')) {
         window.cexReserveDashboard = new CexReserveDashboard();
     }
