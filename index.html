@@ -62,6 +62,9 @@
                 <button class="sidebar-link active" data-section="market-data">📊 <span>Market Overview</span></button>
                 <button class="sidebar-link" data-section="market-heatmap">🔥 <span>Heatmap</span></button>
                 <button class="sidebar-link" data-section="advanced-chart">📉 <span>Advanced Chart</span></button>
+                  <button class="sidebar-link" data-section="multiple-charts">
+    🖥️ <span>Multiple Charts</span>
+</button>
                 <button class="sidebar-link" data-section="screener">🔍 <span>Screener</span></button>
                 <button class="sidebar-link" data-section="watchlist">⭐ <span>Watchlist</span></button>
                 <button class="sidebar-link" data-section="orderbook">📖 <span>Order Book</span></button>
@@ -89,6 +92,8 @@
 <button class="sidebar-link" data-section="institutional-dashboard">
     🏛️ <span>ETF / RWA / Treasury</span>
 </button>
+                <button class="sidebar-link" data-section="cycle-indicators">🔵 <span>Cycle Indicators</span></button>
+                <button class="sidebar-link" data-section="seasonality">📅 <span>Seasonality</span></button>
                   
 
                 <div class="sidebar-group-label">DeFi</div>
@@ -1109,6 +1114,95 @@
                 <div class="halving-stats">
                     <span>Current reward: <strong id="halving-current-reward">3.125 BTC</strong></span>
                     <span>Next reward: <strong id="halving-next-reward">1.5625 BTC</strong></span>
+                </div>
+            </div>
+        </section>
+
+        <section id="cycle-indicators" class="page">
+            <h2>Bitcoin Cycle Indicators</h2>
+            <p class="section-description">Where are we in the cycle? Pi Cycle Top, Mayer Multiple, 200-Week MA &amp; Stock-to-Flow — computed from Binance data</p>
+
+            <div class="defi-summary" style="grid-template-columns:repeat(4,1fr)">
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Pi Cycle Top</div>
+                    <div class="defi-stat-value" id="cyc-pi-status">--</div>
+                    <div class="defi-stat-change" id="cyc-pi-ratio">--</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Mayer Multiple</div>
+                    <div class="defi-stat-value" id="cyc-mayer">--</div>
+                    <div class="defi-stat-change" id="cyc-mayer-zone">price / 200DMA</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">200-Week MA</div>
+                    <div class="defi-stat-value" id="cyc-200w">--</div>
+                    <div class="defi-stat-change" id="cyc-200w-note">cycle floor</div>
+                </div>
+                <div class="defi-stat-card">
+                    <div class="defi-stat-label">Stock-to-Flow</div>
+                    <div class="defi-stat-value" id="cyc-s2f">--</div>
+                    <div class="defi-stat-change" id="cyc-s2f-model">model est.</div>
+                </div>
+            </div>
+
+            <!-- Rainbow-style cycle position band -->
+            <div class="defi-panel" style="margin-top:1.5rem">
+                <div class="panel-header">
+                    <h3>Cycle Valuation Band</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">Based on Mayer Multiple — where BTC sits in its historical valuation range</span>
+                </div>
+                <div class="panel-body" style="padding:1.5rem">
+                    <div class="cycle-band-track">
+                        <div class="cycle-band-zone" style="background:#0ECB81">Fire Sale</div>
+                        <div class="cycle-band-zone" style="background:#3fb56f">Accumulate</div>
+                        <div class="cycle-band-zone" style="background:#a8c34a">Cheap</div>
+                        <div class="cycle-band-zone" style="background:#F0B90B;color:#000">Fair</div>
+                        <div class="cycle-band-zone" style="background:#f0826b">Getting Hot</div>
+                        <div class="cycle-band-zone" style="background:#F6465D">Bubble</div>
+                    </div>
+                    <div class="cycle-band-marker" id="cyc-band-marker" style="left:50%">
+                        <div class="cycle-band-pointer"></div>
+                        <div class="cycle-band-label" id="cyc-band-label">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pi Cycle chart -->
+            <div class="defi-panel" style="margin-top:1.5rem">
+                <div class="panel-header">
+                    <h3>Pi Cycle Top Indicator</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">When 111DMA crosses above 350DMA×2 → historically marks cycle tops</span>
+                </div>
+                <div class="panel-body" style="padding:1rem;height:380px">
+                    <canvas id="cycle-pi-chart"></canvas>
+                </div>
+            </div>
+            <span id="cyc-update" style="display:block;text-align:right;font-size:0.72rem;color:var(--text-muted);margin-top:0.75rem"></span>
+        </section>
+
+        <section id="seasonality" class="page">
+            <h2>Bitcoin Seasonality</h2>
+            <p class="section-description">Monthly historical returns — which months are historically green or red (Binance data)</p>
+
+            <div class="defi-panel">
+                <div class="panel-header">
+                    <h3>Monthly Returns Heatmap (%)</h3>
+                    <span id="seas-update" style="font-size:0.72rem;color:var(--text-muted)"></span>
+                </div>
+                <div class="panel-body" style="padding:1.25rem;overflow-x:auto">
+                    <div id="seasonality-grid">
+                        <div class="loading-spinner" style="margin:3rem auto;display:block;width:32px;height:32px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="defi-panel" style="margin-top:1.5rem">
+                <div class="panel-header">
+                    <h3>Average Return by Month</h3>
+                    <span style="font-size:0.72rem;color:var(--text-muted)">Historical average across all years</span>
+                </div>
+                <div class="panel-body" style="padding:1.25rem">
+                    <div id="seasonality-avg"></div>
                 </div>
             </div>
         </section>
@@ -3293,7 +3387,110 @@
             </div>
         </div>
     </div>
-</section>     
+</section> 
+
+          <section id="multiple-charts" class="page">
+    <h2>Multiple Charts Workspace</h2>
+    <p class="section-description">
+        Monitor multiple crypto charts side-by-side with TradingView widgets.
+    </p>
+
+    <div class="mcw-control-panel">
+        <div class="mcw-control-grid">
+            <div class="screener-filter">
+                <label>Layout</label>
+                <select id="mcw-layout">
+                    <option value="2">2 Charts</option>
+                    <option value="4" selected>4 Charts</option>
+                    <option value="6">6 Charts</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Timeframe</label>
+                <select id="mcw-interval">
+                    <option value="15">15m</option>
+                    <option value="60" selected>1h</option>
+                    <option value="240">4h</option>
+                    <option value="D">1D</option>
+                    <option value="W">1W</option>
+                </select>
+            </div>
+
+            <div class="screener-filter">
+                <label>Chart Style</label>
+                <select id="mcw-style">
+                    <option value="1" selected>Candles</option>
+                    <option value="3">Area</option>
+                    <option value="2">Bars</option>
+                    <option value="8">Heikin Ashi</option>
+                </select>
+            </div>
+
+            <div class="screener-filter mcw-symbols-wrap">
+                <label>Symbols</label>
+                <input
+                    id="mcw-symbols"
+                    type="text"
+                    value="BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT"
+                    placeholder="BTCUSDT,ETHUSDT,SOLUSDT,ONDOUSDT"
+                >
+            </div>
+
+            <div class="screener-filter mcw-refresh-wrap">
+                <label>&nbsp;</label>
+                <button id="mcw-render-btn" class="refresh-btn">🔄 Render Charts</button>
+            </div>
+
+            <div class="screener-filter mcw-refresh-wrap">
+                <label>&nbsp;</label>
+                <button id="mcw-save-btn" class="refresh-btn">💾 Save</button>
+            </div>
+        </div>
+
+        <div class="mcw-status-row">
+            <span id="mcw-status">Open this tab or click render to load chart workspace.</span>
+            <small id="mcw-last-update">Last Update: --</small>
+        </div>
+    </div>
+
+    <div class="mcw-presets">
+        <button class="mcw-preset-btn" data-layout="4" data-symbols="BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT">
+            Majors
+        </button>
+
+        <button class="mcw-preset-btn" data-layout="4" data-symbols="BTCUSDT,ETHUSDT,SOLUSDT,ONDOUSDT">
+            BTC / ETH / SOL / ONDO
+        </button>
+
+        <button class="mcw-preset-btn" data-layout="4" data-symbols="TIAUSDT,RENDERUSDT,ONDOUSDT,ARBUSDT">
+            Alpha Watch
+        </button>
+
+        <button class="mcw-preset-btn" data-layout="4" data-symbols="DOGEUSDT,PEPEUSDT,WIFUSDT,FLOKIUSDT">
+            Meme
+        </button>
+
+        <button class="mcw-preset-btn" data-layout="4" data-symbols="OPUSDT,ARBUSDT,STRKUSDT,MANTAUSDT">
+            Layer 2
+        </button>
+
+        <button class="mcw-preset-btn" data-layout="6" data-symbols="BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,DOGEUSDT">
+            6 Chart Majors
+        </button>
+    </div>
+
+    <div class="mcw-workspace-panel">
+        <div class="panel-header">
+            <h3>📊 Chart Workspace</h3>
+            <span class="mcw-mini-note">TradingView widgets · Binance symbols</span>
+        </div>
+
+        <div id="mcw-grid" class="mcw-grid" data-layout="4">
+            <div class="mcw-empty-note">Charts will appear after rendering.</div>
+        </div>
+    </div>
+</section>
     </main>
     </div>
 
