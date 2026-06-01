@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/binance-futures.js": {
+      "regions": ["fra1"]
+    }
+  }
+}
