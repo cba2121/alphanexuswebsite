@@ -2851,11 +2851,6 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================
 class CryptoNewsFeed {
     constructor() {
-        // ════════════════════════════════════════════════════
-        // CryptoCompare ücretsiz API key buraya:
-        // Key al: https://www.cryptocompare.com/cryptopian/api-keys
-        // ════════════════════════════════════════════════════
-        this.apiKey = 'd25d849916ae628ee528f037a0701d16acf134f4cc0990b0030c4163ffbc58f9'; // CryptoCompare free key
 
         this.allNews = [];
         this.activeCat = 'all';
@@ -2866,7 +2861,7 @@ class CryptoNewsFeed {
     async init() {
         this.bindEvents();
         await this.loadNews();
-        this.refreshInterval = setInterval(() => this.loadNews(), 5 * 60 * 1000);
+        this.refreshInterval = setInterval(() => this.loadNews(), 15 * 60 * 1000);
     }
 
     bindEvents() {
@@ -2881,36 +2876,38 @@ class CryptoNewsFeed {
         document.getElementById('news-refresh-btn')?.addEventListener('click', () => this.loadNews());
     }
 
-    async loadNews() {
-        // Key yoksa nazik kurulum mesajı göster
-        if (!this.apiKey) {
-            this.showSetupMessage();
+async loadNews() {
+    try {
+        const r = await fetch('/api/crypto-news-rss?limit=40');
+        const data = await r.json().catch(() => null);
+
+        if (!r.ok) {
+            console.error('[News] RSS API error:', data?.Message || data?.error || r.status);
+            this.showError();
             return;
         }
 
-        try {
-            const url = `https://min-api.cryptocompare.com/data/v2/news/?lang=EN&api_key=${this.apiKey}`;
-            const r = await fetch(url);
-            const data = await r.json();
+        let newsArray = null;
 
-            let newsArray = null;
-            if (Array.isArray(data.Data)) newsArray = data.Data;
-            else if (Array.isArray(data)) newsArray = data;
-
-            if (!newsArray || newsArray.length === 0) {
-                console.error('[News] No data. Message:', data.Message);
-                this.showError();
-                return;
-            }
-
-            this.allNews = newsArray;
-            this.render();
-        } catch (e) {
-            console.error('CryptoNewsFeed error:', e);
-            this.showError();
+        if (Array.isArray(data?.Data)) {
+            newsArray = data.Data;
+        } else if (Array.isArray(data)) {
+            newsArray = data;
         }
-    }
 
+        if (!newsArray || newsArray.length === 0) {
+            console.error('[News] No RSS data. Message:', data?.Message || data?.error);
+            this.showError();
+            return;
+        }
+
+        this.allNews = newsArray;
+        this.render();
+    } catch (e) {
+        console.error('CryptoNewsFeed RSS error:', e);
+        this.showError();
+    }
+}
     showSetupMessage() {
         const grid = document.getElementById('news-grid');
         if (!grid) return;
