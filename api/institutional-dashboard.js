@@ -257,6 +257,95 @@ async function fetchRwaProtocols() {
         .sort((a, b) => b.tvl - a.tvl);
 }
 
+function parseBtcAmount(value) {
+    if (value === undefined || value === null) return null;
+
+    let raw = String(value)
+        .replace(/\u00A0/g, ' ')
+        .replace(/[₿$]/g, '')
+        .trim();
+
+    if (!raw) return null;
+
+    // 43,514 -> 43514
+    // 43.514 -> 43514
+    // 818334 -> 818334
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)) {
+        raw = raw.replace(/,/g, '');
+    } else if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw)) {
+        raw = raw.replace(/\./g, '').replace(',', '.');
+    } else {
+        raw = raw.replace(/,/g, '');
+    }
+
+    const num = Number(raw);
+
+    return Number.isFinite(num) ? num : null;
+}
+
+function extractBtcFromChunk(chunk) {
+    const text = String(chunk || '');
+
+    const patterns = [
+        /reported to hold\s+([\d,.]+)\s*BTC/gi,
+        /currently holds?\s+([\d,.]+)\s*BTC/gi,
+        /holds?\s+([\d,.]+)\s*BTC/gi,
+        /holding\s+([\d,.]+)\s*BTC/gi,
+        /([\d,.]+)\s*BTC\s+on their balance sheet/gi,
+        /([\d,.]+)\s*BTC/gi
+    ];
+
+    const candidates = [];
+
+    for (const pattern of patterns) {
+        const matches = [...text.matchAll(pattern)];
+
+        for (const match of matches) {
+            const value = parseBtcAmount(match[1]);
+
+            if (value && value > 0) {
+                candidates.push(value);
+            }
+        }
+    }
+
+    if (!candidates.length) return null;
+
+    return Math.max(...candidates);
+}
+
+function normalizeTreasuryName(name) {
+    const aliases = {
+        'MicroStrategy': 'Strategy',
+        'Microstrategy': 'Strategy',
+        'MSTR': 'Strategy',
+        'MARA Holdings': 'MARA',
+        'Marathon Digital': 'MARA',
+        'Riot Platforms': 'Riot',
+        'CleanSpark Inc': 'CleanSpark',
+        'Hut 8 Corp': 'Hut 8',
+        'Block Inc': 'Block',
+        'Galaxy Digital Holdings': 'Galaxy Digital'
+    };
+
+    return aliases[name] || name;
+}
+
+function findNextCompanyIndex(text, currentIndex, companies) {
+    let nextIndex = -1;
+    const lower = text.toLowerCase();
+
+    for (const company of companies) {
+        const idx = lower.indexOf(company.toLowerCase(), currentIndex + 1);
+
+        if (idx !== -1 && (nextIndex === -1 || idx < nextIndex)) {
+            nextIndex = idx;
+        }
+    }
+
+    return nextIndex;
+}
+
 function parseBitcoinTreasuries(text) {
     const knownCompanies = [
         'Strategy',
@@ -273,19 +362,31 @@ function parseBitcoinTreasuries(text) {
         'Tesla',
         'Block',
         'Semler Scientific',
-        'Galaxy Digital'
+        'Galaxy Digital',
+        'Next Technology Holding',
+        'American Bitcoin',
+        'GameStop',
+        'Sequans',
+        'The Smarter Web Company'
     ];
 
     const rows = [];
+    const sectionStart = text.indexOf('Public Companies Ranked by Bitcoin Holdings');
+    const section = sectionStart >= 0 ? text.slice(sectionStart) : text;
 
-    for (const name of knownCompanies) {
-        const idx = text.toLowerCase().indexOf(name.toLowerCase());
+    for (const rawName of knownCompanies) {
+        const name = normalizeTreasuryName(rawName);
+        const idx = section.toLowerCase().indexOf(rawName.toLowerCase());
+
         if (idx === -1) continue;
 
-        const chunk = text.slice(idx, idx + 180);
+        const nextIndex = findNextCompanyIndex(section, idx, knownCompanies);
 
-        const btcMatch = chunk.match(/\b([\d,]{2,}(?:\.\d+)?)\b/);
-        const btc = btcMatch ? parseNumber(btcMatch[1]) : null;
+        const chunk = nextIndex === -1
+            ? section.slice(idx, idx + 1200)
+            : section.slice(idx, nextIndex);
+
+        const btc = extractBtcFromChunk(chunk);
 
         if (!btc || btc <= 0) continue;
 
@@ -295,40 +396,102 @@ function parseBitcoinTreasuries(text) {
         });
     }
 
-    const unique = [];
-    const seen = new Set();
+    const map = new Map();
 
     for (const row of rows) {
-        if (seen.has(row.name)) continue;
-        seen.add(row.name);
-        unique.push(row);
+        const key = row.name.toLowerCase();
+
+        if (!map.has(key) || row.btc > map.get(key).btc) {
+            map.set(key, row);
+        }
     }
 
-    return unique.sort((a, b) => b.btc - a.btc).slice(0, 12);
+    return [...map.values()]
+        .filter((row) => row.btc > 0)
+        .sort((a, b) => b.btc - a.btc)
+        .slice(0, 15);
 }
 
-async function fetchTreasuries() {
+async function fetchStrategyTreasury() {
     try {
-        const html = await fetch(SOURCES.bitcoinTreasuries, {
+        const html = await fetch('https://bitcointreasuries.net/public-companies/strategy', {
             headers: {
-                accept: 'text/html',
-                'user-agent': 'Mozilla/5.0 NexusAlphasBot/1.0'
+                accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'accept-language': 'en-US,en;q=0.9',
+                'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36'
             }
         }).then((r) => r.text());
 
         const text = stripHtml(html);
-        const companies = parseBitcoinTreasuries(text);
+        const btc = extractBtcFromChunk(text);
+
+        if (!btc || btc <= 0) return null;
+
+        return {
+            name: 'Strategy',
+            btc
+        };
+    } catch (error) {
+        console.warn('[Treasury] Strategy correction failed:', error.message);
+        return null;
+    }
+}
+
+function mergeTreasuryRows(rows, correctionRows = []) {
+    const map = new Map();
+
+    for (const row of rows || []) {
+        if (!row?.name || !row?.btc) continue;
+
+        const key = row.name.toLowerCase();
+
+        if (!map.has(key) || row.btc > map.get(key).btc) {
+            map.set(key, row);
+        }
+    }
+
+    for (const row of correctionRows || []) {
+        if (!row?.name || !row?.btc) continue;
+
+        const key = row.name.toLowerCase();
+        map.set(key, row);
+    }
+
+    return [...map.values()]
+        .filter((row) => Number.isFinite(Number(row.btc)) && Number(row.btc) > 0)
+        .sort((a, b) => b.btc - a.btc)
+        .slice(0, 15);
+}
+
+async function fetchTreasuries() {
+    try {
+        const [mainHtml, strategyRow] = await Promise.all([
+            fetch(SOURCES.bitcoinTreasuries, {
+                headers: {
+                    accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'accept-language': 'en-US,en;q=0.9',
+                    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36'
+                }
+            }).then((r) => r.text()),
+
+            fetchStrategyTreasury()
+        ]);
+
+        const text = stripHtml(mainHtml);
+        const parsedRows = parseBitcoinTreasuries(text);
+        const companies = mergeTreasuryRows(parsedRows, [strategyRow]);
 
         return {
             source: 'bitcointreasuries.net',
             companies,
-            totalBtc: companies.reduce((sum, item) => sum + item.btc, 0)
+            totalBtc: companies.reduce((sum, item) => sum + Number(item.btc || 0), 0)
         };
-    } catch {
+    } catch (error) {
         return {
             source: 'bitcointreasuries.net',
             companies: [],
-            totalBtc: 0
+            totalBtc: 0,
+            error: error.message || 'Treasury parse failed.'
         };
     }
 }
