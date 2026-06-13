@@ -252,7 +252,7 @@ export default async function handler(req, res) {
 
         const totalRwaTvl = rwaProtocols.reduce((sum, item) => sum + item.tvl, 0);
 
-        res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=900');
+       res.setHeader('Cache-Control', 'no-store, max-age=0');
 
         return res.status(200).json({
             source: 'farside_defillama_bitcointreasuries',
