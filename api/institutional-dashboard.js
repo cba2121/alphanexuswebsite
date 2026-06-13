@@ -1,8 +1,10 @@
 // /api/institutional-dashboard.js
 
 const SOURCES = {
-    btcEtf: 'https://farside.co.uk/bitcoin-etf-flow-all-data/',
-    ethEtf: 'https://farside.co.uk/ethereum-etf-flow-all-data/',
+    btcEtf: 'https://farside.co.uk/btc/',
+    ethEtf: 'https://farside.co.uk/eth/',
+    btcEtfFallback: 'https://farside.co.uk/bitcoin-etf-flow-all-data/',
+    ethEtfFallback: 'https://farside.co.uk/ethereum-etf-flow-all-data/',
     defillamaProtocols: 'https://api.llama.fi/protocols',
     bitcoinTreasuries: 'https://bitcointreasuries.net/'
 };
@@ -30,98 +32,187 @@ function stripHtml(html) {
 function parseNumber(value) {
     if (value === undefined || value === null) return null;
 
-    const raw = String(value).trim();
+    const raw = String(value)
+        .replace(/\u00A0/g, ' ')
+        .replace(/−/g, '-')
+        .trim();
 
-    if (!raw || raw === '-') return null;
+    if (!raw || raw === '-' || raw === '–' || raw === '—') return null;
 
-    const negative = raw.startsWith('(') && raw.endsWith(')');
+    const negative = raw.startsWith('(') || raw.startsWith('-');
+
     const clean = raw
-        .replace(/[(),$₿]/g, '')
+        .replace(/[()$₿,*]/g, '')
         .replace(/,/g, '')
+        .replace(/−/g, '-')
         .trim();
 
     const num = Number(clean);
 
     if (!Number.isFinite(num)) return null;
 
-    return negative ? -num : num;
+    return negative ? -Math.abs(num) : num;
 }
+function parseFarsideDate(dateText) {
+    const months = {
+        jan: 0,
+        feb: 1,
+        mar: 2,
+        apr: 3,
+        may: 4,
+        jun: 5,
+        jul: 6,
+        aug: 7,
+        sep: 8,
+        sept: 8,
+        oct: 9,
+        nov: 10,
+        dec: 11
+    };
 
+    const match = String(dateText || '').match(/(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
+
+    if (!match) return 0;
+
+    const day = Number(match[1]);
+    const month = months[match[2].toLowerCase()];
+    const year = Number(match[3]);
+
+    if (!Number.isFinite(day) || month === undefined || !Number.isFinite(year)) return 0;
+
+    return new Date(Date.UTC(year, month, day)).getTime();
+}
 function parseFarsideEtf(text, asset) {
-    const dateRegex = /\b\d{1,2}\s[A-Za-z]{3}\s\d{4}\b/g;
-    const matches = [...text.matchAll(dateRegex)];
+    const cleanText = stripHtml(text)
+        .replace(/\u00A0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
+    const monthPattern = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)';
+    const dateRegex = new RegExp(`\\b\\d{1,2}\\s+${monthPattern}\\s+\\d{4}\\b`, 'gi');
+
+    const matches = [...cleanText.matchAll(dateRegex)];
     const rows = [];
 
     for (let i = 0; i < matches.length; i++) {
         const start = matches[i].index;
-        const end = matches[i + 1]?.index || text.length;
+        const end = matches[i + 1]?.index || cleanText.length;
         const date = matches[i][0];
 
-        let segment = text.slice(start + date.length, end);
+        let segment = cleanText.slice(start + date.length, end);
 
-        // Çok önemli:
-        // Son tarih satırından sonra gelen Total / Average / Maximum / Minimum
-        // özet satırlarını günlük flow gibi okumayı engeller.
-        const stopWords = [' Total ', ' Average ', ' Maximum ', ' Minimum ', ' Source:'];
+        const stopIndex = segment.search(/\b(Total|Average|Maximum|Minimum|Source:|Note:)\b/i);
 
-        for (const word of stopWords) {
-            const idx = segment.indexOf(word);
-            if (idx !== -1) {
-                segment = segment.slice(0, idx);
-            }
+        if (stopIndex !== -1) {
+            segment = segment.slice(0, stopIndex);
         }
 
-        const values = segment.match(/\(?-?\d+(?:,\d{3})*(?:\.\d+)?\)?|-/g) || [];
+        const values = segment.match(/\(?-?\d[\d,]*(?:\.\d+)?\)?\*?/g) || [];
 
         const parsed = values
             .map(parseNumber)
-            .filter((v) => v !== null);
+            .filter((v) => Number.isFinite(v));
 
         if (!parsed.length) continue;
-
-        // Farside satırında son numeric değer günlük Total flow kolonudur.
-        const totalFlowUsdM = parsed[parsed.length - 1];
 
         rows.push({
             asset,
             date,
-            totalFlowUsdM,
+            totalFlowUsdM: parsed[parsed.length - 1],
             rawValues: parsed
         });
     }
 
-    const cleanRows = rows.filter((row) => Number.isFinite(row.totalFlowUsdM));
+const cleanRows = rows
+    .filter((row) => Number.isFinite(row.totalFlowUsdM))
+    .map((row) => ({
+        ...row,
+        timestamp: parseFarsideDate(row.date)
+    }))
+    .filter((row) => row.timestamp > 0)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+const last7 = cleanRows.slice(-7);
+const last30 = cleanRows.slice(-30);
+
+return {
+    asset,
+    latest: cleanRows[cleanRows.length - 1] || null,
+    last7,
+    last30,
+    totalLast7: last7.reduce((sum, row) => sum + row.totalFlowUsdM, 0),
+    totalLast30: last30.reduce((sum, row) => sum + row.totalFlowUsdM, 0),
+    rowCount: cleanRows.length
+};
+}
+
+async function fetchFarsideHtml(url) {
+    const response = await fetch(url, {
+        headers: {
+            accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'accept-language': 'en-US,en;q=0.9',
+            'cache-control': 'no-cache',
+            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36'
+        }
+    });
+
+    const html = await response.text();
+
+    if (!response.ok) {
+        throw new Error(`Farside fetch failed: ${response.status}`);
+    }
+
+    return html;
+}
+
+async function fetchAndParseEtf(asset, urls) {
+    const errors = [];
+
+    for (const url of urls) {
+        try {
+            const html = await fetchFarsideHtml(url);
+            const parsed = parseFarsideEtf(html, asset);
+
+            if (parsed.last7.length > 0 && parsed.latest) {
+                return {
+                    ...parsed,
+                    sourceUrl: url
+                };
+            }
+
+            errors.push(`${url}: no ETF rows parsed`);
+        } catch (error) {
+            errors.push(`${url}: ${error.message}`);
+        }
+    }
 
     return {
         asset,
-        latest: cleanRows[cleanRows.length - 1] || null,
-        last7: cleanRows.slice(-7),
-        last30: cleanRows.slice(-30),
-        totalLast7: cleanRows.slice(-7).reduce((sum, row) => sum + row.totalFlowUsdM, 0),
-        totalLast30: cleanRows.slice(-30).reduce((sum, row) => sum + row.totalFlowUsdM, 0)
+        latest: null,
+        last7: [],
+        last30: [],
+        totalLast7: 0,
+        totalLast30: 0,
+        rowCount: 0,
+        error: errors.join(' | ')
     };
 }
 
 async function fetchEtfFlows() {
-    const [btcHtml, ethHtml] = await Promise.all([
-        fetch(SOURCES.btcEtf, {
-            headers: {
-                accept: 'text/html',
-                'user-agent': 'Mozilla/5.0 NexusAlphasBot/1.0'
-            }
-        }).then((r) => r.text()),
-        fetch(SOURCES.ethEtf, {
-            headers: {
-                accept: 'text/html',
-                'user-agent': 'Mozilla/5.0 NexusAlphasBot/1.0'
-            }
-        }).then((r) => r.text())
+    const [btc, eth] = await Promise.all([
+        fetchAndParseEtf('BTC', [
+            SOURCES.btcEtf,
+            SOURCES.btcEtfFallback
+        ]),
+        fetchAndParseEtf('ETH', [
+            SOURCES.ethEtf,
+            SOURCES.ethEtfFallback
+        ])
     ]);
 
     return {
-        btc: parseFarsideEtf(stripHtml(btcHtml), 'BTC'),
-        eth: parseFarsideEtf(stripHtml(ethHtml), 'ETH')
+        btc,
+        eth
     };
 }
 
