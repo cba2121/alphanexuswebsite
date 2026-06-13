@@ -315,83 +315,107 @@ function extractBtcFromChunk(chunk) {
 }
 
 function normalizeTreasuryName(name) {
-    const aliases = {
-        'MicroStrategy': 'Strategy',
-        'Microstrategy': 'Strategy',
-        'MSTR': 'Strategy',
-        'MARA Holdings': 'MARA',
-        'Marathon Digital': 'MARA',
-        'Riot Platforms': 'Riot',
-        'CleanSpark Inc': 'CleanSpark',
-        'Hut 8 Corp': 'Hut 8',
-        'Block Inc': 'Block',
-        'Galaxy Digital Holdings': 'Galaxy Digital'
-    };
+    const clean = String(name || '')
+        .replace(/\s+/g, ' ')
+        .replace(/\s+,/g, ',')
+        .trim();
 
-    return aliases[name] || name;
-}
+    const lower = clean.toLowerCase();
 
-function findNextCompanyIndex(text, currentIndex, companies) {
-    let nextIndex = -1;
-    const lower = text.toLowerCase();
+    if (lower.includes('strategy') || lower.includes('microstrategy')) return 'Strategy';
+    if (lower.includes('twenty one capital')) return 'Twenty One Capital';
+    if (lower.includes('metaplanet')) return 'Metaplanet';
+    if (lower.includes('mara')) return 'MARA';
+    if (lower.includes('bitcoin standard treasury')) return 'Bitcoin Standard Treasury Company';
+    if (lower.includes('bullish')) return 'Bullish';
+    if (lower.includes('strive')) return 'Strive';
+    if (lower.includes('spacex')) return 'SpaceX';
+    if (lower.includes('coinbase')) return 'Coinbase';
+    if (lower.includes('riot')) return 'Riot';
+    if (lower.includes('cleanspark')) return 'CleanSpark';
+    if (lower.includes('tesla')) return 'Tesla';
+    if (lower.includes('hut 8')) return 'Hut 8';
+    if (lower.includes('trump media')) return 'Trump Media';
+    if (lower.includes('block,')) return 'Block';
+    if (lower === 'block inc' || lower === 'block, inc.') return 'Block';
+    if (lower.includes('american bitcoin')) return 'American Bitcoin';
+    if (lower.includes('galaxy digital')) return 'Galaxy Digital';
+    if (lower.includes('next technology')) return 'Next Technology Holding';
+    if (lower.includes('procap')) return 'ProCap Financial';
+    if (lower.includes('gemini')) return 'Gemini';
+    if (lower.includes('nakamoto')) return 'Nakamoto';
 
-    for (const company of companies) {
-        const idx = lower.indexOf(company.toLowerCase(), currentIndex + 1);
-
-        if (idx !== -1 && (nextIndex === -1 || idx < nextIndex)) {
-            nextIndex = idx;
-        }
-    }
-
-    return nextIndex;
+    return clean
+        .replace(/\s+Inc\.?$/i, '')
+        .replace(/\s+Corp\.?$/i, '')
+        .replace(/\s+Corporation$/i, '')
+        .replace(/\s+Ltd\.?$/i, '')
+        .replace(/\s+PLC$/i, '')
+        .trim();
 }
 
 function parseBitcoinTreasuries(text) {
-    const knownCompanies = [
-        'Strategy',
-        'Twenty One Capital',
-        'Metaplanet',
-        'MARA',
-        'Bitcoin Standard Treasury Company',
-        'Bullish',
-        'Strive',
-        'Coinbase',
-        'CleanSpark',
-        'Riot',
-        'Hut 8',
-        'Tesla',
-        'Block',
-        'Semler Scientific',
-        'Galaxy Digital',
-        'Next Technology Holding',
-        'American Bitcoin',
-        'GameStop',
-        'Sequans',
-        'The Smarter Web Company'
-    ];
+    const rawText = String(text || '')
+        .replace(/\u00A0/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const sectionStart = rawText.search(/Top\s+100\s+Public\s+Bitcoin\s+Treasury\s+Companies/i);
+
+    let section = sectionStart >= 0
+        ? rawText.slice(sectionStart)
+        : rawText;
+
+    const headerStart = section.search(/\bRank\b[\s\S]*?\bTicker\b[\s\S]*?\bBitcoin\b/i);
+
+    if (headerStart >= 0) {
+        section = section.slice(headerStart);
+    }
+
+    const stopIndex = section.search(/\bPrivate Companies\b|\bGovernment Entities\b|\bETFs and Exchanges\b|\bDeFi and Other\b/i);
+
+    if (stopIndex > 0) {
+        section = section.slice(0, stopIndex);
+    }
 
     const rows = [];
-    const sectionStart = text.indexOf('Public Companies Ranked by Bitcoin Holdings');
-    const section = sectionStart >= 0 ? text.slice(sectionStart) : text;
 
-    for (const rawName of knownCompanies) {
-        const name = normalizeTreasuryName(rawName);
-        const idx = section.toLowerCase().indexOf(rawName.toLowerCase());
+    /*
+      BitcoinTreasuries ana tablo formatı:
+      1 Strategy MSTR 845,256 [0.88]
+      2 Twenty One Capital XXI 43,514 [1.34]
+      3 Metaplanet Inc. MPJPY 40,177 [0.84]
+    */
+    const rowRegex = /(?:^|\s)(\d{1,3})\s+(.+?)\s+([A-Z0-9.]{2,12})\s+(\d{1,3}(?:,\d{3})+|\d{3,})(?:\s+\[\d+(?:\.\d+)?\])?/g;
 
-        if (idx === -1) continue;
+    for (const match of section.matchAll(rowRegex)) {
+        const rank = Number(match[1]);
+        const rawName = match[2];
+        const ticker = match[3];
+        const btc = parseBtcAmount(match[4]);
 
-        const nextIndex = findNextCompanyIndex(section, idx, knownCompanies);
-
-        const chunk = nextIndex === -1
-            ? section.slice(idx, idx + 1200)
-            : section.slice(idx, nextIndex);
-
-        const btc = extractBtcFromChunk(chunk);
-
+        if (!Number.isFinite(rank) || rank <= 0 || rank > 120) continue;
         if (!btc || btc <= 0) continue;
 
+        let name = String(rawName || '')
+            .replace(/Image:\s*BitcoinTreasuries logo/gi, '')
+            .replace(/Country flag/gi, '')
+            .replace(/\bRank\b/gi, '')
+            .replace(/\bTicker\b/gi, '')
+            .replace(/\bBitcoin\b/gi, '')
+            .replace(/\bmNAV\b/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        if (!name) continue;
+        if (name.length > 90) continue;
+
+        const normalizedName = normalizeTreasuryName(name);
+
         rows.push({
-            name,
+            rank,
+            name: normalizedName,
+            ticker,
             btc
         });
     }
@@ -407,9 +431,13 @@ function parseBitcoinTreasuries(text) {
     }
 
     return [...map.values()]
-        .filter((row) => row.btc > 0)
+        .filter((row) => Number.isFinite(Number(row.btc)) && Number(row.btc) > 0)
         .sort((a, b) => b.btc - a.btc)
-        .slice(0, 15);
+        .slice(0, 15)
+        .map((row) => ({
+            name: row.name,
+            btc: row.btc
+        }));
 }
 
 async function fetchStrategyTreasury() {
