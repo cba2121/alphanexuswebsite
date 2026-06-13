@@ -8116,7 +8116,9 @@ class InstitutionalDashboard {
         this.setStatus('Loading ETF, RWA and treasury data...');
 
         try {
-            const response = await fetch('/api/institutional-dashboard');
+            const response = await fetch(`/api/institutional-dashboard?t=${Date.now()}`, {
+    cache: 'no-store'
+});
             const payload = await response.json().catch(() => null);
 
             if (!response.ok) {
