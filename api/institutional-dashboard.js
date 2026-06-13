@@ -317,7 +317,6 @@ function extractBtcFromChunk(chunk) {
 function normalizeTreasuryName(name) {
     const clean = String(name || '')
         .replace(/\s+/g, ' ')
-        .replace(/\s+,/g, ',')
         .trim();
 
     const lower = clean.toLowerCase();
@@ -336,22 +335,12 @@ function normalizeTreasuryName(name) {
     if (lower.includes('tesla')) return 'Tesla';
     if (lower.includes('hut 8')) return 'Hut 8';
     if (lower.includes('trump media')) return 'Trump Media';
-    if (lower.includes('block,')) return 'Block';
-    if (lower === 'block inc' || lower === 'block, inc.') return 'Block';
-    if (lower.includes('american bitcoin')) return 'American Bitcoin';
+    if (lower.includes('block')) return 'Block';
     if (lower.includes('galaxy digital')) return 'Galaxy Digital';
+    if (lower.includes('american bitcoin')) return 'American Bitcoin';
     if (lower.includes('next technology')) return 'Next Technology Holding';
-    if (lower.includes('procap')) return 'ProCap Financial';
-    if (lower.includes('gemini')) return 'Gemini';
-    if (lower.includes('nakamoto')) return 'Nakamoto';
 
-    return clean
-        .replace(/\s+Inc\.?$/i, '')
-        .replace(/\s+Corp\.?$/i, '')
-        .replace(/\s+Corporation$/i, '')
-        .replace(/\s+Ltd\.?$/i, '')
-        .replace(/\s+PLC$/i, '')
-        .trim();
+    return clean;
 }
 
 function parseBitcoinTreasuries(text) {
@@ -360,62 +349,100 @@ function parseBitcoinTreasuries(text) {
         .replace(/\s+/g, ' ')
         .trim();
 
-    const sectionStart = rawText.search(/Top\s+100\s+Public\s+Bitcoin\s+Treasury\s+Companies/i);
+    const sectionStart = rawText.search(/Public Companies Ranked by Bitcoin Holdings|Top 100 Public Bitcoin Treasury Companies/i);
 
     let section = sectionStart >= 0
         ? rawText.slice(sectionStart)
         : rawText;
 
-    const headerStart = section.search(/\bRank\b[\s\S]*?\bTicker\b[\s\S]*?\bBitcoin\b/i);
-
-    if (headerStart >= 0) {
-        section = section.slice(headerStart);
-    }
-
-    const stopIndex = section.search(/\bPrivate Companies\b|\bGovernment Entities\b|\bETFs and Exchanges\b|\bDeFi and Other\b/i);
+    const stopIndex = section.search(/Private Companies|Government Entities|ETFs and Exchanges|DeFi and Other|News/i);
 
     if (stopIndex > 0) {
         section = section.slice(0, stopIndex);
     }
 
+    const companies = [
+        { name: 'Strategy', ticker: 'MSTR', minBtc: 100000 },
+        { name: 'Twenty One Capital', ticker: 'XXI', minBtc: 1000 },
+        { name: 'Metaplanet', ticker: 'MPJPY', minBtc: 1000 },
+        { name: 'MARA', ticker: 'MARA', minBtc: 1000 },
+        { name: 'Bitcoin Standard Treasury Company', ticker: 'BSTR', minBtc: 1000 },
+        { name: 'Bullish', ticker: 'BLSH', minBtc: 1000 },
+        { name: 'Strive', ticker: 'ASST', minBtc: 1000 },
+        { name: 'SpaceX', ticker: 'SPACEX', minBtc: 1000 },
+        { name: 'Coinbase', ticker: 'COIN', minBtc: 1000 },
+        { name: 'Riot', ticker: 'RIOT', minBtc: 1000 },
+        { name: 'CleanSpark', ticker: 'CLSK', minBtc: 1000 },
+        { name: 'Tesla', ticker: 'TSLA', minBtc: 1000 },
+        { name: 'Hut 8', ticker: 'HUT', minBtc: 1000 },
+        { name: 'Trump Media', ticker: 'DJT', minBtc: 1000 },
+        { name: 'Block', ticker: 'XYZ', minBtc: 1000 },
+        { name: 'American Bitcoin', ticker: 'ABTC', minBtc: 1000 },
+        { name: 'Galaxy Digital', ticker: 'GLXY', minBtc: 1000 },
+        { name: 'Next Technology Holding', ticker: 'NXTT', minBtc: 1000 }
+    ];
+
     const rows = [];
 
-    /*
-      BitcoinTreasuries ana tablo formatı:
-      1 Strategy MSTR 845,256 [0.88]
-      2 Twenty One Capital XXI 43,514 [1.34]
-      3 Metaplanet Inc. MPJPY 40,177 [0.84]
-    */
-    const rowRegex = /(?:^|\s)(\d{1,3})\s+(.+?)\s+([A-Z0-9.]{2,12})\s+(\d{1,3}(?:,\d{3})+|\d{3,})(?:\s+\[\d+(?:\.\d+)?\])?/g;
+    for (const company of companies) {
+        const escapedName = company.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escapedTicker = company.ticker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    for (const match of section.matchAll(rowRegex)) {
-        const rank = Number(match[1]);
-        const rawName = match[2];
-        const ticker = match[3];
-        const btc = parseBtcAmount(match[4]);
+        const nameIndex = section.toLowerCase().indexOf(company.name.toLowerCase());
+        const tickerIndex = section.toLowerCase().indexOf(company.ticker.toLowerCase(), Math.max(0, nameIndex));
 
-        if (!Number.isFinite(rank) || rank <= 0 || rank > 120) continue;
-        if (!btc || btc <= 0) continue;
+        if (nameIndex === -1 && tickerIndex === -1) continue;
 
-        let name = String(rawName || '')
-            .replace(/Image:\s*BitcoinTreasuries logo/gi, '')
-            .replace(/Country flag/gi, '')
-            .replace(/\bRank\b/gi, '')
-            .replace(/\bTicker\b/gi, '')
-            .replace(/\bBitcoin\b/gi, '')
-            .replace(/\bmNAV\b/gi, '')
-            .replace(/\s+/g, ' ')
-            .trim();
+        const start = nameIndex !== -1 ? nameIndex : tickerIndex;
+        const chunk = section.slice(start, start + 500);
 
-        if (!name) continue;
-        if (name.length > 90) continue;
+        const exactRegex = new RegExp(
+            `${escapedName}[\\s\\S]{0,160}?\\b${escapedTicker}\\b[\\s\\S]{0,80}?(\\d{1,3}(?:,\\d{3})+|\\d{4,})`,
+            'i'
+        );
 
-        const normalizedName = normalizeTreasuryName(name);
+        let btc = null;
+        const exactMatch = chunk.match(exactRegex);
+
+        if (exactMatch?.[1]) {
+            btc = parseBtcAmount(exactMatch[1]);
+        }
+
+        if (!btc) {
+            const tickerRegex = new RegExp(
+                `\\b${escapedTicker}\\b[\\s\\S]{0,80}?(\\d{1,3}(?:,\\d{3})+|\\d{4,})`,
+                'i'
+            );
+
+            const tickerMatch = chunk.match(tickerRegex);
+
+            if (tickerMatch?.[1]) {
+                btc = parseBtcAmount(tickerMatch[1]);
+            }
+        }
+
+        // Son güvenlik: chunk içindeki tüm büyük sayıları tara,
+        // yıl gibi değerleri ele, en büyük mantıklı BTC değerini seç.
+        const allNumbers = [...chunk.matchAll(/\b(\d{1,3}(?:,\d{3})+|\d{4,})\b/g)]
+            .map((match) => parseBtcAmount(match[1]))
+            .filter((num) => {
+                if (!Number.isFinite(num)) return false;
+
+                // 2024 / 2025 / 2026 gibi yılları ele.
+                if (num >= 1900 && num <= 2100) return false;
+
+                return num >= company.minBtc;
+            });
+
+        if ((!btc || btc < company.minBtc || (btc >= 1900 && btc <= 2100)) && allNumbers.length) {
+            btc = Math.max(...allNumbers);
+        }
+
+        if (!btc || btc < company.minBtc) continue;
+        if (btc >= 1900 && btc <= 2100) continue;
 
         rows.push({
-            rank,
-            name: normalizedName,
-            ticker,
+            name: normalizeTreasuryName(company.name),
             btc
         });
     }
@@ -433,16 +460,12 @@ function parseBitcoinTreasuries(text) {
     return [...map.values()]
         .filter((row) => Number.isFinite(Number(row.btc)) && Number(row.btc) > 0)
         .sort((a, b) => b.btc - a.btc)
-        .slice(0, 15)
-        .map((row) => ({
-            name: row.name,
-            btc: row.btc
-        }));
+        .slice(0, 15);
 }
 
-async function fetchStrategyTreasury() {
+async function fetchTreasuries() {
     try {
-        const html = await fetch('https://bitcointreasuries.net/public-companies/strategy', {
+        const html = await fetch(SOURCES.bitcoinTreasuries, {
             headers: {
                 accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'accept-language': 'en-US,en;q=0.9',
@@ -451,63 +474,7 @@ async function fetchStrategyTreasury() {
         }).then((r) => r.text());
 
         const text = stripHtml(html);
-        const btc = extractBtcFromChunk(text);
-
-        if (!btc || btc <= 0) return null;
-
-        return {
-            name: 'Strategy',
-            btc
-        };
-    } catch (error) {
-        console.warn('[Treasury] Strategy correction failed:', error.message);
-        return null;
-    }
-}
-
-function mergeTreasuryRows(rows, correctionRows = []) {
-    const map = new Map();
-
-    for (const row of rows || []) {
-        if (!row?.name || !row?.btc) continue;
-
-        const key = row.name.toLowerCase();
-
-        if (!map.has(key) || row.btc > map.get(key).btc) {
-            map.set(key, row);
-        }
-    }
-
-    for (const row of correctionRows || []) {
-        if (!row?.name || !row?.btc) continue;
-
-        const key = row.name.toLowerCase();
-        map.set(key, row);
-    }
-
-    return [...map.values()]
-        .filter((row) => Number.isFinite(Number(row.btc)) && Number(row.btc) > 0)
-        .sort((a, b) => b.btc - a.btc)
-        .slice(0, 15);
-}
-
-async function fetchTreasuries() {
-    try {
-        const [mainHtml, strategyRow] = await Promise.all([
-            fetch(SOURCES.bitcoinTreasuries, {
-                headers: {
-                    accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                    'accept-language': 'en-US,en;q=0.9',
-                    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36'
-                }
-            }).then((r) => r.text()),
-
-            fetchStrategyTreasury()
-        ]);
-
-        const text = stripHtml(mainHtml);
-        const parsedRows = parseBitcoinTreasuries(text);
-        const companies = mergeTreasuryRows(parsedRows, [strategyRow]);
+        const companies = parseBitcoinTreasuries(text);
 
         return {
             source: 'bitcointreasuries.net',
