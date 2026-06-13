@@ -2851,6 +2851,12 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================
 class CryptoNewsFeed {
     constructor() {
+        // ════════════════════════════════════════════════════
+        // CryptoCompare ücretsiz API key buraya:
+        // Key al: https://www.cryptocompare.com/cryptopian/api-keys
+        // ════════════════════════════════════════════════════
+        this.apiKey = 'd25d849916ae628ee528f037a0701d16acf134f4cc0990b0030c4163ffbc58f9'; // CryptoCompare free key
+
         this.allNews = [];
         this.activeCat = 'all';
         this.refreshInterval = null;
@@ -2875,38 +2881,35 @@ class CryptoNewsFeed {
         document.getElementById('news-refresh-btn')?.addEventListener('click', () => this.loadNews());
     }
 
-async loadNews() {
-    try {
-        const r = await fetch('/api/cryptocompare-news?lang=EN');
-        const data = await r.json().catch(() => null);
-
-        if (!r.ok) {
-            console.error('[News] API error:', data?.error || r.status);
-            this.showError();
+    async loadNews() {
+        // Key yoksa nazik kurulum mesajı göster
+        if (!this.apiKey) {
+            this.showSetupMessage();
             return;
         }
 
-        let newsArray = null;
+        try {
+            const url = `https://min-api.cryptocompare.com/data/v2/news/?lang=EN&api_key=${this.apiKey}`;
+            const r = await fetch(url);
+            const data = await r.json();
 
-        if (Array.isArray(data?.Data)) {
-            newsArray = data.Data;
-        } else if (Array.isArray(data)) {
-            newsArray = data;
-        }
+            let newsArray = null;
+            if (Array.isArray(data.Data)) newsArray = data.Data;
+            else if (Array.isArray(data)) newsArray = data;
 
-        if (!newsArray || newsArray.length === 0) {
-            console.error('[News] No data. Message:', data?.Message || data?.error);
+            if (!newsArray || newsArray.length === 0) {
+                console.error('[News] No data. Message:', data.Message);
+                this.showError();
+                return;
+            }
+
+            this.allNews = newsArray;
+            this.render();
+        } catch (e) {
+            console.error('CryptoNewsFeed error:', e);
             this.showError();
-            return;
         }
-
-        this.allNews = newsArray;
-        this.render();
-    } catch (e) {
-        console.error('CryptoNewsFeed error:', e);
-        this.showError();
     }
-}
 
     showSetupMessage() {
         const grid = document.getElementById('news-grid');
