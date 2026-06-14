@@ -2,51 +2,21 @@
 
 const SOURCE_URL = 'https://defillama.com/cexs';
 
-const KNOWN_EXCHANGES = [
-    'Binance',
-    'OKX',
-    'Bybit',
-    'Robinhood',
-    'Bitfinex',
-    'Gemini',
-    'Bitget',
-    'HTX',
-    'Deribit',
-    'MEXC',
-    'Gate',
-    'KuCoin',
-    'Crypto.com',
-    'HashKey Exchange',
-    'Bitstamp',
-    'Bitkub',
-    'Poloniex',
-    'Bitmex',
-    'SwissBorg',
-    'OSL HK',
-    'BingX',
-    'Korbit',
-    'Indodax',
-    'Bitvavo',
-    'Luno',
-    'CoinW',
-    'Kraken',
-    'Coinbase',
-    'Upbit',
-    'Bithumb'
-];
-
-function decodeHtml(value) {
-    return String(value || '')
+function decodeHtml(value = '') {
+    return String(value)
         .replace(/&amp;/g, '&')
         .replace(/&nbsp;/g, ' ')
         .replace(/&#x27;/g, "'")
+        .replace(/&#39;/g, "'")
         .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'");
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .trim();
 }
 
-function stripHtml(html) {
+function stripHtml(html = '') {
     return decodeHtml(
-        String(html || '')
+        String(html)
             .replace(/<script[\s\S]*?<\/script>/gi, ' ')
             .replace(/<style[\s\S]*?<\/style>/gi, ' ')
             .replace(/<[^>]+>/g, ' ')
@@ -55,91 +25,133 @@ function stripHtml(html) {
     );
 }
 
-function parseMoney(raw) {
-    if (!raw || typeof raw !== 'string') return null;
+function parseMoney(value) {
+    if (value === undefined || value === null) return 0;
 
-    const text = raw.trim().toLowerCase();
-    const negative = text.startsWith('-');
-
-    const clean = text
-        .replace(/-/g, '')
-        .replace(/\$/g, '')
+    let raw = String(value)
+        .replace(/\u00A0/g, ' ')
         .replace(/,/g, '')
-        .trim();
+        .replace(/\$/g, '')
+        .trim()
+        .toLowerCase();
 
-    const match = clean.match(/^([\d.]+)([kmbt])?$/i);
-    if (!match) return null;
+    if (!raw || raw === '-') return 0;
 
-    const value = Number(match[1]);
-    const suffix = match[2];
+    const negative = raw.startsWith('-');
+    raw = raw.replace(/-/g, '').trim();
 
-    if (!Number.isFinite(value)) return null;
+    let multiplier = 1;
 
-    const multiplier = {
-        k: 1e3,
-        m: 1e6,
-        b: 1e9,
-        t: 1e12
-    }[suffix] || 1;
-
-    return (negative ? -1 : 1) * value * multiplier;
-}
-
-function parseLeverage(rowText) {
-    const match = String(rowText || '').match(/(\d+(?:\.\d+)?)x\b/i);
-    return match ? Number(match[1]) : null;
-}
-
-function findNextExchangeIndex(text, currentIndex) {
-    let nextIndex = -1;
-
-    for (const name of KNOWN_EXCHANGES) {
-        const idx = text.indexOf(name, currentIndex + 1);
-
-        if (idx !== -1 && (nextIndex === -1 || idx < nextIndex)) {
-            nextIndex = idx;
-        }
+    if (raw.endsWith('t')) {
+        multiplier = 1e12;
+        raw = raw.slice(0, -1);
+    } else if (raw.endsWith('b')) {
+        multiplier = 1e9;
+        raw = raw.slice(0, -1);
+    } else if (raw.endsWith('m')) {
+        multiplier = 1e6;
+        raw = raw.slice(0, -1);
+    } else if (raw.endsWith('k')) {
+        multiplier = 1e3;
+        raw = raw.slice(0, -1);
     }
 
-    return nextIndex;
+    const num = Number(raw);
+
+    if (!Number.isFinite(num)) return 0;
+
+    return negative ? -(num * multiplier) : num * multiplier;
+}
+
+function getSection(text) {
+    const start = text.search(/CEX Transparency/i);
+
+    let section = start >= 0 ? text.slice(start) : text;
+
+    const stop = section.search(/FAQ|How do I subscribe|Data Definitions|About Us|Terms of Service/i);
+
+    if (stop > 0) {
+        section = section.slice(0, stop);
+    }
+
+    return section;
 }
 
 function parseCexRows(text) {
-    const startMarker = 'Last audit date';
-    const start = text.indexOf(startMarker);
+    const section = getSection(text);
 
-    if (start === -1) {
-        throw new Error('Could not locate CEX Transparency table in DeFiLlama page.');
-    }
+    const exchangeNames = [
+        'Binance',
+        'OKX',
+        'Bybit',
+        'Robinhood',
+        'Bitfinex',
+        'Gemini',
+        'MEXC',
+        'Bitget',
+        'Deribit',
+        'HTX',
+        'Gate',
+        'KuCoin',
+        'Crypto.com',
+        'HashKey Exchange',
+        'Poloniex',
+        'Bitkub',
+        'Bitmex',
+        'Bitstamp',
+        'SwissBorg',
+        'OSL HK',
+        'BingX',
+        'Indodax',
+        'Korbit'
+    ];
 
-    const tableText = text.slice(start + startMarker.length);
     const rows = [];
 
-    for (const name of KNOWN_EXCHANGES) {
-        const rowStart = tableText.indexOf(name);
-        if (rowStart === -1) continue;
+    for (let i = 0; i < exchangeNames.length; i++) {
+        const name = exchangeNames[i];
 
-        const nextIndex = findNextExchangeIndex(tableText, rowStart);
+        const start = section.toLowerCase().indexOf(name.toLowerCase());
+        if (start === -1) continue;
 
-        const rowText = nextIndex === -1
-            ? tableText.slice(rowStart)
-            : tableText.slice(rowStart, nextIndex);
+        let end = section.length;
 
-        const moneyValues = rowText.match(/-?\$[\d,.]+(?:[kmbt])?/gi) || [];
+        for (let j = 0; j < exchangeNames.length; j++) {
+            if (i === j) continue;
 
-        // Beklenen sıra:
-        // Assets, Clean Assets, 24h Inflows, 7d Inflows, 1m Inflows,
-        // Spot Volume, 24h Open Interest
-        if (moneyValues.length < 3) continue;
+            const nextName = exchangeNames[j];
+            const nextIndex = section.toLowerCase().indexOf(nextName.toLowerCase(), start + name.length);
 
-        const assets = parseMoney(moneyValues[0]);
-        const cleanAssets = parseMoney(moneyValues[1]);
-        const inflow24h = parseMoney(moneyValues[2]);
-        const inflow7d = parseMoney(moneyValues[3]);
-        const inflow1m = parseMoney(moneyValues[4]);
-        const spotVolume = parseMoney(moneyValues[5]);
-        const openInterest24h = parseMoney(moneyValues[6]);
-        const avgLeverage = parseLeverage(rowText);
+            if (nextIndex !== -1 && nextIndex > start && nextIndex < end) {
+                end = nextIndex;
+            }
+        }
+
+        const chunk = section.slice(start + name.length, end);
+
+        const moneyMatches = [...chunk.matchAll(/-?\$?\d[\d,.]*(?:k|m|b|t)?/gi)]
+            .map((m) => m[0])
+            .filter((value) => {
+                const clean = value.replace(/\$/g, '').replace(/-/g, '').toLowerCase();
+
+                // 0.19x gibi leverage değerlerini money olarak alma.
+                if (/^\d+(\.\d+)?x$/i.test(clean)) return false;
+
+                return true;
+            });
+
+        if (!moneyMatches.length) continue;
+
+        const leverageMatch = chunk.match(/(\d+(?:\.\d+)?)x/i);
+
+        const assets = parseMoney(moneyMatches[0]);
+        const cleanAssets = parseMoney(moneyMatches[1]);
+        const inflow24h = parseMoney(moneyMatches[2]);
+        const inflow7d = parseMoney(moneyMatches[3]);
+        const inflow1m = parseMoney(moneyMatches[4]);
+        const spotVolume = parseMoney(moneyMatches[5]);
+        const openInterest24h = parseMoney(moneyMatches[6]);
+        const avgLeverage = leverageMatch ? Number(leverageMatch[1]) : 0;
 
         if (!assets || assets <= 0) continue;
 
@@ -152,65 +164,76 @@ function parseCexRows(text) {
             inflow1m,
             spotVolume,
             openInterest24h,
-            avgLeverage,
-            raw: rowText.trim()
+            avgLeverage
         });
     }
 
-    const unique = [];
-    const seen = new Set();
+    return rows
+        .filter((row) => row.assets > 0)
+        .sort((a, b) => b.assets - a.assets);
+}
 
-    for (const row of rows) {
-        const key = row.name.toLowerCase();
-        if (seen.has(key)) continue;
+async function fetchDefiLlamaCexPage() {
+    const response = await fetch(SOURCE_URL, {
+        headers: {
+            accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'accept-language': 'en-US,en;q=0.9,tr;q=0.8',
+            'cache-control': 'no-cache',
+            pragma: 'no-cache',
+            referer: 'https://defillama.com/',
+            origin: 'https://defillama.com',
+            'sec-fetch-site': 'same-origin',
+            'sec-fetch-mode': 'navigate',
+            'sec-fetch-dest': 'document',
+            'upgrade-insecure-requests': '1',
+            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
+        }
+    });
 
-        seen.add(key);
-        unique.push(row);
+    const html = await response.text();
+
+    if (!response.ok) {
+        throw new Error(`DeFiLlama CEX page error: ${response.status}`);
     }
 
-    return unique.sort((a, b) => b.assets - a.assets);
+    return html;
 }
 
 export default async function handler(req, res) {
     try {
-        const response = await fetch(SOURCE_URL, {
-            headers: {
-                accept: 'text/html,application/xhtml+xml',
-                'user-agent': 'Mozilla/5.0 NexusAlphasBot/1.0'
-            }
-        });
-
-        const html = await response.text();
-
-        if (!response.ok) {
-            return res.status(response.status).json({
-                error: `DeFiLlama CEX page error: ${response.status}`
-            });
-        }
-
+        const html = await fetchDefiLlamaCexPage();
         const text = stripHtml(html);
         const cexs = parseCexRows(text);
 
         if (!cexs.length) {
-            return res.status(500).json({
-                error: 'No CEX rows parsed from DeFiLlama Transparency page.'
+            return res.status(502).json({
+                error: 'No CEX rows parsed from DeFiLlama page.',
+                source: SOURCE_URL,
+                cexs: []
             });
         }
 
-        res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=900');
+        const totalAssets = cexs.reduce((sum, item) => sum + Number(item.assets || 0), 0);
+        const totalCleanAssets = cexs.reduce((sum, item) => sum + Number(item.cleanAssets || 0), 0);
+        const totalInflow24h = cexs.reduce((sum, item) => sum + Number(item.inflow24h || 0), 0);
+
+        res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1800');
 
         return res.status(200).json({
-            source: 'defillama-cex-transparency',
+            source: 'defillama_cex_transparency',
             sourceUrl: SOURCE_URL,
-            dataType: 'real_defillama_cex_transparency',
             estimated: false,
             updatedAt: new Date().toISOString(),
-            count: cexs.length,
+            totalAssets,
+            totalCleanAssets,
+            totalInflow24h,
             cexs
         });
     } catch (error) {
-        return res.status(500).json({
-            error: error.message || 'CEX Transparency proxy error.'
+        return res.status(403).json({
+            error: error.message || 'DeFiLlama CEX transparency proxy error.',
+            source: SOURCE_URL,
+            cexs: []
         });
     }
 }
