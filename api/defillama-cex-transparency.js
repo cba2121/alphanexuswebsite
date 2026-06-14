@@ -1,6 +1,8 @@
 // /api/defillama-cex-transparency.js
 
-const SOURCE_URL = 'https://defillama.com/cexs';
+const DIRECT_URL = 'https://defillama.com/cexs';
+const JINA_URL = 'https://r.jina.ai/https://defillama.com/cexs';
+const JINA_PREVIEW_URL = 'https://r.jina.ai/https://preview.dl.llama.fi/cexs';
 
 function decodeHtml(value = '') {
     return String(value)
@@ -38,6 +40,7 @@ function parseMoney(value) {
     if (!raw || raw === '-') return 0;
 
     const negative = raw.startsWith('-');
+
     raw = raw.replace(/-/g, '').trim();
 
     let multiplier = 1;
@@ -63,12 +66,23 @@ function parseMoney(value) {
     return negative ? -(num * multiplier) : num * multiplier;
 }
 
+function normalizeText(input = '') {
+    return decodeHtml(String(input || ''))
+        .replace(/\u00A0/g, ' ')
+        .replace(/\r/g, '\n')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n+/g, '\n')
+        .trim();
+}
+
 function getSection(text) {
-    const start = text.search(/CEX Transparency/i);
+    const normalized = normalizeText(text);
 
-    let section = start >= 0 ? text.slice(start) : text;
+    const start = normalized.search(/CEX Transparency|CEXs ranked by Assets/i);
 
-    const stop = section.search(/FAQ|How do I subscribe|Data Definitions|About Us|Terms of Service/i);
+    let section = start >= 0 ? normalized.slice(start) : normalized;
+
+    const stop = section.search(/Custom range Inflows|FAQ|How do I subscribe|Data Definitions|About Us|Terms of Service/i);
 
     if (stop > 0) {
         section = section.slice(0, stop);
@@ -77,8 +91,27 @@ function getSection(text) {
     return section;
 }
 
-function parseCexRows(text) {
-    const section = getSection(text);
+function extractMoneyValues(chunk) {
+    const matches = [];
+
+    const regex = /-?\$?\d[\d,.]*(?:k|m|b|t)?/gi;
+
+    for (const match of chunk.matchAll(regex)) {
+        const raw = match[0];
+
+        // Leverage değerlerini alma: 0.19x, 2.32x vb.
+        const after = chunk.slice(match.index + raw.length, match.index + raw.length + 2);
+
+        if (after.toLowerCase().startsWith('x')) continue;
+
+        matches.push(raw);
+    }
+
+    return matches;
+}
+
+function parseCexRows(rawText) {
+    const section = getSection(rawText);
 
     const exchangeNames = [
         'Binance',
@@ -108,19 +141,20 @@ function parseCexRows(text) {
 
     const rows = [];
 
+    const lowerSection = section.toLowerCase();
+
     for (let i = 0; i < exchangeNames.length; i++) {
         const name = exchangeNames[i];
+        const start = lowerSection.indexOf(name.toLowerCase());
 
-        const start = section.toLowerCase().indexOf(name.toLowerCase());
         if (start === -1) continue;
 
         let end = section.length;
 
-        for (let j = 0; j < exchangeNames.length; j++) {
-            if (i === j) continue;
+        for (const nextName of exchangeNames) {
+            if (nextName === name) continue;
 
-            const nextName = exchangeNames[j];
-            const nextIndex = section.toLowerCase().indexOf(nextName.toLowerCase(), start + name.length);
+            const nextIndex = lowerSection.indexOf(nextName.toLowerCase(), start + name.length);
 
             if (nextIndex !== -1 && nextIndex > start && nextIndex < end) {
                 end = nextIndex;
@@ -129,16 +163,7 @@ function parseCexRows(text) {
 
         const chunk = section.slice(start + name.length, end);
 
-        const moneyMatches = [...chunk.matchAll(/-?\$?\d[\d,.]*(?:k|m|b|t)?/gi)]
-            .map((m) => m[0])
-            .filter((value) => {
-                const clean = value.replace(/\$/g, '').replace(/-/g, '').toLowerCase();
-
-                // 0.19x gibi leverage değerlerini money olarak alma.
-                if (/^\d+(\.\d+)?x$/i.test(clean)) return false;
-
-                return true;
-            });
+        const moneyMatches = extractMoneyValues(chunk);
 
         if (!moneyMatches.length) continue;
 
@@ -173,45 +198,68 @@ function parseCexRows(text) {
         .sort((a, b) => b.assets - a.assets);
 }
 
-async function fetchDefiLlamaCexPage() {
-    const response = await fetch(SOURCE_URL, {
-        headers: {
+async function fetchText(url, mode = 'direct') {
+    const headers = mode === 'direct'
+        ? {
             accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             'accept-language': 'en-US,en;q=0.9,tr;q=0.8',
             'cache-control': 'no-cache',
             pragma: 'no-cache',
             referer: 'https://defillama.com/',
-            origin: 'https://defillama.com',
-            'sec-fetch-site': 'same-origin',
-            'sec-fetch-mode': 'navigate',
-            'sec-fetch-dest': 'document',
-            'upgrade-insecure-requests': '1',
             'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
         }
-    });
+        : {
+            accept: 'text/plain,text/markdown,*/*',
+            'user-agent': 'Mozilla/5.0 AlphaNexusBot/1.0'
+        };
 
-    const html = await response.text();
+    const response = await fetch(url, { headers });
+    const text = await response.text();
 
     if (!response.ok) {
-        throw new Error(`DeFiLlama CEX page error: ${response.status}`);
+        throw new Error(`${mode} fetch failed: ${response.status}`);
     }
 
-    return html;
+    return text;
+}
+
+async function fetchCexText() {
+    const attempts = [
+        { url: DIRECT_URL, mode: 'direct', source: 'defillama_direct' },
+        { url: JINA_URL, mode: 'jina', source: 'jina_reader_defillama' },
+        { url: JINA_PREVIEW_URL, mode: 'jina', source: 'jina_reader_preview' }
+    ];
+
+    const errors = [];
+
+    for (const attempt of attempts) {
+        try {
+            const raw = await fetchText(attempt.url, attempt.mode);
+            const text = attempt.mode === 'direct' ? stripHtml(raw) : normalizeText(raw);
+            const cexs = parseCexRows(text);
+
+            if (cexs.length > 0) {
+                return {
+                    source: attempt.source,
+                    sourceUrl: attempt.url,
+                    text,
+                    cexs
+                };
+            }
+
+            errors.push(`${attempt.source}: no CEX rows parsed`);
+        } catch (error) {
+            errors.push(`${attempt.source}: ${error.message}`);
+        }
+    }
+
+    throw new Error(errors.join(' | '));
 }
 
 export default async function handler(req, res) {
     try {
-        const html = await fetchDefiLlamaCexPage();
-        const text = stripHtml(html);
-        const cexs = parseCexRows(text);
-
-        if (!cexs.length) {
-            return res.status(502).json({
-                error: 'No CEX rows parsed from DeFiLlama page.',
-                source: SOURCE_URL,
-                cexs: []
-            });
-        }
+        const result = await fetchCexText();
+        const cexs = result.cexs;
 
         const totalAssets = cexs.reduce((sum, item) => sum + Number(item.assets || 0), 0);
         const totalCleanAssets = cexs.reduce((sum, item) => sum + Number(item.cleanAssets || 0), 0);
@@ -220,8 +268,8 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1800');
 
         return res.status(200).json({
-            source: 'defillama_cex_transparency',
-            sourceUrl: SOURCE_URL,
+            source: result.source,
+            sourceUrl: result.sourceUrl,
             estimated: false,
             updatedAt: new Date().toISOString(),
             totalAssets,
@@ -230,10 +278,18 @@ export default async function handler(req, res) {
             cexs
         });
     } catch (error) {
-        return res.status(403).json({
-            error: error.message || 'DeFiLlama CEX transparency proxy error.',
-            source: SOURCE_URL,
-            cexs: []
+        // Önemli: burada 403 dönmüyoruz.
+        // Frontend kırılmasın diye 200 + boş data dönüyoruz.
+        return res.status(200).json({
+            source: 'defillama_cex_transparency',
+            estimated: false,
+            degraded: true,
+            updatedAt: new Date().toISOString(),
+            totalAssets: 0,
+            totalCleanAssets: 0,
+            totalInflow24h: 0,
+            cexs: [],
+            error: error.message || 'CEX transparency data temporarily unavailable.'
         });
     }
 }
