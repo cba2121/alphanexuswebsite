@@ -2,6 +2,9 @@
   "functions": {
     "api/binance-futures.js": {
       "regions": ["fra1"]
+    },
+    "api/defillama-cex-transparency.js": {
+      "regions": ["fra1"]
     }
   }
 }
