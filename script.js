@@ -8375,44 +8375,67 @@ class CexReserveDashboard {
         setTimeout(check, 300);
     }
 
-    async loadData(force = false) {
-        if (this.isLoading) return;
-        if (this.loaded && !force) return;
+async loadData(force = false, retryAttempt = 0) {
+    if (this.isLoading) return;
+    if (this.loaded && !force) return;
 
-        this.isLoading = true;
+    this.isLoading = true;
+    this.setLoading();
+
+    try {
+        const url = `/api/defillama-cex-transparency?t=${Date.now()}`;
+        const response = await fetch(url, {
+            cache: 'no-store'
+        });
+
+        const payload = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            throw new Error(payload?.error || `CEX Transparency proxy error: ${response.status}`);
+        }
+
+        const rows = Array.isArray(payload?.cexs) ? payload.cexs : [];
+
+        if (!rows.length) {
+            throw new Error(payload?.error || 'No CEX rows returned.');
+        }
+
+        this.data = rows.map((item) => this.enrichCex(item));
+
         this.loaded = true;
-        this.setLoading();
+        this.render();
 
-        try {
-            const response = await fetch('/api/defillama-cex-transparency');
-            const payload = await response.json().catch(() => null);
+        if (this.els.lastUpdate) {
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+        }
 
-            if (!response.ok) {
-                throw new Error(payload?.error || `CEX Transparency proxy error: ${response.status}`);
-            }
+        this.setStatus(`${this.data.length} real DeFiLlama CEX Transparency rows loaded.`);
+    } catch (error) {
+        console.error('❌ [CEX Transparency] Error:', error);
 
-            this.data = Array.isArray(payload?.cexs)
-                ? payload.cexs.map((item) => this.enrichCex(item))
-                : [];
+        this.loaded = false;
 
-            this.render();
+        if (!force && retryAttempt < 2) {
+            const delay = retryAttempt === 0 ? 1200 : 2500;
 
-            if (this.els.lastUpdate) {
-                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
-            }
+            this.setStatus(`CEX load failed. Retrying in ${delay / 1000}s...`);
 
-            this.setStatus(`${this.data.length} real DeFiLlama CEX Transparency rows loaded.`);
-        } catch (error) {
-            console.error('❌ [CEX Transparency] Error:', error);
-            this.renderError(error.message || 'Failed to load real CEX data.');
-        } finally {
-            this.isLoading = false;
+            setTimeout(() => {
+                this.loadData(false, retryAttempt + 1);
+            }, delay);
 
-            if (this.els.refreshBtn) {
-                this.els.refreshBtn.disabled = false;
-            }
+            return;
+        }
+
+        this.renderError(error.message || 'Failed to load real CEX data.');
+    } finally {
+        this.isLoading = false;
+
+        if (this.els.refreshBtn) {
+            this.els.refreshBtn.disabled = false;
         }
     }
+}
 
     enrichCex(item) {
         const assets = Number(item.assets || 0);
