@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <link rel="stylesheet" href="/style.css?v=20260613-2">
+    <link rel="stylesheet" href="/style.css?v=20261023-etf1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -3274,24 +3274,12 @@
 
     <div class="inst-control-panel">
         <div class="inst-status-row">
-            <span id="inst-status">Open this tab or click refresh to load institutional data.</span>
+            <span id="inst-status" role="status">Open this tab or click refresh to load RWA and treasury data.</span>
             <button id="inst-refresh-btn" class="refresh-btn">🔄 Refresh Data</button>
         </div>
     </div>
 
     <div class="inst-summary-grid">
-        <div class="inst-stat-card hero">
-            <span>BTC ETF Latest Flow</span>
-            <strong id="inst-btc-etf-latest">--</strong>
-            <small id="inst-btc-etf-note">Waiting for data</small>
-        </div>
-
-        <div class="inst-stat-card">
-            <span>ETH ETF Latest Flow</span>
-            <strong id="inst-eth-etf-latest">--</strong>
-            <small id="inst-eth-etf-note">Waiting for data</small>
-        </div>
-
         <div class="inst-stat-card">
             <span>RWA TVL</span>
             <strong id="inst-rwa-tvl">--</strong>
@@ -3309,24 +3297,36 @@
         <div class="defi-panel">
             <div class="panel-header">
                 <h3>₿ BTC ETF Flow</h3>
-                <span class="inst-mini-note">Farside last 7 rows, US$m</span>
+                <span class="inst-mini-note">Past week · US$ · T+1</span>
             </div>
-            <div class="panel-body">
-                <div id="inst-btc-etf-list" class="inst-list">
-                    <div class="inst-empty-note">BTC ETF data will appear here.</div>
-                </div>
+            <div class="panel-body inst-etf-body">
+                <iframe id="inst-btc-etf-widget" class="inst-etf-widget"
+                    data-src="https://cryptoetf.today/embed/widget?type=flow&amp;assets=btc&amp;period=1w&amp;theme=dark&amp;cefi=0"
+                    width="600" height="346" loading="lazy"
+                    title="BTC spot ETF flows — CryptoETF"></iframe>
+                <p class="inst-etf-credit">
+                    ETF flows by <a href="https://cryptoetf.today/" target="_blank" rel="noopener noreferrer">CryptoETF</a>.
+                    Updated next trading morning (T+1); report date shown in chart.
+                    <a href="https://cryptoetf.today/en/bitcoin-etf-flows" target="_blank" rel="noopener noreferrer">View BTC data at source ↗</a>
+                </p>
             </div>
         </div>
 
         <div class="defi-panel">
             <div class="panel-header">
                 <h3>Ξ ETH ETF Flow</h3>
-                <span class="inst-mini-note">Farside last 7 rows, US$m</span>
+                <span class="inst-mini-note">Past week · US$ · T+1</span>
             </div>
-            <div class="panel-body">
-                <div id="inst-eth-etf-list" class="inst-list">
-                    <div class="inst-empty-note">ETH ETF data will appear here.</div>
-                </div>
+            <div class="panel-body inst-etf-body">
+                <iframe id="inst-eth-etf-widget" class="inst-etf-widget"
+                    data-src="https://cryptoetf.today/embed/widget?type=flow&amp;assets=eth&amp;period=1w&amp;theme=dark&amp;cefi=0"
+                    width="600" height="346" loading="lazy"
+                    title="ETH spot ETF flows — CryptoETF"></iframe>
+                <p class="inst-etf-credit">
+                    ETF flows by <a href="https://cryptoetf.today/" target="_blank" rel="noopener noreferrer">CryptoETF</a>.
+                    Updated next trading morning (T+1); report date shown in chart.
+                    <a href="https://cryptoetf.today/en/ethereum-etf-flows" target="_blank" rel="noopener noreferrer">View ETH data at source ↗</a>
+                </p>
             </div>
         </div>
     </div>
@@ -3506,7 +3506,7 @@
         </div>
     </footer>
 
-    <script src="/script.js?v=20260613-3"></script>
+    <script src="/script.js?v=20261023-etf1"></script>
 </body>
 
 </html>

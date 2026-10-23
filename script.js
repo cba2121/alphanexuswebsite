@@ -8068,15 +8068,10 @@ class InstitutionalDashboard {
             refreshBtn: document.getElementById('inst-refresh-btn'),
             status: document.getElementById('inst-status'),
 
-            btcLatest: document.getElementById('inst-btc-etf-latest'),
-            btcNote: document.getElementById('inst-btc-etf-note'),
-            ethLatest: document.getElementById('inst-eth-etf-latest'),
-            ethNote: document.getElementById('inst-eth-etf-note'),
+            etfWidgets: document.querySelectorAll('.inst-etf-widget'),
             rwaTvl: document.getElementById('inst-rwa-tvl'),
             treasuryBtc: document.getElementById('inst-treasury-btc'),
 
-            btcList: document.getElementById('inst-btc-etf-list'),
-            ethList: document.getElementById('inst-eth-etf-list'),
             rwaTbody: document.getElementById('inst-rwa-tbody'),
             treasuryTbody: document.getElementById('inst-treasury-tbody')
         };
@@ -8104,31 +8099,45 @@ class InstitutionalDashboard {
         setTimeout(check, 300);
     }
 
+    loadEtfWidgets(force = false) {
+        // Official embeds load directly from the provider, independently of our API.
+        this.els.etfWidgets.forEach((frame) => {
+            if (force || !frame.hasAttribute('src')) {
+                frame.src = frame.dataset.src;
+            }
+        });
+    }
+
     async loadData(force = false) {
+        this.loadEtfWidgets(force);
         if (this.isLoading) return;
         if (this.loaded && !force) return;
 
-        this.loaded = true;
         this.isLoading = true;
-        this.setStatus('Loading ETF, RWA and treasury data...');
+        this.setStatus('Loading RWA and treasury data... ETF charts load separately.');
 
         try {
             const response = await fetch(`/api/institutional-dashboard?t=${Date.now()}`, {
-    cache: 'no-store'
-});
+                cache: 'no-store',
+                signal: AbortSignal.timeout(20000)
+            });
             const payload = await response.json().catch(() => null);
 
-            if (!response.ok) {
+            if (!response.ok || !payload) {
                 throw new Error(payload?.error || `Institutional API error: ${response.status}`);
             }
 
             this.data = payload;
             this.render();
+            this.loaded = true;
 
-            this.setStatus(`Institutional data loaded. Last update: ${new Date().toLocaleTimeString()}`);
+            const rwaStatus = payload.rwa?.protocols?.length ? 'RWA updated' : 'RWA unavailable';
+            const treasuryStatus = payload.treasury?.companies?.length ? 'Treasury updated' : 'Treasury unavailable';
+            this.setStatus(rwaStatus + ' · ' + treasuryStatus + '. Checked: ' + new Date().toLocaleTimeString() + '. ETF report dates are shown in the charts.');
         } catch (error) {
+            this.loaded = false;
             console.error('❌ [Institutional Dashboard]', error);
-            this.setStatus(`Institutional dashboard failed: ${error.message}`);
+            this.setStatus('RWA / treasury update failed. Click Refresh Data to retry. ETF charts load independently.' + (this.data ? ' Previous RWA / treasury figures are still shown.' : ''));
         } finally {
             this.isLoading = false;
         }
@@ -8138,80 +8147,22 @@ class InstitutionalDashboard {
         if (!this.data) return;
 
         this.renderSummary();
-        this.renderEtfLists();
         this.renderRwaTable();
         this.renderTreasuryTable();
     }
 
     renderSummary() {
-        const btc = this.data.etf?.btc;
-        const eth = this.data.etf?.eth;
-
-        if (this.els.btcLatest) {
-            const latest = btc?.latest?.totalFlowUsdM;
-
-            this.els.btcLatest.textContent = latest === undefined || latest === null
-                ? '--'
-                : `${latest >= 0 ? '+' : ''}$${latest.toFixed(1)}M`;
-
-            this.els.btcLatest.className = latest >= 0 ? 'positive-change' : 'negative-change';
-        }
-
-        if (this.els.btcNote) {
-            this.els.btcNote.textContent = btc?.latest
-                ? `${btc.latest.date} · 7D: ${btc.totalLast7 >= 0 ? '+' : ''}$${btc.totalLast7.toFixed(1)}M`
-                : 'No BTC ETF data';
-        }
-
-        if (this.els.ethLatest) {
-            const latest = eth?.latest?.totalFlowUsdM;
-
-            this.els.ethLatest.textContent = latest === undefined || latest === null
-                ? '--'
-                : `${latest >= 0 ? '+' : ''}$${latest.toFixed(1)}M`;
-
-            this.els.ethLatest.className = latest >= 0 ? 'positive-change' : 'negative-change';
-        }
-
-        if (this.els.ethNote) {
-            this.els.ethNote.textContent = eth?.latest
-                ? `${eth.latest.date} · 7D: ${eth.totalLast7 >= 0 ? '+' : ''}$${eth.totalLast7.toFixed(1)}M`
-                : 'No ETH ETF data';
-        }
-
         if (this.els.rwaTvl) {
-            this.els.rwaTvl.textContent = this.formatCurrency(this.data.rwa?.totalTvl || 0);
+            this.els.rwaTvl.textContent = this.data.rwa?.protocols?.length
+                ? this.formatCurrency(this.data.rwa.totalTvl)
+                : '--';
         }
 
         if (this.els.treasuryBtc) {
-            this.els.treasuryBtc.textContent = `${this.formatAmount(this.data.treasury?.totalBtc || 0)} BTC`;
+            this.els.treasuryBtc.textContent = this.data.treasury?.companies?.length
+                ? this.formatAmount(this.data.treasury.totalBtc) + ' BTC'
+                : '--';
         }
-    }
-
-    renderEtfLists() {
-        this.renderEtfList(this.els.btcList, this.data.etf?.btc?.last7 || []);
-        this.renderEtfList(this.els.ethList, this.data.etf?.eth?.last7 || []);
-    }
-
-    renderEtfList(container, rows) {
-        if (!container) return;
-
-        if (!rows.length) {
-            container.innerHTML = '<div class="inst-empty-note">No ETF rows available.</div>';
-            return;
-        }
-
-        container.innerHTML = rows.slice().reverse().map((row) => `
-            <div class="inst-list-item">
-                <div>
-                    <strong>${this.escapeHtml(row.date)}</strong>
-                    <span>${this.escapeHtml(row.asset)} ETF Total Flow</span>
-                </div>
-                <b class="${row.totalFlowUsdM >= 0 ? 'positive-change' : 'negative-change'}">
-                    ${row.totalFlowUsdM >= 0 ? '+' : ''}$${row.totalFlowUsdM.toFixed(1)}M
-                </b>
-            </div>
-        `).join('');
     }
 
     renderRwaTable() {
@@ -8256,7 +8207,7 @@ class InstitutionalDashboard {
             this.els.treasuryTbody.innerHTML = `
                 <tr>
                     <td colspan="3" class="text-center" style="padding:2rem;color:var(--text-secondary)">
-                        No treasury rows parsed.
+                        Treasury data is currently unavailable from the source.
                     </td>
                 </tr>
             `;
