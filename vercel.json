@@ -1,10 +1,23 @@
 {
   "functions": {
     "api/binance-futures.js": {
-      "regions": ["fra1"]
+      "regions": [
+        "fra1"
+      ]
     },
     "api/defillama-cex-transparency.js": {
-      "regions": ["fra1"]
+      "regions": [
+        "fra1"
+      ]
+    },
+    "api/btc-transfers.js": {
+      "maxDuration": 60
+    },
+    "api/gas-prices.js": {
+      "maxDuration": 30
+    },
+    "api/institutional-dashboard.js": {
+      "maxDuration": 30
     }
   }
 }

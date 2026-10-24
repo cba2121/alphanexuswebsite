@@ -2,7 +2,7 @@
 
 HTML, CSS ve JavaScript ile hazırlanmış kripto veri terminali. Arayüz
 `index.html`, `style.css` ve `script.js` dosyalarındadır. `api/` klasöründeki
-sekiz Vercel fonksiyonu veri servislerine sunucu üzerinden erişir.
+on Vercel fonksiyonu veri servislerine sunucu üzerinden erişir.
 
 ## Yerelde çalıştırma
 
@@ -79,3 +79,29 @@ Farside istekleri canlı sunucuda HTTP 403 döndürdüğü için eski HTML kazı
 kaldırıldı. ETF bileşenleri sekme açılınca yüklenir ve Refresh Data ile yenilenir.
 `/api/institutional-dashboard` artık yalnızca RWA ve treasury verisi döndürür;
 ETF yüklemesi bu API yanıtına bağlı değildir.
+
+## Veri doğruluğu ve kapsam
+
+- **Gas:** PublicNode RPC gözlemleri. Kaynak erişilemezse ücret uydurulmaz. L2 toplam işlem ücreti için L1 veri ücreti ve işlem simülasyonu gerekir. Solana taban ücreti protokol parametresi, öncelik ücreti ise örneklerden alınan medyandır.
+- **Security Scan:** GoPlus alanları eksikse “Unknown” gösterilir. Honeypot tespit edilmemesi genel güvenlik garantisi değildir.
+- **RWA / Treasury:** DeFiLlama'nın tam “RWA” kategorisi kullanılır. TVL, RWA piyasasının toplam değeri değildir. Treasury verileri CoinGecko şirket açıklamalarından gelir; toplam dönen şirketleri, tablo ilk 15 şirketi kapsar. İki kaynak bağımsız çalışır.
+- **CEX:** Ücretsiz yapılandırılmış DeFiLlama CEX API'si kullanılır. Eksik metrikler sıfıra çevrilmez. OI / Clean Assets, yatırımcıların ortalama kaldıracı değildir. Özel stres skoru borçları veya ödeme gücünü ölçmez.
+- **Portföy:** En fazla 365 günlük, 00:00 UTC tarihli gerçek fiyatlar kullanılır. Ücretsiz kaynağın sağlamadığı tarihler grafikte boşluk bırakır. Bugünkü fiyat geçmişe uygulanmaz. Mevduat/çekimlerin etkisi dahil olduğundan grafik yatırım getiri oranı değildir.
+- **Whale:** BTC'de son 3 bloktaki tüm işlemler doğrulanır; coinbase hariç tutulur. Çıktı toplamı para üstünü de kapsar. ETH'de son 2 bloktaki yerel ETH transferleri taranır; token ve iç transferler dahil değildir.
+- **Göstergeler:** Pi Cycle eşiği 111DMA / (2 × 350DMA) ≥ 1'dir. Teknik tarama tamamlanmış mumları kullanır. Fonlama yıllıklandırması gözlenen ödeme aralığına dayanır; gelecek getiri tahmini değildir. Max Pain karşılaştırmasında Deribit endeks fiyatı kullanılır.
+- **Cüzdan:** Etherscan ağlarında token fiyatı sembolle değil ağ ve kontrat adresiyle eşleşir. Fiyatı bilinmeyen varlıklar “Unpriced” görünür; toplam yalnızca fiyatlanabilen bakiyeyi kapsar. Bu ağlar için mevcut Etherscan anahtarı gereksinimi devam eder.
+- **Kesintiler:** Fear & Greed geçmişi rastgele üretilmez. Döviz kaynağı hatasında sabit kur kullanılmaz. Eksik, önceki ve hesaplanan veriler için panel açıklamalarına bakın.
+
+Panellerde **Data & methodology** açılır açıklamaları bulunur. Tarihler aksi belirtilmedikçe UTC'dir; kaynak rapor zamanı ile kontrol zamanı farklı olabilir. Menü araması ve yıldızlı favoriler tarayıcıda saklanır; bölüm bağlantıları URL'nin # bölümünü kullanır.
+
+Ortak CoinPaprika istekleri kısa süre önbelleğe alınır ve eşzamanlı kopyaları birleştirilir. Gas, OI, portföy ve whale yenilemeleri görünür panelde yapılır. Narrative sonuçları sektörler geldikçe gösterilir. Kaynakların hız limitleri ve ücretsiz geçmiş kapsamı yine geçerlidir.
+
+## Doğrulama
+
+Ek bağımlılık olmadan hesaplama, eksik veri, kaynak kesintisi ve veri kapsamı regresyon testleri:
+
+~~~powershell
+node --test tests/*.test.mjs
+~~~
+
+Veya Node/npm kuruluysa `npm test`. Yayın öncesinde yerel sunucuda masaüstü/mobil menü, bölüm bağlantıları, ETF iframe'leri ve API yanıtları da kontrol edilmelidir. Canlı ortamdaki kaynak erişimi yerelden farklı olabilir.

@@ -19,7 +19,7 @@ export default async function handler(req, res) {
         }
 
         const isAllowed = ALLOWED_ENDPOINTS.some((allowed) =>
-            endpoint.startsWith(allowed)
+            endpoint === allowed
         );
 
         if (!isAllowed) {
@@ -51,7 +51,7 @@ export default async function handler(req, res) {
 
         const data = await response.json().catch(() => null);
 
-        res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+        res.setHeader('Cache-Control', response.ok ? 's-maxage=120' : 'no-store');
 
         if (!response.ok) {
             return res.status(response.status).json({

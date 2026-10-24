@@ -7,15 +7,15 @@ async function cpFetch(url) {
     // İstek Coinpaprika'ya gidiyorsa kendi Vercel Proxy adresimize yönlendir
     if (url.includes('api.coinpaprika.com')) {
         const urlObj = new URL(url);
+        // The ticker list is shared across panels; limit is applied by each view.
+        if(urlObj.pathname === '/v1/tickers')urlObj.searchParams.delete('limit');
         // Parametreleri (varsa) yakala
         const searchParams = urlObj.search ? urlObj.search.replace('?', '&') : '';
         // Kendi api endpoint'imize yönlendir: /api/coinpaprika?endpoint=/v1/tickers&limit=100
         fetchUrl = `/api/coinpaprika?endpoint=${urlObj.pathname}${searchParams}`;
     }
 
-    const response = await fetch(fetchUrl);
-    if (!response.ok) throw new Error(`API error: ${response.status}`);
-    return response.json();
+    return NexusData.json(fetchUrl);
 }
 
 // Coin logo helper
@@ -591,28 +591,22 @@ async loadFearGreedIndex() {
 
     async loadFearGreedHistory() {
         try {
-            // Alternatif API'yi 30 günlük veri için sorgula
-            const response = await fetch('https://api.alternative.me/fng/?limit=30');
-            if (!response.ok) {
-                throw new Error('Fear & Greed history data could not be fetched');
-            }
-
-            const data = await response.json();
-
-            // API veri yapısını düzenle
-            this.fearGreedHistory = data.data.map(item => ({
-                date: new Date(item.timestamp * 1000).toISOString().split('T')[0],
-                value: parseInt(item.value)
-            })).reverse(); // en eski tarih en başta olacak şekilde sırala
-
-            // Grafiği oluştur
+            const data = await NexusData.json('https://api.alternative.me/fng/?limit=30', {ttl:300000});
+            if (!Array.isArray(data.data) || !data.data.length) throw new Error('No history');
+            const points = data.data.map(item => ({
+                date: new Date(Number(item.timestamp) * 1000).toISOString().slice(0,10),
+                value: NexusData.number(item.value)
+            })).reverse();
+            if (points.some(p => p.value === null || p.value < 0 || p.value > 100)) throw new Error('Invalid history');
+            this.fearGreedHistory = points;
+            this.fearGreedHistoryChecked = Date.now();
             this.initializeFearGreedChart();
-        } catch (error) {
-            console.error('Error loading Fear & Greed history:', error);
-            // Hata durumunda simüle edilmiş veri kullan
-            const mockData = this.generateMockFearGreedHistory(this.config.fearGreedHistoryDays);
-            this.fearGreedHistory = mockData;
-            this.initializeFearGreedChart();
+            NexusData.status('fear-history-status', 'Alternative.me · Daily data through ' + points.at(-1).date + ' · Checked ' + NexusData.stamp(Date.now()));
+        } catch {
+            if (!this.fearGreedHistory.length) this.fearGreedChart?.destroy();
+            NexusData.status('fear-history-status', this.fearGreedHistory.length
+                ? 'Source unavailable · Previous observations retained · Last checked ' + NexusData.stamp(this.fearGreedHistoryChecked)
+                : 'Alternative.me history unavailable. No substitute data is shown.', 'unavailable');
         }
     }
 
@@ -727,50 +721,7 @@ async loadFearGreedIndex() {
     }
 
     generateMarketInsights() {
-        if (!this.marketInsightsContainer) return;
-
-        // Demo insights
-        const insights = [
-            {
-                icon: '📈',
-                title: 'BTC Dominance Rising',
-                detail: 'Bitcoin dominance has increased by 2.3% in the last week, indicating potential altcoin weakness.'
-            },
-            {
-                icon: '🔍',
-                title: 'High Exchange Outflows',
-                detail: 'Major exchanges recorded significant BTC outflows in the last 24 hours, suggesting accumulation.'
-            },
-            {
-                icon: '🌊',
-                title: 'DeFi TVL Growth',
-                detail: 'Total Value Locked (TVL) in DeFi protocols has grown 5.7% this week, with Ethereum leading the recovery.'
-            },
-            {
-                icon: '🚀',
-                title: 'Layer 2 Volume Surge',
-                detail: 'Arbitrum and Optimism have seen a 35% increase in transaction volume as Ethereum gas fees rise.'
-            }
-        ];
-
-        // Clear existing content
-        this.marketInsightsContainer.innerHTML = '';
-
-        // Add insights to the container
-        insights.forEach(insight => {
-            const insightEl = document.createElement('div');
-            insightEl.className = 'market-insight-item';
-
-            insightEl.innerHTML = `
-                <div class="insight-icon">${insight.icon}</div>
-                <div class="insight-content">
-                    <div class="insight-title">${insight.title}</div>
-                    <div class="insight-detail">${insight.detail}</div>
-                </div>
-            `;
-
-            this.marketInsightsContainer.appendChild(insightEl);
-        });
+        if (this.marketInsightsContainer) this.marketInsightsContainer.textContent = 'Market commentary is unavailable. Refer to the sourced observations above.';
     }
 
     // Event Handlers
@@ -852,7 +803,7 @@ async loadFearGreedIndex() {
         if (num < 1) {
             return num.toFixed(6);
         }
-        return num.toLocaleString(undefined, {
+        return num.toLocaleString('en-US', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
@@ -868,7 +819,7 @@ async loadFearGreedIndex() {
         } else if (num >= 1e6) {
             return '$' + (num / 1e6).toFixed(2) + 'M';
         } else {
-            return '$' + num.toLocaleString();
+            return '$' + num.toLocaleString('en-US');
         }
     }
 
@@ -916,29 +867,6 @@ async loadFearGreedIndex() {
         `;
     }
 
-    generateMockFearGreedHistory(days) {
-        const history = [];
-        const today = new Date();
-
-        for (let i = days - 1; i >= 0; i--) {
-            const date = new Date(today);
-            date.setDate(today.getDate() - i);
-
-            const baseValue = 45;
-            const variation = Math.sin(i * 0.3) * 20 + Math.random() * 10 - 5;
-            let value = Math.round(baseValue + variation);
-
-            value = Math.max(0, Math.min(100, value));
-
-            history.push({
-                date: date.toISOString().split('T')[0],
-                value: value
-            });
-        }
-
-        return history;
-    }
-
     debounce(func, delay) {
         let timeout;
         return (...args) => {
@@ -958,6 +886,9 @@ class PortfolioManager {
         this.portfolio = JSON.parse(localStorage.getItem('portfolio')) || {};
         this.transactions = JSON.parse(localStorage.getItem('transactions')) || [];
         this.prices = {};
+        this.priceHistory = {};
+        this.coinIds = {};
+        this.historyKey = null;
         this.charts = {};
         this.selectedCoin = null;
 
@@ -966,10 +897,10 @@ class PortfolioManager {
             this.setupEventListeners();
             this.setupTransactionFilters();
             this.initializeCharts();
-            this.refreshPrices();
+            NexusData.activate('portfolio', () => this.refreshPrices());
 
             setInterval(() => {
-                this.refreshPrices();
+                if (!document.hidden && document.getElementById('portfolio')?.classList.contains('active')) this.refreshPrices();
             }, 60000);
         }, 100);
 
@@ -1080,7 +1011,7 @@ class PortfolioManager {
                         tooltip: {
                             callbacks: {
                                 label: function(context) {
-                                    return `Value: $${context.raw.toLocaleString()}`;
+                                    return `Value: $${context.raw.toLocaleString('en-US')}`;
                                 }
                             }
                         }
@@ -1097,7 +1028,7 @@ class PortfolioManager {
                                 color: '#848E9C',
                                 font: { size: 10 },
                                 callback: function(value) {
-                                    return '$' + value.toLocaleString();
+                                    return '$' + value.toLocaleString('en-US');
                                 }
                             }
                         }
@@ -1123,48 +1054,67 @@ class PortfolioManager {
     }
 
     async refreshPrices() {
+        if (this.refreshingPrices) return;
+        this.refreshingPrices = true;
         try {
-            const coins = Object.keys(this.portfolio);
-            if (coins.length === 0) { this.prices = {}; this.updateUI(); return; }
-
-            console.log('Refreshing prices...', new Date().toLocaleTimeString());
-
-            // CoinPaprika: top 500 ticker tek seferde, sonra eşleştir
-            // Bu, hem yeni paprika ID'leri (btc-bitcoin) hem eski (bitcoin) ile uyumlu
-            const allTickers = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=500');
-
+            const ids = [...new Set([...Object.keys(this.portfolio), ...this.transactions.map(t=>t.coinId)])];
+            if (!ids.length) {this.prices={}; this.priceHistory={}; this.updateUI(); return;}
+            const tickers = await cpFetch('https://api.coinpaprika.com/v1/tickers?limit=500');
             this.prices = {};
-            coins.forEach(coinId => {
-                const lower = coinId.toLowerCase();
-                const ticker = allTickers.find(t =>
-                    t.id === coinId ||
-                    t.id.endsWith('-' + lower) ||
-                    t.id.replace(/^[a-z0-9]+-/, '') === lower ||
-                    t.symbol.toLowerCase() === lower ||
-                    t.name.toLowerCase() === lower
-                );
-                if (ticker?.quotes?.USD) {
-                    this.prices[coinId] = {
-                        usd: ticker.quotes.USD.price || 0,
-                        usd_24h_change: ticker.quotes.USD.percent_change_24h || 0,
-                        usd_7d_change:  ticker.quotes.USD.percent_change_7d  || 0,
-                        last_updated: new Date().toISOString()
-                    };
-                }
-            });
-
+            for (const id of ids) {
+                const lower = id.toLowerCase();
+                const exact = tickers.find(t=>t.id===id);
+                const matches = tickers.filter(t=>t.name.toLowerCase()===lower || t.id.replace(/^[a-z0-9]+-/,'')===lower);
+                const ticker = exact || (matches.length===1 ? matches[0] : null);
+                if (!ticker?.quotes?.USD) continue;
+                this.coinIds[id]=ticker.id;
+                const q=ticker.quotes.USD;
+                this.prices[id]={usd:NexusData.number(q.price),usd_24h_change:NexusData.number(q.percent_change_24h),
+                    usd_7d_change:NexusData.number(q.percent_change_7d),last_updated:ticker.last_updated || null};
+            }
+            this.pricesUnavailable = false;
             this.saveToStorage();
             this.updateUI();
-            console.log('Prices updated:', this.prices);
+            await this.loadPriceHistory();
+        } catch {
+            this.pricesUnavailable = true;
+            this.prices = {};
+            this.updateUI();
+            NexusData.status('portfolio-history-status','CoinPaprika unavailable. Current prices are unknown; previous dated history is retained.','unavailable');
+        } finally {this.refreshingPrices=false;}
+    }
 
-        } catch (error) {
-            console.error('Error fetching prices:', error);
-            const cachedPrices = localStorage.getItem('prices');
-            if (cachedPrices) {
-                try { this.prices = JSON.parse(cachedPrices); } catch(e) { this.prices = {}; }
-                this.updateUI();
-            }
+    async loadPriceHistory() {
+        const dates=this.transactions.map(t=>Date.parse(t.date)).filter(Number.isFinite);
+        if (!dates.length) return;
+        const today=new Date().toISOString().slice(0,10);
+        const start=new Date(Math.max(Math.min(...dates),Date.now()-364*86400000)).toISOString().slice(0,10);
+        const ids=[...new Set(this.transactions.map(t=>t.coinId))];
+        const key=today+'|'+JSON.stringify(this.transactions);
+        if(this.historyKey===key)return;
+        NexusData.status('portfolio-history-status','Loading CoinPaprika daily prices...','loading');
+        let failed=false;
+        for(const id of ids){
+            try{
+                const resolved=this.coinIds[id];
+                if(!resolved)throw new Error('Unknown coin identity');
+                const rows=await cpFetch('https://api.coinpaprika.com/v1/tickers/'+encodeURIComponent(resolved)+'/historical?start='+start+'&interval=24h');
+                if(!Array.isArray(rows))throw new Error('No historical prices');
+                const history={};
+                for(const row of rows){
+                    const ts=Date.parse(row.timestamp), price=NexusData.number(row.price);
+                    if(Number.isFinite(ts)&&ts%86400000===0&&price>0)history[new Date(ts).toISOString().slice(0,10)]=price;
+                }
+                this.priceHistory[id]=history;
+            }catch{failed=true;this.priceHistory[id]={};}
         }
+        this.historyKey=failed?null:key;
+        this.updateCharts();
+        const result=this.calculateHistoricalPerformance();
+        NexusData.status('portfolio-history-status','CoinPaprika · Daily USD valuations at 00:00 UTC · Last 365 days · '+
+            (result.missingDays ? result.missingDays+' days have incomplete prices; gaps are intentional. ' : 'Dated source prices. ')+
+            'Deposits/withdrawals affect value; this is not investment return. Checked '+NexusData.stamp(Date.now()),
+            failed||result.missingDays?'unavailable':'available');
     }
 
     calculateTotalValue() {
@@ -1178,8 +1128,19 @@ updateUI() {
         const totalValue = this.calculateTotalValue();
         const totalValueElement = document.getElementById('totalPortfolioValue');
         if (totalValueElement) {
-            totalValueElement.textContent = totalValue.toFixed(2);
+            const complete=Object.entries(this.portfolio).every(([id,amount])=>amount<=0||this.prices[id]?.usd>0);
+            totalValueElement.textContent = complete ? totalValue.toFixed(2) : '--';
         }
+
+        let previous=0,complete=true;
+        for(const[id,amount]of Object.entries(this.portfolio)){
+            if(amount<=0)continue;
+            const p=this.prices[id],change=NexusData.number(p?.usd_24h_change);
+            if(!(p?.usd>0)||change===null||change<=-100){complete=false;continue;}
+            previous+=amount*p.usd/(1+change/100);
+        }
+        const changeEl=document.getElementById('totalChange');
+        if(changeEl)changeEl.textContent=complete&&previous>0?((totalValue/previous-1)*100).toFixed(2):'--';
 
         // Best ve Worst Performer'ı hesapla
         let bestPerformer = { change: -Infinity };
@@ -1187,12 +1148,12 @@ updateUI() {
 
         Object.entries(this.portfolio).forEach(([coinId, amount]) => {
             const price = this.prices[coinId]?.usd || 0;
-            const change24h = this.prices[coinId]?.usd_24h_change || 0;
+            const change24h = NexusData.number(this.prices[coinId]?.usd_24h_change);
 
-            if (change24h > bestPerformer.change && amount > 0) {
+            if (change24h !== null && change24h > bestPerformer.change && amount > 0) {
                 bestPerformer = { coinId, change: change24h };
             }
-            if (change24h < worstPerformer.change && amount > 0) {
+            if (change24h !== null && change24h < worstPerformer.change && amount > 0) {
                 worstPerformer = { coinId, change: change24h };
             }
         });
@@ -1201,6 +1162,8 @@ updateUI() {
         const bestPerformerElement = document.getElementById('bestPerformer');
         const worstPerformerElement = document.getElementById('worstPerformer');
 
+        if (bestPerformerElement) bestPerformerElement.textContent = '--';
+        if (worstPerformerElement) worstPerformerElement.textContent = '--';
         if (bestPerformerElement && bestPerformer.coinId) {
             bestPerformerElement.textContent = `${bestPerformer.coinId} (${bestPerformer.change.toFixed(2)}%)`;
         }
@@ -1214,6 +1177,9 @@ updateUI() {
 
             // Portföy boşsa tabloyu temizle
             if (Object.keys(this.portfolio).length === 0) {
+                this.updateTransactionHistory(); this.updateCharts();
+                if(bestPerformerElement)bestPerformerElement.textContent='--';
+                if(worstPerformerElement)worstPerformerElement.textContent='--';
                 return;
             }
 
@@ -1222,17 +1188,17 @@ updateUI() {
 
                 const price = this.prices[coinId]?.usd || 0;
                 const value = price * amount;
-                const change24h = this.prices[coinId]?.usd_24h_change || 0;
-                const change7d = this.prices[coinId]?.usd_7d_change || 0;
+                const change24h = NexusData.number(this.prices[coinId]?.usd_24h_change);
+                const change7d = NexusData.number(this.prices[coinId]?.usd_7d_change);
 
                 const row = document.createElement('tr');
                 row.innerHTML = `
                     <td>${coinId}</td>
-                    <td>$${price.toFixed(2)}</td>
+                    <td>${price > 0 ? '$' + price.toFixed(2) : '--'}</td>
                     <td>${amount}</td>
-                    <td>$${value.toFixed(2)}</td>
-                    <td class="${change24h >= 0 ? 'positive' : 'negative'}">${change24h.toFixed(2)}%</td>
-                    <td class="${change7d >= 0 ? 'positive' : 'negative'}">${change7d.toFixed(2)}%</td>
+                    <td>${price > 0 ? '$' + value.toFixed(2) : '--'}</td>
+                    <td class="${change24h >= 0 ? 'positive' : 'negative'}">${change24h === null ? '--' : change24h.toFixed(2) + '%'}</td>
+                    <td class="${change7d >= 0 ? 'positive' : 'negative'}">${change7d === null ? '--' : change7d.toFixed(2) + '%'}</td>
                     <td>
                         <button onclick="portfolioManager.addMoreToAsset('${coinId}')" class="action-btn">Add Asset</button>
                         <button onclick="portfolioManager.deleteAsset('${coinId}')" class="action-btn">Remove Asset</button>
@@ -1276,73 +1242,13 @@ updateUI() {
         const historicalData = this.calculateHistoricalPerformance();
         this.charts.performance.data.labels = historicalData.labels;
         this.charts.performance.data.datasets[0].data = historicalData.values;
+        this.charts.performance.data.datasets[0].spanGaps = false;
+        this.charts.performance.data.datasets[0].tension = 0;
         this.charts.performance.update();
     }
 
     calculateHistoricalPerformance() {
-        // Tüm işlemleri tarih sırasına göre sırala
-        const sortedTransactions = [...this.transactions].sort((a, b) =>
-            new Date(a.date) - new Date(b.date)
-        );
-
-        if (sortedTransactions.length === 0) return { labels: [], values: [] };
-
-        // İlk ve son işlem tarihlerini al
-        const firstDate = new Date(sortedTransactions[0].date);
-        const lastDate = new Date();
-
-        const dates = [];
-        const values = [];
-
-        // Her gün için portföy değerini hesapla
-        let currentDate = new Date(firstDate);
-        while (currentDate <= lastDate) {
-            const dateStr = currentDate.toISOString().split('T')[0];
-
-            // Bu tarihe kadar olan işlemleri al
-            const relevantTransactions = sortedTransactions.filter(t =>
-                new Date(t.date) <= currentDate
-            );
-
-            // Portföy durumunu hesapla
-            const portfolioState = {};
-            relevantTransactions.forEach(t => {
-                if (!portfolioState[t.coinId]) portfolioState[t.coinId] = 0;
-                if (t.type === 'buy') portfolioState[t.coinId] += t.amount;
-                else if (t.type === 'sell') portfolioState[t.coinId] -= t.amount;
-            });
-
-            // O günkü toplam değeri hesapla
-            const totalValue = Object.entries(portfolioState).reduce((total, [coinId, amount]) => {
-                const price = this.prices[coinId]?.usd || 0;
-                if (price && amount > 0) {
-                    return total + (price * amount);
-                }
-                return total;
-            }, 0);
-
-            // Sadece değer değişikliği olan günleri ekle
-            if (values.length === 0 || values[values.length - 1] !== totalValue) {
-                dates.push(dateStr);
-                values.push(totalValue);
-            }
-
-            // Bir sonraki güne geç
-            currentDate.setDate(currentDate.getDate() + 1);
-        }
-
-        // Son değeri ekle (bugünün değeri)
-        const today = new Date().toISOString().split('T')[0];
-        const currentValue = this.calculateTotalValue();
-        if (values[values.length - 1] !== currentValue) {
-            dates.push(today);
-            values.push(currentValue);
-        }
-
-        return {
-            labels: dates,
-            values: values
-        };
+        return NexusData.portfolioHistory(this.transactions, this.priceHistory || {});
     }
 
     async addAsset(coinId, amount, purchasePrice, purchaseDate) {
@@ -1520,7 +1426,7 @@ updateUI() {
             const price = parseFloat(t.price) || 0;
             const total = amount * price;
             const relativeTime = this.formatRelativeTime(t.date || t.timestamp);
-            const fullDate = new Date(t.date || t.timestamp).toLocaleString();
+            const fullDate = new Date(t.date || t.timestamp).toLocaleString('en-US');
 
             const typeLabel = isBuy ? 'BUY' : isSell ? 'SELL' : 'AVG';
             const typeClass = isBuy ? 'buy' : isSell ? 'sell' : 'avg';
@@ -1565,7 +1471,7 @@ updateUI() {
         if (min < 60)   return `${min} min ago`;
         if (hr < 24)    return `${hr} hour${hr === 1 ? '' : 's'} ago`;
         if (day < 30)   return `${day} day${day === 1 ? '' : 's'} ago`;
-        return date.toLocaleDateString();
+        return date.toLocaleDateString('en-US', {timeZone:'UTC'});
     }
 
     // Helper: prettify coin name
@@ -1592,16 +1498,16 @@ updateUI() {
     // Helper: format price with appropriate decimals
     formatPrice(value) {
         if (!value || isNaN(value)) return '0.00';
-        if (value >= 1000) return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        if (value >= 1)    return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-        return value.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 8 });
+        if (value >= 1000) return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (value >= 1)    return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+        return value.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 8 });
     }
 
     // Helper: format amount
     formatAmount(value) {
         if (!value || isNaN(value)) return '0';
-        if (value >= 1)    return value.toLocaleString(undefined, { maximumFractionDigits: 4 });
-        return value.toLocaleString(undefined, { maximumFractionDigits: 8 });
+        if (value >= 1)    return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+        return value.toLocaleString('en-US', { maximumFractionDigits: 8 });
     }
 
     importCSV() {
@@ -1747,7 +1653,7 @@ updateUI() {
 class CryptoTools {
     constructor() {
         this.gasPrices = {};
-        this.tokenPrices = { eth: 2500, bnb: 600, matic: 0.5, sol: 170 };
+        this.tokenPrices = {};
         this.charts = {};
 
         this.initializeTabNavigation();
@@ -1786,241 +1692,63 @@ class CryptoTools {
     // GAS FEE TRACKER (DOM Bağlantıları Aktifleştirildi)
     // ==========================================
 
-    async initializeGasTracker() {
-        await this.fetchTokenPrices();
-        await this.fetchAllGasPrices();
-
-        // Yenileme butonu tetikleyicisi
-        const refreshBtn = document.getElementById('refresh-gas');
-        if (refreshBtn) {
-            refreshBtn.addEventListener('click', () => this.fetchAllGasPrices());
-        }
-
-        // Her 30 saniyede bir otomatik yenileme
-        setInterval(() => this.fetchAllGasPrices(), 30000);
+    initializeGasTracker() {
+        const refresh = () => this.fetchAllGasPrices();
+        document.getElementById('refresh-gas')?.addEventListener('click', refresh);
+        NexusData.activate('crypto-tools', refresh);
+        setInterval(() => {
+            if (!document.hidden && document.getElementById('crypto-tools')?.classList.contains('active')) refresh();
+        }, 60000);
     }
 
     async fetchTokenPrices() {
-        try {
-            // CoinPaprika ID'leri
-            const [ethD, bnbD, polD, solD] = await Promise.all([
-                cpFetch('https://api.coinpaprika.com/v1/tickers/eth-ethereum').catch(() => null),
-                cpFetch('https://api.coinpaprika.com/v1/tickers/bnb-binance-coin').catch(() => null),
-                cpFetch('https://api.coinpaprika.com/v1/tickers/pol-polygon-ecosystem-token').catch(() => null),
-                cpFetch('https://api.coinpaprika.com/v1/tickers/sol-solana').catch(() => null)
-            ]);
-            this.tokenPrices = {
-                eth:   ethD?.quotes?.USD?.price || 2500,
-                bnb:   bnbD?.quotes?.USD?.price || 600,
-                matic: polD?.quotes?.USD?.price || 0.5,
-                sol:   solD?.quotes?.USD?.price || 170
-            };
-        } catch (error) {
-            console.error('Error fetching token prices:', error);
-            this.tokenPrices = { eth: 2500, bnb: 600, matic: 0.5, sol: 170 };
-        }
+        const ids = {eth:'eth-ethereum', bnb:'bnb-binance-coin', matic:'pol-polygon-ecosystem-token'};
+        await Promise.all(Object.entries(ids).map(async ([key,id]) => {
+            try { const data = await cpFetch('https://api.coinpaprika.com/v1/tickers/' + id);
+                this.tokenPrices[key] = NexusData.number(data?.quotes?.USD?.price);
+            } catch { this.tokenPrices[key] = null; }
+        }));
     }
 
     async fetchAllGasPrices() {
-        const networks = ['ethereum', 'bsc', 'polygon', 'arbitrum', 'base', 'solana'];
-
-        for (const network of networks) {
-            await this.fetchGasPrice(network);
-        }
-
-        this.updateLastRefreshTime();
-    }
-
-    async fetchGasPrice(network) {
-        const statusEl = document.getElementById(`${network === 'ethereum' ? 'eth' : network}-status`);
-
+        if (this.loadingGas) return;
+        this.loadingGas = true;
+        const button = document.getElementById('refresh-gas');
+        if (button) button.disabled = true;
+        const networks = ['ethereum','bsc','polygon','arbitrum','base','solana'];
         try {
-            let gasData;
-
-            switch (network) {
-                case 'ethereum':
-                    gasData = await this.fetchEthereumGas();
-                    break;
-                case 'bsc':
-                    gasData = await this.fetchBSCGas();
-                    break;
-                case 'polygon':
-                    gasData = await this.fetchPolygonGas();
-                    break;
-                case 'arbitrum':
-                    gasData = await this.fetchArbitrumGas();
-                    break;
-                case 'base':
-                    gasData = await this.fetchBaseGas();
-                    break;
-                case 'solana':
-                    gasData = await this.fetchSolanaFee();
-                    break;
-            }
-
-            this.updateGasUI(network, gasData);
-            if (statusEl) statusEl.style.color = 'var(--secondary-color)';
-
-        } catch (error) {
-            console.error(`Error fetching ${network} gas:`, error);
-            if (statusEl) statusEl.style.color = '#ef4444';
-            this.updateGasUI(network, this.getDefaultGasData(network));
+            const [payload] = await Promise.all([NexusData.json('/api/gas-prices', {ttl:30000}), this.fetchTokenPrices()]);
+            for (const network of networks) this.updateGasUI(network, payload.networks?.[network]);
+        } catch {
+            networks.forEach(network => this.updateGasUI(network, null));
+        } finally {
+            NexusData.status('gas-last-update', 'Last attempt: ' + NexusData.stamp(Date.now()) + ' · Each network shows its own observation time.');
+            this.loadingGas = false;
+            if (button) button.disabled = false;
         }
     }
 
-    async fetchEthereumGas() {
-        // Etherscan (key'siz, rate-limited ama çalışır)
-        try {
-            const r = await fetch('https://api.etherscan.io/api?module=gastracker&action=gasoracle');
-            const d = await r.json();
-            if (d.status === '1') {
-                return {
-                    slow:     parseFloat(d.result.SafeGasPrice),
-                    standard: parseFloat(d.result.ProposeGasPrice),
-                    fast:     parseFloat(d.result.FastGasPrice)
-                };
-            }
-        } catch (e) {}
-        // Fallback: makul sabit değerler (beaconcha.in CORS engelliyor)
-        return { slow: 8, standard: 12, fast: 18 };
-    }
-
-    async fetchBSCGas() {
-        try {
-            const r = await fetch('https://api.bscscan.com/api?module=gastracker&action=gasoracle');
-            const d = await r.json();
-            if (d.status === '1') {
-                return {
-                    slow:     parseFloat(d.result.SafeGasPrice),
-                    standard: parseFloat(d.result.ProposeGasPrice),
-                    fast:     parseFloat(d.result.FastGasPrice)
-                };
-            }
-        } catch (e) {}
-        return { slow: 1, standard: 3, fast: 5 };
-    }
-
-    async fetchPolygonGas() {
-        try {
-            const r = await fetch('https://gasstation.polygon.technology/v2');
-            const d = await r.json();
-            const safe = d.safeLow?.maxFee ?? d.safeLow ?? 30;
-            const std  = d.standard?.maxFee ?? d.standard ?? 50;
-            const fast = d.fast?.maxFee    ?? d.fast    ?? 80;
-            return {
-                slow:     Math.round(safe),
-                standard: Math.round(std),
-                fast:     Math.round(fast)
-            };
-        } catch (e) {}
-        return { slow: 30, standard: 50, fast: 80 };
-    }
-
-    async fetchArbitrumGas() {
-        try {
-            const r = await fetch('https://api.arbiscan.io/api?module=gastracker&action=gasoracle');
-            const d = await r.json();
-            if (d.status === '1') {
-                return {
-                    slow:     parseFloat(d.result.SafeGasPrice),
-                    standard: parseFloat(d.result.ProposeGasPrice),
-                    fast:     parseFloat(d.result.FastGasPrice)
-                };
-            }
-        } catch (e) {}
-        return { slow: 0.01, standard: 0.05, fast: 0.1 };
-    }
-
-    async fetchBaseGas() {
-        try {
-            const r = await fetch('https://api.basescan.org/api?module=gastracker&action=gasoracle');
-            const d = await r.json();
-            if (d.status === '1') {
-                return {
-                    slow:     parseFloat(d.result.SafeGasPrice),
-                    standard: parseFloat(d.result.ProposeGasPrice),
-                    fast:     parseFloat(d.result.FastGasPrice)
-                };
-            }
-        } catch (e) {}
-        return { slow: 0.001, standard: 0.003, fast: 0.008 };
-    }
-
-    async fetchSolanaFee() {
-        // Tüm public Solana RPC'leri browser CORS engelliyor.
-        // Solana base fee sabittir (5000 lamport = 0.000005 SOL), priority fee tipik değer.
-        return { base: 0.000005, priority: 0.000025 };
-    }
-
-    getDefaultGasData(network) {
-        const defaults = {
-            ethereum: { slow: 15, standard: 20, fast: 30 },
-            bsc: { slow: 3, standard: 5, fast: 7 },
-            polygon: { slow: 30, standard: 50, fast: 100 },
-            arbitrum: { slow: 0.01, standard: 0.1, fast: 0.25 },
-            base: { slow: 0.001, standard: 0.005, fast: 0.01 },
-            solana: { base: 0.000005, priority: 0.00001 }
-        };
-        return defaults[network] || { slow: 10, standard: 20, fast: 30 };
-    }
-
-    updateGasUI(network, gasData) {
+    updateGasUI(network, data) {
         const prefix = network === 'ethereum' ? 'eth' : network;
-
+        const set = (id,text) => {const el=document.getElementById(id);if(el)el.textContent=text;};
+        const ok = data?.status === 'available' && (network === 'solana'
+            ? NexusData.number(data.priority) !== null : NexusData.number(data.standard) > 0);
+        NexusData.status(prefix + '-status', ok ? 'Observed' : 'Unavailable', ok ? 'available' : 'unavailable');
+        set(prefix + '-source', ok ? 'PublicNode RPC · ' + NexusData.stamp(data.observedAt) + (data.block ? ' · Block ' + data.block : '') : 'PublicNode RPC · Source unavailable');
         if (network === 'solana') {
-            const baseEl = document.getElementById('solana-base');
-            const priorityEl = document.getElementById('solana-priority');
-            const costEl = document.getElementById('solana-transfer-cost');
-
-            if (baseEl) baseEl.textContent = `${gasData.base} SOL`;
-            if (priorityEl) priorityEl.textContent = `${gasData.priority} SOL`;
-            if (costEl) {
-                const cost = (gasData.base + gasData.priority) * this.tokenPrices.sol;
-                costEl.textContent = `$${cost.toFixed(4)}`;
-            }
+            set('solana-priority', ok ? data.priority.toLocaleString('en-US') + ' µlamports/CU' : '--');
+            set('solana-base', '5,000 lamports / signature');
+            set('solana-transfer-cost', 'Depends on transaction');
         } else {
-            const slowEl = document.getElementById(`${prefix}-slow`);
-            const standardEl = document.getElementById(`${prefix}-standard`);
-            const fastEl = document.getElementById(`${prefix}-fast`);
-            const costEl = document.getElementById(`${prefix}-transfer-cost`);
-
-            if (slowEl) slowEl.textContent = `${gasData.slow} Gwei`;
-            if (standardEl) standardEl.textContent = `${gasData.standard} Gwei`;
-            if (fastEl) fastEl.textContent = `${gasData.fast} Gwei`;
-
-            if (costEl) {
-                const transferCost = this.calculateTransferCost(network, gasData.standard);
-                costEl.textContent = `$${transferCost.toFixed(4)}`;
-            }
+            set(prefix + '-standard', ok ? data.standard.toLocaleString('en-US',{maximumFractionDigits:9}) + ' Gwei' : '--');
+            const key = {ethereum:'eth',bsc:'bnb',polygon:'matic'}[network];
+            const price = this.tokenPrices[key];
+            const cost = ok && key && price > 0 ? 21000 * data.standard * 1e-9 * price : null;
+            set(prefix + '-transfer-cost', cost === null ? (['base','arbitrum'].includes(network) ? 'Requires L1 + execution fee' : '--') : '$' + cost.toFixed(6));
         }
     }
 
-    calculateTransferCost(network, gasPrice) {
-        const gasLimit = 21000; 
-        const gweiToEth = 1e-9;
-
-        switch (network) {
-            case 'ethereum':
-            case 'arbitrum':
-            case 'base':
-                return gasLimit * gasPrice * gweiToEth * this.tokenPrices.eth;
-            case 'bsc':
-                return gasLimit * gasPrice * gweiToEth * this.tokenPrices.bnb;
-            case 'polygon':
-                return gasLimit * gasPrice * gweiToEth * this.tokenPrices.matic;
-            default:
-                return 0;
-        }
-    }
-
-    updateLastRefreshTime() {
-        const el = document.getElementById('gas-last-update');
-        if (el) {
-            const now = new Date();
-            el.textContent = `Last updated: ${now.toLocaleTimeString()}`;
-        }
-    }
-
+    // ==========================================
     // ==========================================
     // IMPERMANENT LOSS CALCULATOR
     // ==========================================
@@ -2227,7 +1955,7 @@ class CryptoTools {
                     y: {
                         ticks: {
                             color: '#94a3b8',
-                            callback: value => '$' + value.toLocaleString()
+                            callback: value => '$' + value.toLocaleString('en-US')
                         },
                         grid: { color: 'rgba(255,255,255,0.1)' }
                     }
@@ -2282,6 +2010,9 @@ class CryptoTools {
             return;
         }
 
+        if (buyPrice <= 0 || sellPrice <= 0 || quantity <= 0 || feePercent < 0 || feePercent >= 100) {
+            alert('Prices and quantity must be positive; fee must be between 0 and 100%.'); return;
+        }
         const grossCost = buyPrice * quantity;
         const buyFee = grossCost * (feePercent / 100);
         const totalCost = grossCost + buyFee;
@@ -2294,7 +2025,7 @@ class CryptoTools {
         const profitLoss = netRevenue - totalCost;
         const roi = (profitLoss / totalCost) * 100;
 
-        const breakeven = (totalCost / quantity) * (1 + feePercent / 100);
+        const breakeven = NexusData.breakEven(buyPrice, feePercent);
         const target2x = breakeven * 2;
         const target5x = breakeven * 5;
         const target10x = breakeven * 10;
@@ -2321,45 +2052,27 @@ class CryptoTools {
     // SMART CONTRACT SECURITY SCANNER (GoPlus API Entegrasyonu)
     // ==========================================
     initializeSecurityScanner() {
-        const scanBtn = document.getElementById('run-security-scan');
-        if (!scanBtn) return;
-
-        scanBtn.addEventListener('click', async () => {
-            const chainId = document.getElementById('scan-chain').value;
-            const address = document.getElementById('scan-address').value.trim();
-            const resultsBox = document.getElementById('security-scan-results');
-
-            if (!address.startsWith('0x') || address.length !== 42) {
-                alert('Please enter a valid EVM contract address!');
-                return;
+        const button = document.getElementById('run-security-scan');
+        button?.addEventListener('click', async () => {
+            if (button.disabled) return;
+            const address = document.getElementById('scan-address').value.trim().toLowerCase();
+            const chain = document.getElementById('scan-chain').value;
+            const box = document.getElementById('security-scan-results');
+            if (!/^0x[a-f0-9]{40}$/.test(address)) {
+                box.textContent = 'Enter a valid EVM contract address.'; return;
             }
-
-            resultsBox.innerHTML = `<h4>Analyzing Contract...</h4><div class="loading-spinner"></div>`;
-
+            button.disabled = true; box.textContent = 'Checking GoPlus data...';
             try {
-                const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${address}`);
-                const resData = await response.json();
-                
-                if (resData.code === 1 && resData.result[address.toLowerCase()]) {
-                    const data = resData.result[address.toLowerCase()];
-                    
-                    const honeypot = data.is_honeypot === "1" ? "⚠️ Honeypot Risk!" : "✅ Safe";
-                    const buyTax = data.buy_tax ? (parseFloat(data.buy_tax) * 100).toFixed(1) + '%' : '0%';
-                    const sellTax = data.sell_tax ? (parseFloat(data.sell_tax) * 100).toFixed(1) + '%' : '0%';
-                    const openSource = data.is_open_source === "1" ? "✅ Verified Source Code" : "⚠️ Unverified Code Structure";
-
-                    resultsBox.innerHTML = `
-                        <h4>Scan Findings</h4>
-                        <div class="result-row"><span>Honeypot Check:</span><span class="result-value" style="color:${data.is_honeypot === "1" ? '#ef4444' : '#10b981'}">${honeypot}</span></div>
-                        <div class="result-row"><span>Slippage Tax (Buy/Sell):</span><span class="result-value">${buyTax} / ${sellTax}</span></div>
-                        <div class="result-row"><span>Contract Source:</span><span class="result-value">${openSource}</span></div>
-                    `;
-                } else {
-                    resultsBox.innerHTML = `<h4>Scan Findings</h4><p style="color:#ef4444;">No metadata available for this contract on the chosen network.</p>`;
-                }
-            } catch (err) {
-                resultsBox.innerHTML = `<h4>Scan Findings</h4><p style="color:#ef4444;">Scan API connection failed.</p>`;
-            }
+                const response = await NexusData.json('https://api.gopluslabs.io/api/v1/token_security/' + chain + '?contract_addresses=' + address);
+                const data = response.code === 1 ? response.result?.[address] : null;
+                if (!data) throw new Error('No security metadata');
+                const result = NexusData.security(data);
+                box.innerHTML = '<h4>Scan Findings</h4><p data-state="' + result.state + '">' + result.label + '</p>' +
+                    '<p>Buy tax: ' + result.buyTax + ' · Sell tax: ' + result.sellTax + '</p><p>' + result.source + '</p>' +
+                    '<p class="data-note">GoPlus · Checked ' + NexusData.stamp(Date.now()) + '. These checks do not establish overall token safety.</p>';
+            } catch {
+                box.textContent = 'Security data unavailable. Token safety and taxes are unknown.';
+            } finally { button.disabled = false; }
         });
     }
 }
@@ -2381,7 +2094,7 @@ class AdvancedAnalytics {
             binanceBaseUrl: 'https://fapi.binance.com',
             symbols: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT'],
             refreshInterval: 60000, 
-            oiHistoryLimit: 24
+            oiHistoryLimit: 25
         };
 
         this.oiChart = null;
@@ -2392,7 +2105,7 @@ class AdvancedAnalytics {
 
         this.initializeElements();
         this.initializeEventListeners();
-        this.loadAllData();
+        NexusData.activate('advanced-analytics', () => this.loadAllData());
         this.startAutoRefresh();
     }
 
@@ -2425,13 +2138,13 @@ class AdvancedAnalytics {
     async loadAllData() {
         await Promise.all([
             this.loadFundingRates(),
-            this.loadOpenInterest('BTCUSDT')
+            this.loadOpenInterest(this.oiSymbolSelect?.value || 'BTCUSDT')
         ]);
     }
 
     startAutoRefresh() {
         setInterval(() => {
-            this.loadAllData();
+            if (!document.hidden && document.getElementById('advanced-analytics')?.classList.contains('active')) this.loadAllData();
         }, this.config.refreshInterval);
     }
 
@@ -2478,14 +2191,16 @@ class AdvancedAnalytics {
             const fundingResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/fundingRate?symbol=${symbol}&limit=2`
             );
+            if (!fundingResponse.ok) throw new Error('Funding source unavailable');
             const fundingData = await fundingResponse.json();
 
             const markPriceResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/premiumIndex?symbol=${symbol}`
             );
+            if (!markPriceResponse.ok) throw new Error('Mark price source unavailable');
             const markPriceData = await markPriceResponse.json();
 
-            if (fundingData.length > 0 && markPriceData) {
+            if (Array.isArray(fundingData) && fundingData.length > 0 && markPriceData) {
                 // Binance API eskiden yeniye sıralar — en son eleman current
                 const currentRate  = parseFloat(fundingData[fundingData.length - 1].fundingRate);
                 const previousRate = fundingData.length > 1
@@ -2495,9 +2210,11 @@ class AdvancedAnalytics {
                 // Tahmin edilen rate: mark/index premium'dan hesaplanır
                 const markPrice  = parseFloat(markPriceData.markPrice);
                 const indexPrice = parseFloat(markPriceData.indexPrice);
-                const interestRate = parseFloat(markPriceData.interestRate || 0.0001);
-                const premium = indexPrice > 0 ? (markPrice - indexPrice) / indexPrice : 0;
-                const predictedRate = Math.max(-0.0075, Math.min(0.0075, premium + interestRate));
+                const interestRate = NexusData.number(markPriceData.interestRate);
+                const premium = indexPrice > 0 && markPrice > 0 ? (markPrice - indexPrice) / indexPrice : null;
+                const predictedRate = premium !== null && interestRate !== null ? Math.max(-0.0075, Math.min(0.0075, premium + interestRate)) : null;
+                const intervalHours = fundingData.length > 1 ? (Number(fundingData.at(-1).fundingTime) - Number(fundingData.at(-2).fundingTime)) / 3600000 : null;
+                if (!Number.isFinite(currentRate) || !Number.isFinite(previousRate)) return null;
 
                 const nextFundingTime = parseInt(markPriceData.nextFundingTime);
 
@@ -2507,7 +2224,7 @@ class AdvancedAnalytics {
                     previousRate,
                     predictedRate,
                     nextFundingTime,
-                    annualized: currentRate * 3 * 365 * 100
+                    annualized: intervalHours > 0 ? currentRate * (24 / intervalHours) * 365 * 100 : null
                 };
             }
             return null;
@@ -2543,9 +2260,9 @@ class AdvancedAnalytics {
                         </div>
                     </td>
                     <td class="${rateClass}">${(data.currentRate * 100).toFixed(4)}%</td>
-                    <td class="${rateClass}">${(data.predictedRate * 100).toFixed(4)}%</td>
+                    <td class="${rateClass}">${data.predictedRate === null ? '--' : (data.predictedRate * 100).toFixed(4) + '%'}</td>
                     <td>${timeToFunding}</td>
-                    <td class="${rateClass}">${data.annualized.toFixed(2)}%</td>
+                    <td class="${rateClass}">${data.annualized === null ? '--' : data.annualized.toFixed(2) + '%'}</td>
                     <td>
                         <div class="funding-trend">
                             ${trend}
@@ -2579,7 +2296,7 @@ class AdvancedAnalytics {
     updateFundingTimestamp() {
         if (this.fundingLastUpdate) {
             const now = new Date();
-            this.fundingLastUpdate.textContent = `Updated: ${now.toLocaleTimeString()}`;
+            this.fundingLastUpdate.textContent = `Updated: ${now.toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
         }
     }
 
@@ -2588,6 +2305,7 @@ class AdvancedAnalytics {
     // ==========================================
 
     async loadOpenInterest(symbol) {
+        const request = this.oiRequest = (this.oiRequest || 0) + 1;
         try {
             const oiResponse = await fetch(
                 `${this.config.binanceBaseUrl}/fapi/v1/openInterest?symbol=${symbol}`
@@ -2604,8 +2322,10 @@ class AdvancedAnalytics {
             );
             const historyData = await historyResponse.json();
 
+            if(!oiResponse.ok||!priceResponse.ok||!historyResponse.ok||!Array.isArray(historyData))throw new Error('OI source unavailable');
             const currentOI = parseFloat(oiData.openInterest);
             const price = parseFloat(priceData.price);
+            if(!Number.isFinite(currentOI)||!Number.isFinite(price)||price<=0)throw new Error('Invalid OI observation');
             const oiValue = currentOI * price;
 
             let oiChange = 0;
@@ -2615,11 +2335,16 @@ class AdvancedAnalytics {
                 oiChange = ((latestOI - oldestOI) / oldestOI) * 100;
             }
 
+            if (request !== this.oiRequest || this.oiSymbolSelect?.value !== symbol) return;
             this.updateOIStats(currentOI, oiChange, oiValue, symbol);
+            NexusData.status('oi-data-status', 'Binance Futures · ' + symbol + ' · Observed ' + NexusData.stamp(Date.now()));
             this.renderOIChart(historyData, symbol);
 
         } catch (error) {
-            console.error('Error loading open interest:', error);
+            if (request !== this.oiRequest) return;
+            [this.currentOiEl,this.oiChangeEl,this.oiValueEl].forEach(el => {if(el)el.textContent='--';});
+            this.oiChart?.destroy(); this.oiChart = null;
+            NexusData.status('oi-data-status', 'Binance open interest unavailable for ' + symbol, 'unavailable');
         }
     }
 
@@ -2827,7 +2552,7 @@ class AltcoinSeasonIndex {
             btcPerfEl.textContent = `${sign}${btcPerf.toFixed(1)}%`;
             btcPerfEl.style.color = btcPerf >= 0 ? 'var(--green)' : 'var(--red)';
         }
-        if (updateEl) updateEl.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (updateEl) updateEl.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 
     showError() {
@@ -3118,8 +2843,8 @@ class CryptoScreener {
     }
 
     fmtPrice(p) {
-        if (p >= 1) return '$' + p.toLocaleString(undefined, {maximumFractionDigits: 2});
-        return '$' + p.toLocaleString(undefined, {maximumFractionDigits: 6});
+        if (p >= 1) return '$' + p.toLocaleString('en-US', {maximumFractionDigits: 2});
+        return '$' + p.toLocaleString('en-US', {maximumFractionDigits: 6});
     }
     fmtBig(v) {
         if (!v) return '—';
@@ -3223,7 +2948,7 @@ class WatchlistManager {
                     <img src="${coinLogo(c.id)}" onerror="this.style.visibility='hidden'" alt="">
                     <span>${c.name}</span><span class="coin-cell-sym">${c.symbol}</span>
                 </div></td>
-                <td style="font-family:'JetBrains Mono',monospace">${c.price>=1?'$'+c.price.toLocaleString(undefined,{maximumFractionDigits:2}):'$'+c.price.toLocaleString(undefined,{maximumFractionDigits:6})}</td>
+                <td style="font-family:'JetBrains Mono',monospace">${c.price>=1?'$'+c.price.toLocaleString('en-US',{maximumFractionDigits:2}):'$'+c.price.toLocaleString('en-US',{maximumFractionDigits:6})}</td>
                 <td class="${c.change24h>=0?'positive-change':'negative-change'}">${c.change24h>=0?'+':''}${c.change24h.toFixed(2)}%</td>
                 <td class="${c.change7d>=0?'positive-change':'negative-change'}">${c.change7d>=0?'+':''}${c.change7d.toFixed(2)}%</td>
                 <td style="font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">${c.mcap>=1e9?'$'+(c.mcap/1e9).toFixed(2)+'B':'$'+(c.mcap/1e6).toFixed(2)+'M'}</td>
@@ -3290,7 +3015,7 @@ class MarketSentiment {
             this.renderHero(combined);
         }
         const upd = document.getElementById('sentiment-update');
-        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 
     setComp(key, value, note, barPct, color) {
@@ -3751,7 +3476,7 @@ handleMessage(event) {
         if (!latest || now - latest.timestamp > 15000) {
             this.timeline.push({
                 timestamp: now,
-                label: new Date(now).toLocaleTimeString(),
+                label: new Date(now).toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC',
                 long: this.totalLong,
                 short: this.totalShort
             });
@@ -3793,7 +3518,7 @@ handleMessage(event) {
         if (this.els.largest) this.els.largest.textContent = this.largest ? this.formatCurrency(this.largest.value) : '$0';
         if (this.els.largestSymbol) {
             this.els.largestSymbol.textContent = this.largest
-                ? `${this.largest.symbol} · ${this.largest.side} · ${this.largest.time.toLocaleTimeString()}`
+                ? `${this.largest.symbol} · ${this.largest.side} · ${this.largest.time.toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`
                 : '--';
         }
 
@@ -3801,7 +3526,7 @@ handleMessage(event) {
         if (this.els.whaleNote) this.els.whaleNote.textContent = `Above ${this.formatCurrency(Number(this.els.whaleThreshold?.value || 250000))}`;
 
         if (this.els.rate) this.els.rate.textContent = this.getLiquidationsPerMinute().toFixed(1);
-        if (this.els.lastUpdate) this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+        if (this.els.lastUpdate) this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
 
         this.renderTable(filtered);
         this.renderLeaderboard(symbolStats);
@@ -3831,7 +3556,7 @@ handleMessage(event) {
 
             return `
                 <tr class="liq-row-${item.side.toLowerCase()} ${index === 0 ? 'liq-new-row' : ''}">
-                    <td class="liq-mono liq-muted">${item.time.toLocaleTimeString()}</td>
+                    <td class="liq-mono liq-muted">${item.time.toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}</td>
                     <td>
                         <div class="liq-symbol-cell">
                             <strong>${this.escapeHtml(item.symbol)}</strong>
@@ -3959,7 +3684,7 @@ handleMessage(event) {
         if (!this.timeline.length) {
             this.timeline.push({
                 timestamp: Date.now(),
-                label: new Date().toLocaleTimeString(),
+                label: new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC',
                 long: this.totalLong,
                 short: this.totalShort
             });
@@ -4402,18 +4127,18 @@ getFallbackSymbols() {
         const numeric = Number(value || 0);
 
         if (numeric >= 1000) {
-            return `$${numeric.toLocaleString(undefined, {
+            return `$${numeric.toLocaleString('en-US', {
                 maximumFractionDigits: 2
             })}`;
         }
 
         if (numeric >= 1) {
-            return `$${numeric.toLocaleString(undefined, {
+            return `$${numeric.toLocaleString('en-US', {
                 maximumFractionDigits: 4
             })}`;
         }
 
-        return `$${numeric.toLocaleString(undefined, {
+        return `$${numeric.toLocaleString('en-US', {
             maximumFractionDigits: 8
         })}`;
     }
@@ -4422,12 +4147,12 @@ getFallbackSymbols() {
         const numeric = Number(value || 0);
 
         if (numeric >= 1000) {
-            return numeric.toLocaleString(undefined, {
+            return numeric.toLocaleString('en-US', {
                 maximumFractionDigits: 2
             });
         }
 
-        return numeric.toLocaleString(undefined, {
+        return numeric.toLocaleString('en-US', {
             maximumFractionDigits: 4
         });
     }
@@ -4481,10 +4206,11 @@ class CycleIndicators {
             // Günlük klines (Pi Cycle 350DMA + Mayer 200DMA için)
             const dailyUrl = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000';
             const weeklyUrl = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1w&limit=300';
-            const [daily, weekly] = await Promise.all([
-                fetch(dailyUrl).then(r => r.json()),
-                fetch(weeklyUrl).then(r => r.json())
+            const [dailyRaw, weeklyRaw] = await Promise.all([
+                NexusData.json(dailyUrl), NexusData.json(weeklyUrl)
             ]);
+            const daily=dailyRaw.filter(k=>Number(k[6])<Date.now());
+            const weekly=weeklyRaw.filter(k=>Number(k[6])<Date.now());
 
             const closes = daily.map(k => parseFloat(k[4]));
             const times = daily.map(k => k[0]);
@@ -4502,12 +4228,17 @@ class CycleIndicators {
             const wma200 = this.sma(wCloses, 200, wCloses.length - 1);
 
             // Stock-to-Flow
-            const stock = 19850000;           // ~ dolaşımdaki arz
-            const blocksPerYear = 144 * 365;
-            const flow = 3.125 * blocksPerYear; // halving sonrası blok ödülü
-            const s2f = stock / flow;
-            // Basit S2F model (PlanB regresyonuna yakın): price = e^(3.3*ln(S2F) - 1.5)
-            const s2fModel = Math.exp(3.3 * Math.log(s2f) - 1.5);
+            let s2f = null;
+            try {
+                const [ticker,height] = await Promise.all([
+                    cpFetch('https://api.coinpaprika.com/v1/tickers/btc-bitcoin'),
+                    fetch('https://mempool.space/api/blocks/tip/height',{signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw new Error('Height unavailable');return r.text();})
+                ]);
+                const stock=NexusData.number(ticker.total_supply);
+                const subsidy=50/Math.pow(2,Math.floor(Number(height)/210000));
+                if(stock>0&&subsidy>0&&Number.isFinite(subsidy))s2f=stock/(subsidy*144*365);
+            } catch {}
+            const s2fModel = null;
 
             const mayer = (dma200 && price) ? price / dma200 : null;
 
@@ -4516,7 +4247,7 @@ class CycleIndicators {
             this.renderChart(times, closes, dma111, dma350);
 
             const upd = document.getElementById('cyc-update');
-            if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString() + ' · Source: Binance';
+            if (upd) upd.textContent = 'Checked: ' + NexusData.stamp(Date.now()) + ' · MA: completed Binance candles · S2F: CoinPaprika supply + mempool block height';
         } catch (e) {
             console.error('CycleIndicators error:', e);
             this.loaded = false;
@@ -4525,7 +4256,7 @@ class CycleIndicators {
 
     fmtUsd(v) {
         if (v == null) return '--';
-        return '$' + Math.round(v).toLocaleString();
+        return '$' + Math.round(v).toLocaleString('en-US');
     }
 
     renderCards(d) {
@@ -4535,7 +4266,8 @@ class CycleIndicators {
         if (d.dma111 && d.dma350x2) {
             const ratio = d.dma111 / d.dma350x2;
             let status, color;
-            if (ratio >= 0.95)      { status = '🔴 Top Signal'; color = 'var(--red)'; }
+            if (ratio >= 1)         { status = '🔴 Above crossover threshold'; color = 'var(--red)'; }
+            else if (ratio >= 0.95) { status = '🟡 Near crossover — no top signal'; color = 'var(--yellow)'; }
             else if (ratio >= 0.8)  { status = '🟡 Heating Up'; color = 'var(--yellow)'; }
             else                    { status = '🟢 Not Topped'; color = 'var(--green)'; }
             if (piEl) { piEl.textContent = status; piEl.style.color = color; }
@@ -4572,8 +4304,8 @@ class CycleIndicators {
         // Stock-to-Flow
         const s2fEl = document.getElementById('cyc-s2f');
         const s2fModelEl = document.getElementById('cyc-s2f-model');
-        if (s2fEl) s2fEl.textContent = d.s2f.toFixed(0);
-        if (s2fModelEl) s2fModelEl.textContent = 'Model: ' + this.fmtUsd(d.s2fModel);
+        if (s2fEl) s2fEl.textContent = d.s2f === null ? '--' : d.s2f.toFixed(1);
+        if (s2fModelEl) s2fModelEl.textContent = d.s2f === null ? 'Supply / issuance source unavailable' : 'Reported supply ÷ annualized subsidy · assumes 144 blocks/day';
     }
 
     renderBand(mayer) {
@@ -4588,11 +4320,9 @@ class CycleIndicators {
 
         let name;
         if (mayer < 0.8) name = 'Fire Sale';
-        else if (mayer < 1.1) name = 'Accumulate';
-        else if (mayer < 1.5) name = 'Cheap';
-        else if (mayer < 2.0) name = 'Fair';
-        else if (mayer < 2.4) name = 'Getting Hot';
-        else name = 'Bubble';
+        else if (mayer <= 1) name = 'Undervalued';
+        else if (mayer < 2.4) name = 'Fair';
+        else name = 'Overheated';
         if (label) label.textContent = name;
     }
 
@@ -4870,7 +4600,7 @@ class CorrelationMatrix {
         el.innerHTML = html;
 
         const upd = document.getElementById('corr-update');
-        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 }
 
@@ -4969,7 +4699,7 @@ class YieldTracker {
             </tr>`).join('');
 
         const upd = document.getElementById('yield-update');
-        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 }
 
@@ -4989,8 +4719,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Page switching
     function showSection(sectionId) {
+        if(!Array.from(pages).some(p=>p.id===sectionId))return;
+        if(location.hash!=='#'+sectionId)history.pushState(null,'','#'+sectionId);
         pages.forEach(p => p.classList.toggle('active', p.id === sectionId));
         links.forEach(l => l.classList.toggle('active', l.dataset.section === sectionId));
+        document.dispatchEvent(new CustomEvent('nexus:section',{detail:sectionId}));
+        document.querySelectorAll('.nav-favorite').forEach(button=>button.setAttribute('aria-current',button.dataset.section===sectionId?'page':'false'));
 
         // Charts/widgets hidden at init need a resize nudge to render correctly
         setTimeout(() => {
@@ -5014,6 +4748,54 @@ document.addEventListener('DOMContentLoaded', () => {
             sidebar?.classList.remove('open');
             overlay?.classList.remove('open');
         });
+    });
+
+    const openHash=()=>{
+        const id=location.hash.slice(1);
+        const link=Array.from(links).find(l=>l.dataset.section===id);
+        if(link&&!document.getElementById(id)?.classList.contains('active'))link.click();
+    };
+    window.addEventListener('hashchange',openHash);
+    window.addEventListener('popstate',openHash);
+    setTimeout(openHash,0);
+
+    let favorites=[];
+    try{favorites=JSON.parse(localStorage.getItem('nexus-favorites')||'[]');}catch{}
+    if(!Array.isArray(favorites))favorites=[];
+    const favoritesBox=document.getElementById('sidebar-favorites');
+    function renderFavorites(){
+        if(!favoritesBox)return;
+        favoritesBox.replaceChildren();
+        for(const id of favorites){
+            const original=Array.from(links).find(l=>l.dataset.section===id);
+            if(!original)continue;
+            const button=document.createElement('button');
+            button.className='nav-favorite';button.dataset.section=id;
+            button.textContent=original.textContent.trim();
+            button.addEventListener('click',()=>original.click());
+            favoritesBox.append(button);
+        }
+        if(!favoritesBox.children.length)favoritesBox.textContent='Use ☆ to pin a section.';
+    }
+    links.forEach(link=>{
+        const row=document.createElement('div');row.className='sidebar-item';
+        link.before(row);row.append(link);
+        const star=document.createElement('button');star.className='nav-star';
+        const id=link.dataset.section,label=link.textContent.trim();
+        const paint=()=>{star.textContent=favorites.includes(id)?'★':'☆';star.setAttribute('aria-pressed',String(favorites.includes(id)));star.setAttribute('aria-label','Favorite '+label);};
+        paint();
+        star.addEventListener('click',()=>{
+            favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];
+            try{localStorage.setItem('nexus-favorites',JSON.stringify(favorites));}catch{}
+            paint();renderFavorites();
+        });
+        row.append(star);
+    });
+    renderFavorites();
+    document.getElementById('sidebar-search')?.addEventListener('input',event=>{
+        const query=event.target.value.trim().toLowerCase();
+        links.forEach(link=>{link.parentElement.hidden=!link.textContent.toLowerCase().includes(query);});
+        document.querySelectorAll('.sidebar-group-label').forEach(label=>{label.hidden=!!query;});
     });
 
     // Mobile toggle
@@ -5090,7 +4872,7 @@ class HalvingCountdown {
         }
 
         const metaEl = document.getElementById('halving-meta');
-        if (metaEl) metaEl.textContent = `at block ${this.targetBlock.toLocaleString()} · ${blocksRemaining.toLocaleString()} blocks remaining`;
+        if (metaEl) metaEl.textContent = `at block ${this.targetBlock.toLocaleString('en-US')} · ${blocksRemaining.toLocaleString('en-US')} blocks remaining`;
 
         // Progress bar (% within current halving cycle)
         const cycleStart = this.targetBlock - this.halvingInterval;
@@ -5182,7 +4964,7 @@ class BTCMetrics {
 
             // Block height
             const height = parseInt(await fetch('https://mempool.space/api/blocks/tip/height').then(r => r.text()));
-            this.setText('btc-block-height', height.toLocaleString());
+            this.setText('btc-block-height', height.toLocaleString('en-US'));
             this.setText('btc-block-time', 'avg block time ~10 min');
 
             // Difficulty adjustment
@@ -5217,7 +4999,7 @@ class BTCMetrics {
         // Mempool stats
         try {
             const mp = await fetch('https://mempool.space/api/mempool').then(r => r.json());
-            this.setText('btc-mempool-count', (mp.count || 0).toLocaleString());
+            this.setText('btc-mempool-count', (mp.count || 0).toLocaleString('en-US'));
 
             // vsize: bytes → MB
             const mbSize = (mp.vsize || 0) / 1e6;
@@ -5231,7 +5013,7 @@ class BTCMetrics {
             const txRes = await fetch('https://blockchain.info/q/24hrtransactioncount?cors=true');
             const txCount = parseInt(await txRes.text());
             if (!isNaN(txCount)) {
-                this.setText('btc-24h-tx', txCount.toLocaleString());
+                this.setText('btc-24h-tx', txCount.toLocaleString('en-US'));
             }
         } catch (e) {
             // Fallback: hesapla blocks/24h × avg txs
@@ -5239,7 +5021,7 @@ class BTCMetrics {
                 const blocks24h = await fetch('https://mempool.space/api/v1/mining/blocks/24h').then(r => r.json());
                 const blockCount = blocks24h.blockCount || 144;
                 // Avg ~3000 txs/block typical
-                this.setText('btc-24h-tx', (blockCount * 3000).toLocaleString() + '~');
+                this.setText('btc-24h-tx', (blockCount * 3000).toLocaleString('en-US') + '~');
             } catch (e2) {
                 this.setText('btc-24h-tx', '~432K');
             }
@@ -5310,7 +5092,7 @@ class BTCMetrics {
 
     updateTimestamp() {
         const el = document.getElementById('btc-last-update');
-        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 
     formatBig(value) {
@@ -5319,7 +5101,7 @@ class BTCMetrics {
         if (value >= 1e12) return (value / 1e12).toFixed(2) + 'T';
         if (value >= 1e9)  return (value / 1e9).toFixed(2) + 'B';
         if (value >= 1e6)  return (value / 1e6).toFixed(2) + 'M';
-        return value.toLocaleString();
+        return value.toLocaleString('en-US');
     }
 
     formatUsd(value) {
@@ -5327,19 +5109,19 @@ class BTCMetrics {
         if (value >= 1e12) return '$' + (value / 1e12).toFixed(2) + 'T';
         if (value >= 1e9)  return '$' + (value / 1e9).toFixed(2) + 'B';
         if (value >= 1e6)  return '$' + (value / 1e6).toFixed(2) + 'M';
-        return '$' + value.toLocaleString();
+        return '$' + value.toLocaleString('en-US');
     }
 
     formatBtc(value) {
         if (!value) return '0';
         if (value >= 1e6) return (value / 1e6).toFixed(2) + 'M';
         if (value >= 1e3) return (value / 1e3).toFixed(1) + 'K';
-        return value.toLocaleString();
+        return value.toLocaleString('en-US');
     }
 
     formatPrice(value) {
         if (!value) return '0';
-        return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 }
 
@@ -5360,17 +5142,18 @@ class WhaleAlertTracker {
         this.activeChain = 'bitcoin';
         this.threshold = 1000000;
         this.transactions = [];
-        this.btcPrice = 100000;
-        this.ethPrice = 3500;
+        this.btcPrice = null;
+        this.ethPrice = null;
         this.refreshInterval = null;
         this.init();
     }
 
     async init() {
         this.bindEvents();
-        await this.fetchPrices();
-        await this.loadTransactions();
-        this.refreshInterval = setInterval(() => this.loadTransactions(), 3 * 60 * 1000);
+        NexusData.activate('whale-alert',()=>this.loadTransactions());
+        this.refreshInterval = setInterval(() => {
+            if(!document.hidden&&document.getElementById('whale-alert')?.classList.contains('active'))this.loadTransactions();
+        },3*60*1000);
     }
 
     async fetchPrices() {
@@ -5380,7 +5163,7 @@ class WhaleAlertTracker {
             const eth = tickers.find(t => t.id === 'eth-ethereum');
             if (btc?.quotes?.USD?.price) this.btcPrice = btc.quotes.USD.price;
             if (eth?.quotes?.USD?.price) this.ethPrice = eth.quotes.USD.price;
-        } catch (e) { /* fallbacks remain */ }
+        } catch { this.btcPrice=null;this.ethPrice=null; }
     }
 
     bindEvents() {
@@ -5405,6 +5188,8 @@ class WhaleAlertTracker {
     }
 
     async loadTransactions() {
+        const request=this.request=(this.request||0)+1;
+        const selectedChain=this.activeChain;
         const list = document.getElementById('whale-list');
         if (list && this.transactions.length === 0) {
             list.innerHTML = `
@@ -5415,6 +5200,9 @@ class WhaleAlertTracker {
         }
 
         try {
+            await this.fetchPrices();
+            if(request!==this.request)return;
+            if((selectedChain!=='ethereum'&&!(this.btcPrice>0))||(selectedChain!=='bitcoin'&&!(this.ethPrice>0)))throw new Error('Price source unavailable');
             let transactions = [];
             if (this.activeChain === 'all') {
                 const [btc, eth] = await Promise.all([this.fetchBitcoin(), this.fetchEthereum()]);
@@ -5424,50 +5212,28 @@ class WhaleAlertTracker {
             } else if (this.activeChain === 'ethereum') {
                 transactions = await this.fetchEthereum();
             }
+            if(request!==this.request)return;
             this.transactions = transactions;
             this.render();
             this.updateStats();
             this.updateTimestamp();
         } catch (e) {
             console.error('WhaleAlertTracker error:', e);
+            if(request!==this.request)return;
+            ['whale-count','whale-volume','whale-largest','whale-avg'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='--';});
+            NexusData.status('whale-last-update','Source unavailable · No empty scan result is inferred','unavailable');
             this.showError();
         }
     }
 
     async fetchBitcoin() {
-        try {
-            // mempool.space: son 3 bloğun txlerini tara, USD üzerinden filtrele
-            const blocks = await fetch('https://mempool.space/api/v1/blocks').then(r => r.json());
-            const minBtc = this.threshold / this.btcPrice;
-            const largeTxs = [];
-
-            // Son 3 bloğa bak (her blok ~10 dakikada bir)
-            for (const block of blocks.slice(0, 3)) {
-                try {
-                    const txs = await fetch(`https://mempool.space/api/block/${block.id}/txs`).then(r => r.json());
-                    for (const tx of txs) {
-                        const totalSats = (tx.vout || []).reduce((s, v) => s + (v.value || 0), 0);
-                        const totalBtc = totalSats / 1e8;
-                        if (totalBtc >= minBtc) {
-                            largeTxs.push({
-                                chain: 'BTC',
-                                chainColor: '#F7931A',
-                                chainSymbol: '₿',
-                                hash: tx.txid,
-                                amount: totalBtc,
-                                amountUsd: totalBtc * this.btcPrice,
-                                timestamp: (tx.status?.block_time || block.timestamp) * 1000,
-                                explorer: `https://mempool.space/tx/${tx.txid}`
-                            });
-                        }
-                    }
-                } catch (e) { /* skip this block */ }
-            }
-            return largeTxs.sort((a, b) => b.amountUsd - a.amountUsd).slice(0, 30);
-        } catch (e) {
-            console.error('BTC whale fetch:', e);
-            return [];
-        }
+        const payload=await NexusData.json('/api/btc-transfers',{ttl:60000,timeout:25000});
+        if(!payload.complete||!Array.isArray(payload.blocks))throw new Error('Incomplete BTC scan');
+        this.btcCoverage=payload.blocks.reduce((n,b)=>n+b.scannedTransactions,0)+' transactions in 3 complete BTC blocks';
+        return payload.blocks.flatMap(block=>block.transactions)
+            .filter(tx=>tx.amount*this.btcPrice>=this.threshold)
+            .map(tx=>({...tx,chain:'BTC',chainColor:'#F7931A',chainSymbol:'₿',amountUsd:tx.amount*this.btcPrice,explorer:'https://mempool.space/tx/'+tx.hash}))
+            .sort((a,b)=>b.amountUsd-a.amountUsd);
     }
 
     async fetchEthereum() {
@@ -5486,6 +5252,7 @@ class WhaleAlertTracker {
                 const blockNumRes = await fetch(rpc, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    signal: AbortSignal.timeout(8000),
                     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
                 });
                 if (!blockNumRes.ok) continue;
@@ -5501,12 +5268,13 @@ class WhaleAlertTracker {
                     const blockRes = await fetch(rpc, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
+                        signal: AbortSignal.timeout(8000),
                         body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'eth_getBlockByNumber', params: [hexNum, true] })
                     });
-                    if (!blockRes.ok) continue;
+                    if (!blockRes.ok) throw new Error('Incomplete ETH scan');
                     const blockData = await blockRes.json();
                     const block = blockData.result;
-                    if (!block) continue;
+                    if (!block || !Array.isArray(block.transactions)) throw new Error('Incomplete ETH block');
 
                     const blockTime = parseInt(block.timestamp, 16) * 1000;
                     const minEth = this.threshold / this.ethPrice;
@@ -5531,15 +5299,14 @@ class WhaleAlertTracker {
                 }
 
                 // Eğer en az 1 RPC başarılı olduysa, sessizce return et
-                return txsAll.sort((a, b) => b.amountUsd - a.amountUsd).slice(0, 30);
+                return txsAll.sort((a, b) => b.amountUsd - a.amountUsd);
             } catch (e) {
                 // Sessizce sonraki RPC'ye geç (browser zaten ERR_BLOCKED_BY_CLIENT loglar)
                 continue;
             }
         }
         // Tüm RPC'ler fail ettiyse sadece o zaman uyar
-        console.warn('All ETH RPC endpoints failed — whale data unavailable');
-        return [];
+        throw new Error('ETH RPC data unavailable');
     }
 
     render() {
@@ -5549,7 +5316,7 @@ class WhaleAlertTracker {
         if (this.transactions.length === 0) {
             list.innerHTML = `
                 <div class="whale-empty">
-                    No whale transactions found above $${this.formatNum(this.threshold)}
+                    No matches in the scanned block window above $${this.formatNum(this.threshold)}
                     <br><small style="color:var(--text-muted);">Try lowering the threshold or check back in a few minutes.</small>
                 </div>`;
             return;
@@ -5559,7 +5326,7 @@ class WhaleAlertTracker {
             const shortHash = tx.hash.substring(0, 8) + '...' + tx.hash.substring(tx.hash.length - 6);
             const relTime = this.formatRelativeTime(tx.timestamp);
             const usdF = this.formatUsd(tx.amountUsd);
-            const amountF = tx.amount.toLocaleString(undefined, { maximumFractionDigits: 4 });
+            const amountF = tx.amount.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
             return `
                 <div class="whale-tx">
@@ -5570,7 +5337,7 @@ class WhaleAlertTracker {
                             <span class="whale-tx-usd">${usdF}</span>
                         </div>
                         <div class="whale-tx-row2">
-                            <span class="whale-tx-time" title="${new Date(tx.timestamp).toLocaleString()}">${relTime}</span>
+                            <span class="whale-tx-time" title="${new Date(tx.timestamp).toLocaleString('en-US')}">${relTime}</span>
                             <span class="whale-tx-sep">·</span>
                             <a href="${tx.explorer}" target="_blank" rel="noopener" class="whale-tx-hash" title="${tx.hash}">${shortHash}</a>
                         </div>
@@ -5595,7 +5362,7 @@ class WhaleAlertTracker {
 
     updateTimestamp() {
         const el = document.getElementById('whale-last-update');
-        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (el) el.textContent = 'Checked: '+NexusData.stamp(Date.now())+' · '+(this.activeChain==='ethereum'?'2 complete ETH blocks; native transfers only':this.btcCoverage||'BTC block scan')+(this.activeChain==='all'?' + 2 ETH blocks; native transfers only':'')+' · Showing up to 40 matches; totals cover all matches in this window.';
     }
 
     showError() {
@@ -5618,7 +5385,7 @@ class WhaleAlertTracker {
         if (sec < 60) return 'just now';
         if (min < 60) return `${min} min ago`;
         if (hr < 24) return `${hr}h ago`;
-        return new Date(ts).toLocaleDateString();
+        return new Date(ts).toLocaleDateString('en-US', {timeZone:'UTC'});
     }
 
     formatUsd(value) {
@@ -5630,7 +5397,7 @@ class WhaleAlertTracker {
     }
 
     formatNum(value) {
-        return value.toLocaleString();
+        return value.toLocaleString('en-US');
     }
 }
 
@@ -5792,7 +5559,7 @@ class LongShortTracker {
 
     updateTimestamp() {
         const el = document.getElementById('ls-last-update');
-        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 }
 
@@ -5979,7 +5746,7 @@ class DeFiTracker {
 
         // Protocol & chain count
         const countEl = document.getElementById('defi-protocol-count');
-        if (countEl) countEl.textContent = this.protocols.length.toLocaleString();
+        if (countEl) countEl.textContent = this.protocols.length.toLocaleString('en-US');
         const chainCountEl = document.getElementById('defi-chain-count');
         if (chainCountEl) chainCountEl.textContent = `${this.chains.length} chains`;
 
@@ -6130,12 +5897,12 @@ class DeFiTracker {
         if (value >= 1e12) return '$' + (value / 1e12).toFixed(2) + 'T';
         if (value >= 1e9)  return '$' + (value / 1e9).toFixed(2) + 'B';
         if (value >= 1e6)  return '$' + (value / 1e6).toFixed(2) + 'M';
-        return '$' + value.toLocaleString();
+        return '$' + value.toLocaleString('en-US');
     }
 
     updateTimestamp() {
         const el = document.getElementById('defi-last-update');
-        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (el) el.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 
     showError() {
@@ -6175,138 +5942,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const advancedAnalytics = new AdvancedAnalytics();
     }
 });
-// ============================================================================
-// ALPHA NEXUS - SMART CONTRACT SECURITY SCANNER PATCH
-// ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    const scanBtn = document.getElementById('run-security-scan');
-    const resultsBox = document.getElementById('security-scan-results');
-
-    if (!scanBtn || !resultsBox) return;
-
-    scanBtn.addEventListener('click', async () => {
-        const chainId = document.getElementById('scan-chain').value;
-        const address = document.getElementById('scan-address').value.trim();
-
-        if (!address.startsWith('0x') || address.length !== 42) {
-            alert('Please enter a valid EVM contract address!');
-            return;
-        }
-
-        // Yükleniyor durumunu siberpunk temasına uygun şekilde basıyoruz
-        resultsBox.innerHTML = `
-            <h4>Analyzing Contract...</h4>
-            <div class="loading-spinner" style="margin: 1.5rem auto; width: 35px; height: 35px; border: 3px solid rgba(255,107,0,0.1); border-top-color: #ff6b00; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-        `;
-
-        try {
-            const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${address}`);
-            const resData = await response.json();
-            
-            if (resData.code === 1 && resData.result[address.toLowerCase()]) {
-                const data = resData.result[address.toLowerCase()];
-                
-                // Risk parametrelerini dinamik analiz et
-                const honeypot = data.is_honeypot === "1" ? "⚠️ Honeypot Risk!" : "✅ Safe";
-                const honeypotColor = data.is_honeypot === "1" ? "#ef4444" : "#10b981";
-                const buyTax = data.buy_tax ? (parseFloat(data.buy_tax) * 100).toFixed(1) + '%' : '0%';
-                const sellTax = data.sell_tax ? (parseFloat(data.sell_tax) * 100).toFixed(1) + '%' : '0%';
-                const openSource = data.is_open_source === "1" ? "✅ Verified Source" : "⚠️ Unverified Code";
-
-                resultsBox.innerHTML = `
-                    <h4>Scan Findings</h4>
-                    <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
-                        <span>Honeypot Check:</span>
-                        <span style="font-weight: 700; color: ${honeypotColor};">${honeypot}</span>
-                    </div>
-                    <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
-                        <span>Slippage Tax (Buy/Sell):</span>
-                        <span style="font-weight: 700; color: #ffffff;">${buyTax} / ${sellTax}</span>
-                    </div>
-                    <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0;">
-                        <span>Contract Source:</span>
-                        <span style="font-weight: 700; color: #ffffff;">${openSource}</span>
-                    </div>
-                `;
-            } else {
-                resultsBox.innerHTML = `
-                    <h4>Scan Findings</h4>
-                    <p style="color: #ef4444; font-size: 0.9rem;">No metadata found. Please check if you selected the right blockchain network.</p>
-                `;
-            }
-        } catch (err) {
-            resultsBox.innerHTML = `
-                <h4>Scan Findings</h4>
-                <p style="color: #ef4444; font-size: 0.9rem;">Scan request failed. Network connection error.</p>
-            `;
-        }
-    });
-});
-// ============================================================================
-// ALPHA NEXUS - TOOLS INTERACTION PATCH (CONVERTER & SECURITY SCANNER)
-// ============================================================================
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. GoPlus Akıllı Sözleşme Güvenlik Tarayıcısı İşleyicisi
-    const scanBtn = document.getElementById('run-security-scan');
-    const resultsBox = document.getElementById('security-scan-results');
-
-    if (scanBtn && resultsBox) {
-        scanBtn.addEventListener('click', async () => {
-            const chainId = document.getElementById('scan-chain').value;
-            const address = document.getElementById('scan-address').value.trim();
-
-            if (!address.startsWith('0x') || address.length !== 42) {
-                alert('Please enter a valid EVM contract address!');
-                return;
-            }
-
-            resultsBox.innerHTML = `
-                <h4>Analyzing Contract...</h4>
-                <div class="loading-spinner" style="margin: 1.5rem auto; width: 35px; height: 35px; border: 3px solid rgba(255,107,0,0.1); border-top-color: #ff6b00; border-radius: 50%; animation: spin 1s linear infinite;"></div>
-            `;
-
-            try {
-                const response = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${address}`);
-                const resData = await response.json();
-                
-                if (resData.code === 1 && resData.result[address.toLowerCase()]) {
-                    const data = resData.result[address.toLowerCase()];
-                    
-                    const honeypot = data.is_honeypot === "1" ? "⚠️ Honeypot Risk!" : "✅ Safe";
-                    const honeypotColor = data.is_honeypot === "1" ? "#ef4444" : "#10b981";
-                    const buyTax = data.buy_tax ? (parseFloat(data.buy_tax) * 100).toFixed(1) + '%' : '0%';
-                    const sellTax = data.sell_tax ? (parseFloat(data.sell_tax) * 100).toFixed(1) + '%' : '0%';
-                    const openSource = data.is_open_source === "1" ? "✅ Verified Source" : "⚠️ Unverified Code";
-
-                    resultsBox.innerHTML = `
-                        <h4>Scan Findings</h4>
-                        <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
-                            <span>Honeypot Check:</span>
-                            <span style="font-weight: 700; color: ${honeypotColor};">${honeypot}</span>
-                        </div>
-                        <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0; border-bottom: 1px solid #333;">
-                            <span>Slippage Tax (Buy/Sell):</span>
-                            <span style="font-weight: 700; color: #ffffff;">${buyTax} / ${sellTax}</span>
-                        </div>
-                        <div class="result-row" style="display: flex; justify-content: space-between; padding: 0.85rem 0;">
-                            <span>Contract Source:</span>
-                            <span style="font-weight: 700; color: #ffffff;">${openSource}</span>
-                        </div>
-                    `;
-                } else {
-                    resultsBox.innerHTML = `
-                        <h4>Scan Findings</h4>
-                        <p style="color: #ef4444; font-size: 0.9rem;">No metadata found. Please check network selection.</p>
-                    `;
-                }
-            } catch (err) {
-                resultsBox.innerHTML = `
-                    <h4>Scan Findings</h4>
-                    <p style="color: #ef4444; font-size: 0.9rem;">API request failed. Network connection error.</p>
-                `;
-            }
-        });
-    }
+    document.getElementById('run-converter')?.addEventListener('click', convertCrypto);
 });
 
 // Crypto Converter — CoinPaprika ile
@@ -6344,35 +5981,24 @@ async function convertCrypto() {
         const totalUsd = usdPrice * amount;
         let finalValue = totalUsd;
         let toLabel = 'USD';
+        let fxAsOf = '';
 
-        // EUR ve TRY için USD üzerinden çevir (alternative.me Fear & Greed gibi free FX API)
         if (to === 'eur' || to === 'try') {
-            try {
-                const fxResponse = await fetch(`https://open.er-api.com/v6/latest/USD`);
-                const fxData = await fxResponse.json();
-                if (fxData.result === 'success' && fxData.rates) {
-                    if (to === 'eur') {
-                        finalValue = totalUsd * (fxData.rates.EUR || 0.92);
-                        toLabel = 'EUR';
-                    } else if (to === 'try') {
-                        finalValue = totalUsd * (fxData.rates.TRY || 34);
-                        toLabel = 'TRY';
-                    }
-                }
-            } catch (fxErr) {
-                console.error('FX API error:', fxErr);
-            }
-        } else if (to === 'usd') {
-            toLabel = 'USD';
+            const fxData = await NexusData.json('https://open.er-api.com/v6/latest/USD', {ttl:300000});
+            const rate = NexusData.number(fxData.rates?.[to.toUpperCase()]);
+            if (fxData.result !== 'success' || !(rate > 0)) throw new Error('Exchange rate unavailable');
+            finalValue = totalUsd * rate;
+            toLabel = to.toUpperCase();
+            fxAsOf = fxData.time_last_update_utc ? ' · FX report: ' + NexusData.escape(fxData.time_last_update_utc) : '';
         }
 
         resultEl.innerHTML = `
             <div style="font-size: 1rem; color: var(--text-secondary, #94a3b8); margin-bottom: 0.5rem;">Total Value:</div>
             <div style="font-size: 1.4rem; font-weight: 700; color: var(--green, #10b981); font-family: 'JetBrains Mono', monospace;">
-                ${amount.toLocaleString()} ${ticker.symbol} = ${finalValue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${toLabel}
+                ${amount.toLocaleString('en-US')} ${ticker.symbol} = ${finalValue.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${toLabel}
             </div>
             <div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.4rem;">
-                1 ${ticker.symbol} = $${usdPrice.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 6})}
+                1 ${ticker.symbol} = $${usdPrice.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 6})}${fxAsOf}
             </div>
         `;
     } catch (e) {
@@ -6505,7 +6131,7 @@ class MultipleChartsWorkspace {
         });
 
         if (this.els.lastUpdate) {
-            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
         }
 
         this.setStatus(`${symbols.length} charts rendered successfully.`);
@@ -6781,11 +6407,11 @@ class OrderBook {
         const bidVol = bids.reduce((s, b) => s + b.qty, 0);
         const askVol = asks.reduce((s, a) => s + a.qty, 0);
 
-        const fmtP = (p) => p >= 1 ? p.toLocaleString(undefined, {maximumFractionDigits: 2}) : p.toLocaleString(undefined, {maximumFractionDigits: 6});
+        const fmtP = (p) => p >= 1 ? p.toLocaleString('en-US', {maximumFractionDigits: 2}) : p.toLocaleString('en-US', {maximumFractionDigits: 6});
         document.getElementById('ob-mid').textContent = '$' + fmtP(mid);
         document.getElementById('ob-spread').textContent = '$' + fmtP(spread) + ` (${spreadPct.toFixed(3)}%)`;
-        document.getElementById('ob-bid-vol').textContent = bidVol.toLocaleString(undefined, {maximumFractionDigits: 2});
-        document.getElementById('ob-ask-vol').textContent = askVol.toLocaleString(undefined, {maximumFractionDigits: 2});
+        document.getElementById('ob-bid-vol').textContent = bidVol.toLocaleString('en-US', {maximumFractionDigits: 2});
+        document.getElementById('ob-ask-vol').textContent = askVol.toLocaleString('en-US', {maximumFractionDigits: 2});
 
         const maxQty = Math.max(...bids.map(b => b.qty), ...asks.map(a => a.qty));
 
@@ -6795,13 +6421,13 @@ class OrderBook {
             <div class="ob-row">
                 <div class="ob-row-fill" style="width:${(b.qty/maxQty*100).toFixed(1)}%"></div>
                 <span class="ob-price-bid">$${fmtP(b.price)}</span>
-                <span class="ob-amt">${b.qty.toLocaleString(undefined,{maximumFractionDigits:3})}</span>
+                <span class="ob-amt">${b.qty.toLocaleString('en-US',{maximumFractionDigits:3})}</span>
             </div>`).join('');
         if (asksEl) asksEl.innerHTML = asks.map(a => `
             <div class="ob-row">
                 <div class="ob-row-fill" style="width:${(a.qty/maxQty*100).toFixed(1)}%"></div>
                 <span class="ob-price-ask">$${fmtP(a.price)}</span>
-                <span class="ob-amt">${a.qty.toLocaleString(undefined,{maximumFractionDigits:3})}</span>
+                <span class="ob-amt">${a.qty.toLocaleString('en-US',{maximumFractionDigits:3})}</span>
             </div>`).join('');
     }
 }
@@ -6876,7 +6502,7 @@ class FeesRevenue {
             </tr>`).join('');
 
         const upd = document.getElementById('fees-update');
-        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+        if (upd) upd.textContent = 'Updated: ' + new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC';
     }
 }
 
@@ -7247,7 +6873,7 @@ class PriceAlertManager {
     triggerNotification(alert, currentPrice) {
         const title = `🚨 Price Alert: ${alert.symbol}`;
         const direction = alert.condition === 'above' ? 'above 📈' : 'below 📉';
-        const body = `${alert.symbol} has crossed ${direction} $${alert.target.toLocaleString()}!\nCurrent Price: $${currentPrice.toLocaleString(undefined, {maximumFractionDigits:4})}`;
+        const body = `${alert.symbol} has crossed ${direction} $${alert.target.toLocaleString('en-US')}!\nCurrent Price: $${currentPrice.toLocaleString('en-US', {maximumFractionDigits:4})}`;
 
         if ("Notification" in window && Notification.permission === "granted") {
             new Notification(title, {
@@ -7302,7 +6928,7 @@ class PriceAlertManager {
             <div class="alert-item">
                 <div class="alert-info">
                     <span class="alert-symbol">${a.symbol}</span>
-                    <span class="alert-cond">Target: ${a.condition === 'above' ? '📈 Above' : '📉 Below'} <strong>$${a.target.toLocaleString(undefined, {maximumFractionDigits: 6})}</strong></span>
+                    <span class="alert-cond">Target: ${a.condition === 'above' ? '📈 Above' : '📉 Below'} <strong>$${a.target.toLocaleString('en-US', {maximumFractionDigits: 6})}</strong></span>
                 </div>
                 <button class="alert-delete" onclick="window.priceAlertManager.deleteAlert('${a.id}')">Cancel</button>
             </div>
@@ -7475,25 +7101,22 @@ async runScan(force = false) {
         this.setStatus('Scanning narrative market data...');
 
         const results = [];
-
-        for (const narrative of resolved) {
+        for (const [index,narrative] of resolved.entries()) {
+            this.setStatus('Scanning '+(index+1)+'/'+resolved.length+' · '+narrative.name+' · available results appear below');
             const data = await this.fetchNarrativeData(narrative, limit);
-            if (data) results.push(data);
-
-            await this.sleep(3500);
+            if (data?.coins?.length) results.push(data);
+            this.results = [...results];
+            this.render();
+            this.renderSummary();
+            this.renderInsights();
+            this.renderChart();
+            if(index<resolved.length-1)await this.sleep(3500);
         }
-
-        this.results = results.filter(Boolean);
-
-        this.render();
-        this.renderSummary();
-        this.renderInsights();
-        this.renderChart();
-
-        this.setStatus(`${this.results.length} narratives scanned successfully.`);
-
+        const missing=resolved.length-results.length;
+        this.loaded=missing===0;
+        this.setStatus(results.length+'/'+resolved.length+' narratives available'+(missing?' · '+missing+' unavailable; excluded from totals and scores.':'.')+' · CoinGecko · Custom score, not a probability.');
         if (this.els.lastUpdate) {
-            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
         }
     } catch (error) {
         console.error('❌ [Narrative Radar] Error:', error);
@@ -7941,7 +7564,7 @@ async fetchNarrativeData(narrative, limit) {
     renderError(message) {
         this.setStatus(`Narrative scan failed: ${message}`);
 
-        if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = this.isScanning;
 
         if (this.els.cards) {
             this.els.cards.innerHTML = `<div class="narrative-empty-note" style="color:var(--red);">${this.escapeHtml(message)}</div>`;
@@ -7963,49 +7586,11 @@ async fetchNarrativeData(narrative, limit) {
         if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
     }
 
-async fetchJson(url, retries = 1) {
-    let fetchUrl = url;
-
-    if (url.includes('api.coingecko.com')) {
-        const urlObj = new URL(url);
-
-        const proxyParams = new URLSearchParams();
-        proxyParams.set('endpoint', urlObj.pathname);
-
-        urlObj.searchParams.forEach((value, key) => {
-            proxyParams.set(key, value);
-        });
-
-        fetchUrl = `/api/coingecko?${proxyParams.toString()}`;
-    }
-
-    for (let attempt = 0; attempt <= retries; attempt++) {
-        const response = await fetch(fetchUrl);
-
-        let data = null;
-
-        try {
-            data = await response.json();
-        } catch {
-            data = null;
-        }
-
-        if (response.ok) {
-            return data;
-        }
-
-        if (response.status === 429) {
-            throw new Error('CoinGecko rate limit reached. Please wait 1-2 minutes and scan again.');
-        }
-
-        if (response.status >= 500 && attempt < retries) {
-            console.warn('[Narrative Radar] CoinGecko proxy retry...', response.status);
-            await this.sleep(3000);
-            continue;
-        }
-
-        throw new Error(data?.error || data?.status?.error_message || `API error: ${response.status}`);
-    }
+async fetchJson(url) {
+    const parsed=new URL(url);
+    const params=new URLSearchParams(parsed.search);
+    params.set('endpoint',parsed.pathname);
+    return NexusData.json('/api/coingecko?'+params,{ttl:120000,timeout:15000});
 }
 
     average(values) {
@@ -8032,10 +7617,10 @@ async fetchJson(url, retries = 1) {
     formatPrice(value) {
         const numeric = Number(value || 0);
 
-        if (numeric >= 100) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-        if (numeric >= 1) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+        if (numeric >= 100) return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+        if (numeric >= 1) return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
 
-        return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+        return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 8 })}`;
     }
 
     escapeHtml(value) {
@@ -8117,7 +7702,7 @@ class InstitutionalDashboard {
         this.setStatus('Loading RWA and treasury data... ETF charts load separately.');
 
         try {
-            const response = await fetch(`/api/institutional-dashboard?t=${Date.now()}`, {
+            const response = await fetch('/api/institutional-dashboard', {
                 cache: 'no-store',
                 signal: AbortSignal.timeout(20000)
             });
@@ -8133,7 +7718,7 @@ class InstitutionalDashboard {
 
             const rwaStatus = payload.rwa?.protocols?.length ? 'RWA updated' : 'RWA unavailable';
             const treasuryStatus = payload.treasury?.companies?.length ? 'Treasury updated' : 'Treasury unavailable';
-            this.setStatus(rwaStatus + ' · ' + treasuryStatus + '. Checked: ' + new Date().toLocaleTimeString() + '. ETF report dates are shown in the charts.');
+            this.setStatus(rwaStatus + ' · ' + treasuryStatus + '. Source snapshot fetched: ' + NexusData.stamp(payload.updatedAt) + '. ETF report dates are shown in the charts.');
         } catch (error) {
             this.loaded = false;
             console.error('❌ [Institutional Dashboard]', error);
@@ -8232,7 +7817,8 @@ class InstitutionalDashboard {
     }
 
     formatCurrency(value) {
-        const n = Number(value || 0);
+        if(value===null||value===undefined||!Number.isFinite(Number(value)))return '--';
+        const n = Number(value);
         const sign = n < 0 ? '-' : '';
         const abs = Math.abs(n);
 
@@ -8245,8 +7831,9 @@ class InstitutionalDashboard {
     }
 
     formatAmount(value) {
-        const n = Number(value || 0);
-        return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        if(value===null||value===undefined||!Number.isFinite(Number(value)))return '--';
+        const n = Number(value);
+        return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
     }
 
     escapeHtml(value) {
@@ -8334,7 +7921,7 @@ async loadData(force = false, retryAttempt = 0) {
     this.setLoading();
 
     try {
-        const url = `/api/defillama-cex-transparency?t=${Date.now()}`;
+        const url = '/api/defillama-cex-transparency';
         const response = await fetch(url, {
             cache: 'no-store'
         });
@@ -8357,7 +7944,7 @@ async loadData(force = false, retryAttempt = 0) {
         this.render();
 
         if (this.els.lastUpdate) {
-            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            this.els.lastUpdate.textContent = 'DeFiLlama · Snapshot fetched ' + NexusData.stamp(payload.updatedAt);
         }
 
         this.setStatus(`${this.data.length} real DeFiLlama CEX Transparency rows loaded.`);
@@ -8389,58 +7976,15 @@ async loadData(force = false, retryAttempt = 0) {
 }
 
     enrichCex(item) {
-        const assets = Number(item.assets || 0);
-        const cleanAssets = Number(item.cleanAssets || 0);
-        const inflow24h = Number(item.inflow24h || 0);
-        const inflow7d = Number(item.inflow7d || 0);
-        const inflow1m = Number(item.inflow1m || 0);
-        const spotVolume = Number(item.spotVolume || 0);
-        const openInterest24h = Number(item.openInterest24h || 0);
-        const avgLeverage = Number(item.avgLeverage || 0);
-
-        const cleanRatio = assets > 0 && cleanAssets > 0
-            ? (cleanAssets / assets) * 100
-            : 0;
-
-        const oiToAssets = assets > 0 && openInterest24h > 0
-            ? (openInterest24h / assets) * 100
-            : 0;
-
-        const risk = this.calculateRisk({
-            assets,
-            cleanRatio,
-            inflow24h,
-            inflow7d,
-            inflow1m,
-            openInterest24h,
-            oiToAssets,
-            avgLeverage
-        });
-
-        const signal = this.getSignal({
-            inflow24h,
-            inflow7d,
-            inflow1m,
-            riskScore: risk.score,
-            oiToAssets,
-            avgLeverage
-        });
-
-        return {
-            ...item,
-            assets,
-            cleanAssets,
-            inflow24h,
-            inflow7d,
-            inflow1m,
-            spotVolume,
-            openInterest24h,
-            avgLeverage,
-            cleanRatio,
-            oiToAssets,
-            risk,
-            signal
-        };
+        const fields=['assets','cleanAssets','inflow24h','inflow7d','inflow1m','spotVolume','openInterest24h','avgLeverage'];
+        const row={...item};
+        fields.forEach(k=>{row[k]=NexusData.number(item[k]);});
+        row.cleanRatio=row.assets>0&&row.cleanAssets!==null?row.cleanAssets/row.assets*100:null;
+        row.oiToAssets=row.assets>0&&row.openInterest24h!==null?row.openInterest24h/row.assets*100:null;
+        const complete=['assets','cleanRatio','inflow24h','inflow7d','inflow1m','oiToAssets','avgLeverage'].every(k=>row[k]!==null);
+        row.risk=complete?this.calculateRisk(row):{score:null,label:'Insufficient data',className:'cex-risk-medium'};
+        row.signal=complete?this.getSignal({...row,riskScore:row.risk.score}):{label:'Incomplete coverage',className:'cex-neutral'};
+        return row;
     }
 
     calculateRisk({ assets, cleanRatio, inflow24h, inflow7d, inflow1m, oiToAssets, avgLeverage }) {
@@ -8457,7 +8001,7 @@ async loadData(force = false, retryAttempt = 0) {
         if (inflow1m <= -1000000000) score += 20;
         else if (inflow1m <= -300000000) score += 12;
 
-        if (cleanRatio > 0 && cleanRatio < 75) score += 12;
+        if (cleanRatio >= 0 && cleanRatio < 75) score += 12;
         if (assets < 500000000) score += 6;
 
         if (oiToAssets >= 100) score += 18;
@@ -8547,13 +8091,12 @@ async loadData(force = false, retryAttempt = 0) {
         });
 
         rows.sort((a, b) => {
-            if (sort === 'clean_assets_desc') return b.cleanAssets - a.cleanAssets;
-            if (sort === 'inflow_24h_desc') return b.inflow24h - a.inflow24h;
-            if (sort === 'inflow_7d_desc') return b.inflow7d - a.inflow7d;
-            if (sort === 'inflow_1m_desc') return b.inflow1m - a.inflow1m;
-            if (sort === 'risk_desc') return b.risk.score - a.risk.score;
-
-            return b.assets - a.assets;
+            const key={clean_assets_desc:'cleanAssets',inflow_24h_desc:'inflow24h',inflow_7d_desc:'inflow7d',inflow_1m_desc:'inflow1m'}[sort];
+            const av=sort==='risk_desc'?a.risk.score:key?a[key]:a.assets;
+            const bv=sort==='risk_desc'?b.risk.score:key?b[key]:b.assets;
+            if(av===null)return bv===null?0:1;
+            if(bv===null)return -1;
+            return bv-av;
         });
 
         return rows;
@@ -8570,31 +8113,13 @@ async loadData(force = false, retryAttempt = 0) {
     }
 
     renderSummary(rows) {
-        const all = this.data;
-
-        const totalAssets = all.reduce((sum, item) => sum + item.assets, 0);
-        const totalCleanAssets = all.reduce((sum, item) => sum + item.cleanAssets, 0);
-        const total24hInflows = all.reduce((sum, item) => sum + item.inflow24h, 0);
-        const highRisk = all.filter((item) => item.risk.score >= 70);
-        const largest = [...all].sort((a, b) => b.assets - a.assets)[0];
-
-        if (this.els.totalAssets) this.els.totalAssets.textContent = this.formatCurrency(totalAssets);
-        if (this.els.cleanAssets) this.els.cleanAssets.textContent = this.formatCurrency(totalCleanAssets);
-
-        if (this.els.inflow24h) {
-            this.els.inflow24h.textContent = `${total24hInflows >= 0 ? '+' : ''}${this.formatCurrency(total24hInflows)}`;
-            this.els.inflow24h.className = total24hInflows >= 0 ? 'positive-change' : 'negative-change';
-        }
-
-        if (this.els.totalNote) {
-            this.els.totalNote.textContent = largest
-                ? `${all.length} CEXs · largest: ${largest.name}`
-                : 'Waiting for data';
-        }
-
-        if (this.els.highRiskCount) {
-            this.els.highRiskCount.textContent = highRisk.length;
-        }
+        const all=this.data;
+        const total=key=>{const known=all.filter(r=>r[key]!==null);return known.length?known.reduce((sum,r)=>sum+r[key],0):null;};
+        if(this.els.totalAssets)this.els.totalAssets.textContent=this.formatCurrency(total('assets'));
+        if(this.els.cleanAssets)this.els.cleanAssets.textContent=this.formatCurrency(total('cleanAssets'));
+        if(this.els.inflow24h)this.els.inflow24h.textContent=this.formatCurrency(total('inflow24h'));
+        if(this.els.totalNote)this.els.totalNote.textContent=all.length+' tracked CEXs · totals include available observations only';
+        if(this.els.highRiskCount)this.els.highRiskCount.textContent=all.some(r=>r.risk.score!==null)?String(all.filter(r=>r.risk.score>=70).length):'--';
     }
 
     renderCharts(rows) {
@@ -8655,7 +8180,7 @@ async loadData(force = false, retryAttempt = 0) {
     renderInflowChart(rows) {
         if (!this.els.inflowChart || typeof Chart === 'undefined') return;
 
-        const chartRows = [...rows]
+        const chartRows = rows.filter(r=>r.inflow24h!==null)
             .sort((a, b) => Math.abs(b.inflow24h) - Math.abs(a.inflow24h))
             .slice(0, 12);
 
@@ -8714,62 +8239,11 @@ async loadData(force = false, retryAttempt = 0) {
     }
 
     renderInsights(rows) {
-        if (!this.els.insights) return;
-
-        if (!rows.length) {
-            this.els.insights.innerHTML = '<div class="cex-empty-note">No CEX data matches selected filters.</div>';
-            return;
-        }
-
-        const all = this.data;
-        const totalAssets = all.reduce((sum, item) => sum + item.assets, 0);
-        const largest = [...all].sort((a, b) => b.assets - a.assets)[0];
-        const biggestInflow = [...all].sort((a, b) => b.inflow24h - a.inflow24h)[0];
-        const biggestOutflow = [...all].sort((a, b) => a.inflow24h - b.inflow24h)[0];
-        const net24h = all.reduce((sum, item) => sum + item.inflow24h, 0);
-
-        const largestDominance = largest && totalAssets > 0
-            ? (largest.assets / totalAssets) * 100
-            : 0;
-
-        const cards = [
-            {
-                icon: '🏦',
-                title: 'Largest CEX Assets',
-                text: largest
-                    ? `${largest.name} holds ${largestDominance.toFixed(1)}% of tracked CEX assets.`
-                    : 'No largest CEX found.'
-            },
-            {
-                icon: net24h >= 0 ? '📥' : '📤',
-                title: 'Real 24h Net Inflows',
-                text: `Total tracked 24h inflows: ${net24h >= 0 ? '+' : ''}${this.formatCurrency(net24h)}.`
-            },
-            {
-                icon: '🚀',
-                title: 'Biggest 24h Inflow',
-                text: biggestInflow
-                    ? `${biggestInflow.name}: ${biggestInflow.inflow24h >= 0 ? '+' : ''}${this.formatCurrency(biggestInflow.inflow24h)}.`
-                    : 'No positive inflow detected.'
-            },
-            {
-                icon: '⚠️',
-                title: 'Biggest 24h Outflow',
-                text: biggestOutflow
-                    ? `${biggestOutflow.name}: ${this.formatCurrency(biggestOutflow.inflow24h)}.`
-                    : 'No negative outflow detected.'
-            }
-        ];
-
-        this.els.insights.innerHTML = cards.map((card) => `
-            <div class="cex-insight-card">
-                <div class="cex-insight-icon">${card.icon}</div>
-                <div>
-                    <strong>${this.escapeHtml(card.title)}</strong>
-                    <p>${this.escapeHtml(card.text)}</p>
-                </div>
-            </div>
-        `).join('');
+        if(!this.els.insights)return;
+        const known=rows.filter(r=>r.inflow24h!==null);
+        const net=known.length?known.reduce((sum,r)=>sum+r.inflow24h,0):null;
+        this.els.insights.innerHTML='<p>Available 24h flow: '+this.formatCurrency(net)+' · '+known.length+'/'+rows.length+' displayed exchanges have flow data.</p>'+
+            '<p>Asset values describe tracked wallets, not all exchange liabilities or proof of solvency. Missing fields are shown as --.</p>';
     }
 
     renderRiskFlags(rows) {
@@ -8820,12 +8294,8 @@ async loadData(force = false, retryAttempt = 0) {
             });
         }
 
-        if (!flags.length) {
-            flags.push({
-                icon: '✅',
-                title: 'No major reserve stress',
-                text: 'No extreme concentration, large outflow, or leverage stress detected.'
-            });
+        if (!flags.length || all.some(r=>r.risk.score===null)) {
+            flags.push({icon:'ℹ️',title:'Coverage and model limits',text:'Stress flags use available data and custom thresholds. Missing fields prevent a score; an absent flag does not establish exchange safety.'});
         }
 
         this.els.riskFlags.innerHTML = flags.map((flag) => `
@@ -8869,22 +8339,22 @@ async loadData(force = false, retryAttempt = 0) {
                         </div>
                     </td>
                     <td>${this.formatCurrency(item.assets)}</td>
-                    <td>${item.cleanAssets ? this.formatCurrency(item.cleanAssets) : '--'}</td>
+                    <td>${item.cleanAssets !== null ? this.formatCurrency(item.cleanAssets) : '--'}</td>
                     <td class="${inflow24Class}">
-                        ${item.inflow24h >= 0 ? '+' : ''}${this.formatCurrency(item.inflow24h)}
+                        ${item.inflow24h !== null && item.inflow24h >= 0 ? '+' : ''}${this.formatCurrency(item.inflow24h)}
                     </td>
                     <td class="${inflow7Class}">
-                        ${item.inflow7d >= 0 ? '+' : ''}${this.formatCurrency(item.inflow7d)}
+                        ${item.inflow7d !== null && item.inflow7d >= 0 ? '+' : ''}${this.formatCurrency(item.inflow7d)}
                     </td>
                     <td class="${inflow1mClass}">
-                        ${item.inflow1m >= 0 ? '+' : ''}${this.formatCurrency(item.inflow1m)}
+                        ${item.inflow1m !== null && item.inflow1m >= 0 ? '+' : ''}${this.formatCurrency(item.inflow1m)}
                     </td>
-                    <td>${item.spotVolume ? this.formatCurrency(item.spotVolume) : '--'}</td>
-                    <td>${item.openInterest24h ? this.formatCurrency(item.openInterest24h) : '--'}</td>
-                    <td>${item.avgLeverage ? `${item.avgLeverage.toFixed(2)}x` : '--'}</td>
+                    <td>${item.spotVolume !== null ? this.formatCurrency(item.spotVolume) : '--'}</td>
+                    <td>${item.openInterest24h !== null ? this.formatCurrency(item.openInterest24h) : '--'}</td>
+                    <td>${item.avgLeverage !== null ? `${item.avgLeverage.toFixed(2)}x` : '--'}</td>
                     <td>
                         <span class="cex-risk-pill ${item.risk.className}">
-                            ${item.risk.label} · ${item.risk.score}
+                            ${item.risk.label}${item.risk.score === null ? '' : ' · ' + item.risk.score}
                         </span>
                     </td>
                     <td>
@@ -8914,7 +8384,7 @@ async loadData(force = false, retryAttempt = 0) {
     }
 
     renderError(message) {
-        this.setStatus(`CEX Transparency load failed: ${message}`);
+        this.setStatus(`CEX source unavailable: ${message}. Previously loaded figures, if any, are stale.`);
 
         if (this.els.tbody) {
             this.els.tbody.innerHTML = `
@@ -8932,7 +8402,8 @@ async loadData(force = false, retryAttempt = 0) {
     }
 
     formatCurrency(value) {
-        const numeric = Number(value || 0);
+        if (value === null || value === undefined || !Number.isFinite(Number(value))) return '--';
+        const numeric = Number(value);
         const sign = numeric < 0 ? '-' : '';
         const abs = Math.abs(numeric);
 
@@ -9078,7 +8549,7 @@ class FundingOiHeatmap {
             this.renderChart();
 
             if (this.els.lastUpdate) {
-                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
             }
 
             this.setStatus(`${this.results.length} futures symbols scanned successfully.`);
@@ -9598,14 +9069,14 @@ class FundingOiHeatmap {
         const numeric = Number(value || 0);
 
         if (numeric >= 1000) {
-            return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+            return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
         }
 
         if (numeric >= 1) {
-            return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+            return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
         }
 
-        return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+        return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 8 })}`;
     }
 
     escapeHtml(value) {
@@ -9714,7 +9185,7 @@ observeSection() {
         this.renderTable(metrics);
 
         if (this.els.lastUpdate) {
-            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+            this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
         }
 
         if (this.els.status) {
@@ -10291,10 +9762,10 @@ observeSection() {
     formatPrice(value) {
         const numeric = Number(value || 0);
 
-        if (numeric >= 1000) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-        if (numeric >= 1) return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+        if (numeric >= 1000) return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+        if (numeric >= 1) return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
 
-        return `$${numeric.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+        return `$${numeric.toLocaleString('en-US', { maximumFractionDigits: 8 })}`;
     }
 
     formatAmount(value) {
@@ -10304,7 +9775,7 @@ observeSection() {
         if (numeric >= 1e6) return `${(numeric / 1e6).toFixed(2)}M`;
         if (numeric >= 1e3) return `${(numeric / 1e3).toFixed(2)}K`;
 
-        return numeric.toLocaleString(undefined, { maximumFractionDigits: 6 });
+        return numeric.toLocaleString('en-US', { maximumFractionDigits: 6 });
     }
 
     escapeHtml(value) {
@@ -10454,7 +9925,7 @@ class TAScreener {
             }
 
             if (this.els.lastUpdate) {
-                this.els.lastUpdate.textContent = `Last Scan: ${new Date().toLocaleTimeString()}`;
+                this.els.lastUpdate.textContent = `Last Scan: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
             }
 
             if (this.els.refreshBtn) {
@@ -10473,8 +9944,10 @@ class TAScreener {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`Kline API error: ${response.status}`);
 
-        const klines = await response.json();
-        if (!Array.isArray(klines) || klines.length < 60) return null;
+        const rawKlines = await response.json();
+        if (!Array.isArray(rawKlines)) return null;
+        const klines = rawKlines.filter(k => Number(k[6]) < Date.now() && [2,3,4,5].every(i => Number.isFinite(Number(k[i]))));
+        if (klines.length < 60) return null;
 
         const closes = klines.map((kline) => Number(kline[4]));
         const highs = klines.map((kline) => Number(kline[2]));
@@ -11020,14 +10493,14 @@ class TAScreener {
 
     formatPrice(price) {
         if (price >= 100) {
-            return `$${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+            return `$${price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
         }
 
         if (price >= 1) {
-            return `$${price.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+            return `$${price.toLocaleString('en-US', { maximumFractionDigits: 4 })}`;
         }
 
-        return `$${price.toLocaleString(undefined, { maximumFractionDigits: 8 })}`;
+        return `$${price.toLocaleString('en-US', { maximumFractionDigits: 8 })}`;
     }
 
     formatVolume(value) {
@@ -11141,6 +10614,7 @@ class MaxPainRadar {
         this.setLoading();
 
         const asset = this.els.asset?.value || 'BTC';
+        const requestId = this.requestId = (this.requestId || 0) + 1;
 
         try {
             this.setStatus(`Fetching ${asset} options data from Deribit...`);
@@ -11157,8 +10631,11 @@ class MaxPainRadar {
                 throw new Error(`No options data returned for ${asset}`);
             }
 
+            const index = await NexusData.json(`https://www.deribit.com/api/v2/public/get_index_price?index_name=${asset.toLowerCase()}_usd`, {ttl:30000});
+            if (requestId !== this.requestId) return;
+            this.spotPrice = NexusData.number(index.result?.index_price);
+            if (!(this.spotPrice > 0)) throw new Error('Deribit index price unavailable');
             this.rawOptions = this.parseOptions(data.result, asset);
-            this.spotPrice = this.getUnderlyingPrice(data.result);
 
             if (!this.rawOptions.length) {
                 throw new Error(`No valid option instruments found for ${asset}`);
@@ -11171,15 +10648,17 @@ class MaxPainRadar {
             this.renderSelectedExpiry();
 
             if (this.els.lastUpdate) {
-                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString()}`;
+                this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
             }
 
             this.setStatus(`${asset} options data loaded successfully. ${this.rawOptions.length} contracts analyzed.`);
         } catch (error) {
+            if (requestId !== this.requestId) return;
+            this.loaded = false;
             console.error('❌ [Max Pain] Error:', error);
             this.renderError(error.message || 'Could not load options data.');
         } finally {
-            if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
+            if (requestId === this.requestId && this.els.refreshBtn) this.els.refreshBtn.disabled = false;
         }
     }
 
@@ -11761,7 +11240,7 @@ class MaxPainRadar {
     }
 
     formatExpiryLabel(code, date) {
-        return date.toLocaleDateString(undefined, {
+        return date.toLocaleDateString('en-US', {timeZone:'UTC',
             day: '2-digit',
             month: 'short',
             year: 'numeric'
@@ -11874,7 +11353,7 @@ class MaxPainRadar {
     formatCurrency(value, digits = 2) {
         const numeric = Number(value || 0);
 
-        return `$${numeric.toLocaleString(undefined, {
+        return `$${numeric.toLocaleString('en-US', {
             minimumFractionDigits: 0,
             maximumFractionDigits: digits
         })}`;
@@ -12128,7 +11607,7 @@ this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
             }
 
             if (this.els.updated) {
-                this.els.updated.textContent = `Last update: ${new Date().toLocaleTimeString()}`;
+                this.els.updated.textContent = `Last update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
             }
 
             console.log(`✅ [Wallet] ${address} scanned on ${chain.name}`);
@@ -12193,7 +11672,7 @@ async fetchWalletByProvider(address, chain, chainKey) {
                 balance: nativeBalance,
                 price,
                 value: nativeValue,
-                change24h: data.ETH.price?.diff ? Number(data.ETH.price.diff) : 0,
+                change24h: NexusData.number(data.ETH.price?.diff),
                 decimals: 18,
                 type: 'native'
             });
@@ -12222,7 +11701,7 @@ const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || raw
                     balance,
                     price,
                     value,
-                    change24h: token.price?.diff ? Number(token.price.diff) : 0,
+                    change24h: NexusData.number(token.price?.diff),
                     decimals,
                     type: 'token'
                 });
@@ -12247,10 +11726,10 @@ const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || raw
         const lastOperation = this.operations[0];
         const score = this.calculateWalletScore(parsed, rawInfo);
 
-        if (this.els.totalUsd) this.els.totalUsd.textContent = this.formatCurrency(parsed.totalUsd);
+        if (this.els.totalUsd) this.els.totalUsd.textContent = parsed.pricedCount ? this.formatCurrency(parsed.totalUsd) + (parsed.unpricedCount ? ' (priced subtotal)' : '') : '--';
         if (this.els.nativeBalance) this.els.nativeBalance.textContent = `Native: ${this.formatAmount(parsed.nativeBalance)} ${this.getChain().native}`;
         if (this.els.tokenCount) this.els.tokenCount.textContent = tokenCount;
-        if (this.els.pricedCount) this.els.pricedCount.textContent = `Priced assets: ${parsed.pricedCount}`;
+        if (this.els.pricedCount) this.els.pricedCount.textContent = `Priced assets: ${parsed.pricedCount} · Unpriced: ${parsed.unpricedCount}`;
         if (this.els.activityCount) this.els.activityCount.textContent = recentCount;
         if (this.els.lastActivity) this.els.lastActivity.textContent = `Last activity: ${lastOperation?.timestamp ? this.formatDate(lastOperation.timestamp) : '--'}`;
         if (this.els.score) this.els.score.textContent = `${score.value}/100`;
@@ -12313,7 +11792,7 @@ const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || raw
                     </td>
                     <td>${this.formatAmount(asset.balance)}</td>
                     <td>${asset.price > 0 ? this.formatCurrency(asset.price, 6) : '<span class="wallet-muted">Unpriced</span>'}</td>
-                    <td class="${changeClass}">${asset.price > 0 ? `${changeSymbol}${asset.change24h.toFixed(2)}%` : '--'}</td>
+                    <td class="${changeClass}">${asset.price > 0 && asset.change24h !== null ? `${changeSymbol}${asset.change24h.toFixed(2)}%` : '--'}</td>
                     <td>
                         <div class="wallet-allocation-cell">
                             <div class="wallet-progress">
@@ -12322,7 +11801,7 @@ const balance = decimals > 0 ? rawBalance / divisor : Number(item.balance || raw
                             <small>${allocation.toFixed(1)}%</small>
                         </div>
                     </td>
-                    <td>${this.formatCurrency(asset.value)}</td>
+                    <td>${asset.price > 0 ? this.formatCurrency(asset.value) : 'Unpriced'}</td>
                 </tr>
             `;
         }).join('');
@@ -12731,7 +12210,7 @@ renderSnapshotDelta(parsed, previousSnapshot) {
     const diffClass = diff >= 0 ? 'positive-change' : 'negative-change';
     const diffSymbol = diff >= 0 ? '+' : '';
 
-    const previousDate = new Date(previousSnapshot.timestamp).toLocaleString();
+    const previousDate = new Date(previousSnapshot.timestamp).toLocaleString('en-US');
 
     this.els.snapshotDelta.innerHTML = `
         <div class="wallet-snapshot-main">
@@ -13276,12 +12755,12 @@ if (this.els.riskFlags) {
         const numeric = Number(value || 0);
 
         if (Math.abs(numeric) > 0 && Math.abs(numeric) < 0.01) {
-            return `$${numeric.toLocaleString(undefined, {
+            return `$${numeric.toLocaleString('en-US', {
                 maximumFractionDigits: 8
             })}`;
         }
 
-        return `$${numeric.toLocaleString(undefined, {
+        return `$${numeric.toLocaleString('en-US', {
             minimumFractionDigits: 0,
             maximumFractionDigits: maxDigits
         })}`;
@@ -13293,25 +12772,25 @@ if (this.els.riskFlags) {
         if (numeric === 0) return '0';
 
         if (Math.abs(numeric) < 1) {
-            return numeric.toLocaleString(undefined, {
+            return numeric.toLocaleString('en-US', {
                 maximumFractionDigits: 8
             });
         }
 
         if (Math.abs(numeric) < 1000) {
-            return numeric.toLocaleString(undefined, {
+            return numeric.toLocaleString('en-US', {
                 maximumFractionDigits: 4
             });
         }
 
-        return numeric.toLocaleString(undefined, {
+        return numeric.toLocaleString('en-US', {
             maximumFractionDigits: 2
         });
     }
 
     formatDate(timestamp) {
         if (!timestamp) return '--';
-        return new Date(Number(timestamp) * 1000).toLocaleString();
+        return new Date(Number(timestamp) * 1000).toLocaleString('en-US');
     }
 
     escapeHtml(value) {

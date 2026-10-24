@@ -7482,3 +7482,39 @@ body > footer { display: none; }
         flex-direction: column;
     }
 }
+
+/* Data integrity states and accessible navigation. */
+.data-note {font-size:.76rem;line-height:1.6;color:var(--text-secondary,#a2acb8);margin:.75rem 0;overflow-wrap:anywhere;}
+[data-state="unavailable"],[data-state="loading"] {color:#eac66b;}
+[data-state="error"] {color:#ff7e8a;}
+[data-state="available"] {color:#6ed5ad;}
+.data-methodology {border:1px solid var(--border-color,#2b3139);border-radius:8px;padding:.6rem .8rem;margin:0 0 1rem;color:var(--text-secondary,#a2acb8);font-size:.78rem;line-height:1.6;}
+.data-methodology summary {cursor:pointer;color:var(--text-primary,#eaecef);}
+.data-methodology a,.data-note a {color:#eac66b;text-decoration:underline;}
+.sidebar-discovery {padding:10px 14px;border-bottom:1px solid #2b3139;font-size:.75rem;}
+.sidebar-discovery label {display:block;margin-bottom:6px;color:#b4bdc8;}
+#sidebar-search {width:100%;box-sizing:border-box;padding:9px;background:#0b0e11;border:1px solid #444d59;border-radius:6px;color:#eaecef;}
+.sidebar-discovery details {margin-top:9px;}
+.sidebar-discovery summary {cursor:pointer;color:#eac66b;}
+#sidebar-favorites {display:grid;gap:3px;margin-top:8px;color:#a2acb8;}
+.nav-favorite {text-align:left;font:inherit;color:#eaecef;border:0;background:transparent;padding:8px;cursor:pointer;border-radius:5px;}
+.nav-favorite:hover,.nav-favorite[aria-current="page"] {background:#302d1a;}
+.sidebar-item {display:flex;align-items:center;min-width:0;}
+.sidebar-item[hidden] {display:none;}
+.sidebar-item .sidebar-link {flex:1;min-width:0;padding-right:2px;}
+.nav-star {flex:none;width:30px;padding:8px 2px;color:#a2acb8;background:transparent;border:0;cursor:pointer;font-size:1rem;}
+.nav-star[aria-pressed="true"] {color:#f0b90b;}
+.nav-star:focus-visible,.nav-favorite:focus-visible,#sidebar-search:focus-visible {outline:2px solid #f0b90b;outline-offset:2px;}
+.gas-tier {gap:12px;align-items:flex-start;}
+.gas-tier span:last-child {text-align:right;}
+.gas-card .data-note {font-size:.67rem;margin-bottom:0;}
+@media (max-width:600px) {
+ .market-table {min-width:620px;}
+ .market-table-container,.asset-table-container,.funding-table-container,.defi-table-body {overflow-x:auto;max-width:100%;overscroll-behavior-x:contain;}
+ .market-table-container::before,.asset-table-container::before,.funding-table-container::before,.defi-table-body::before {content:"Swipe horizontally for more columns →";display:block;font-size:.7rem;color:#b4bdc8;margin:8px;}
+ .portfolio-charts {grid-template-columns:1fr;}
+ .main-content {min-width:0;}
+ .tools-nav {overflow-x:auto;flex-wrap:nowrap;}
+ .tool-tab {white-space:nowrap;}
+ .gas-networks-grid {grid-template-columns:1fr;}
+}

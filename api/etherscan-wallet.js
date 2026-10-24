@@ -76,40 +76,24 @@ async function fetchCoinPaprikaPrice(id) {
     }
 }
 
-async function fetchCoinPaprikaTickerMap() {
+export async function fetchContractPrices(chainKey,tokens) {
+    if (!tokens.length) return {};
+    const chain = chainKey === 'avalanche' ? 'avax' : chainKey;
+    const keys = tokens.map(t => chain + ':' + t.address.toLowerCase());
     try {
-        const response = await fetch('https://api.coinpaprika.com/v1/tickers?limit=1000');
-
+        const response = await fetch('https://coins.llama.fi/prices/current/' + keys.join(','), {signal:AbortSignal.timeout(10000)});
         if (!response.ok) return {};
-
-        const tickers = await response.json();
-
-        const map = {};
-
-        tickers.forEach((ticker) => {
-            const symbol = String(ticker.symbol || '').toUpperCase();
-
-            if (!symbol) return;
-
-            const currentMarketCap = Number(ticker?.quotes?.USD?.market_cap || 0);
-            const existingMarketCap = Number(map[symbol]?.marketCap || 0);
-
-            if (!map[symbol] || currentMarketCap > existingMarketCap) {
-                map[symbol] = {
-                    id: ticker.id,
-                    symbol,
-                    name: ticker.name,
-                    price: Number(ticker?.quotes?.USD?.price || 0),
-                    change24h: Number(ticker?.quotes?.USD?.percent_change_24h || 0),
-                    marketCap: currentMarketCap
-                };
+        const data = await response.json();
+        const prices = {};
+        for (const key of keys) {
+            const quote = data.coins?.[key];
+            if (quote && Number.isFinite(quote.price) && quote.price > 0 &&
+                Number(quote.confidence) >= 0.9 && Math.abs(Date.now()/1000 - Number(quote.timestamp)) < 86400) {
+                prices[key.split(':')[1]] = {rate:quote.price,diff:null};
             }
-        });
-
-        return map;
-    } catch {
-        return {};
-    }
+        }
+        return prices;
+    } catch { return {}; }
 }
 
 function normalizeTokenTransfers(transfers) {
@@ -125,7 +109,7 @@ function normalizeTokenTransfers(transfers) {
                 address: tx.contractAddress,
                 symbol: tx.tokenSymbol || 'UNKNOWN',
                 name: tx.tokenName || tx.tokenSymbol || 'Unknown Token',
-                decimals: Number(tx.tokenDecimal || 18)
+                decimals: Number(tx.tokenDecimal ?? 18)
             };
         }
     });
@@ -144,7 +128,7 @@ function normalizeOperations(transfers) {
         tokenInfo: {
             symbol: tx.tokenSymbol || 'TOKEN',
             name: tx.tokenName || tx.tokenSymbol || 'Token',
-            decimals: Number(tx.tokenDecimal || 18)
+            decimals: Number(tx.tokenDecimal ?? 18)
         }
     }));
 }
@@ -174,7 +158,7 @@ export default async function handler(req, res) {
             });
         }
 
-        const [nativeBalanceData, tokenTransfersData, normalTxData, nativePrice, tickerMap] = await Promise.all([
+        const [nativeBalanceData, tokenTransfersData, normalTxData, nativePrice] = await Promise.all([
             etherscanRequest({
                 chainid: chain.chainId,
                 module: 'account',
@@ -200,8 +184,7 @@ export default async function handler(req, res) {
                 offset: 30,
                 sort: 'desc'
             }).catch(() => ({ result: [] })),
-            fetchCoinPaprikaPrice(chain.nativePaprikaId),
-            fetchCoinPaprikaTickerMap()
+            fetchCoinPaprikaPrice(chain.nativePaprikaId)
         ]);
 
         const nativeRaw = nativeBalanceData.result || '0';
@@ -213,6 +196,7 @@ export default async function handler(req, res) {
 
         const discoveredTokens = normalizeTokenTransfers(tokenTransfers).slice(0, 35);
 
+        const tokenPrices = await fetchContractPrices(chainKey, discoveredTokens);
         const tokens = [];
 
         for (const token of discoveredTokens) {
@@ -233,7 +217,7 @@ export default async function handler(req, res) {
                     continue;
                 }
 
-                const priceData = tickerMap[String(token.symbol || '').toUpperCase()] || null;
+                const priceData = tokenPrices[token.address.toLowerCase()] || null;
 
                 tokens.push({
                     rawBalance,
@@ -243,14 +227,6 @@ export default async function handler(req, res) {
                         name: token.name,
                         decimals: token.decimals,
                         price: priceData
-                            ? {
-                                rate: priceData.price,
-                                diff: priceData.change24h
-                            }
-                            : {
-                                rate: 0,
-                                diff: 0
-                            }
                     }
                 });
 
