@@ -28,14 +28,15 @@ export function normalizeFlows(payload, asset, now = Date.now()) {
         if (!validDate(day.date) || day.date > today || dates.has(day.date) || !Array.isArray(day.funds)) throw new Error('Invalid ETF observation');
         dates.add(day.date);
         const tickers = new Set();
-        const values = day.funds.map(fund => {
+        const funds = day.funds.map(fund => {
             if (typeof fund.ticker !== 'string' || !fund.ticker || tickers.has(fund.ticker)) throw new Error('Invalid ETF fund coverage');
             tickers.add(fund.ticker);
-            return number(fund.netFlowUsdM);
+            return {ticker:fund.ticker, issuer:typeof fund.issuer==='string'?fund.issuer:'', netUsdM:number(fund.netFlowUsdM)};
         });
+        const values=funds.map(fund=>fund.netUsdM);
         const reportedFunds = values.filter(value=>value !== null).length;
         const complete = values.length > 0 && reportedFunds === values.length && number(day.totalUsdM) !== null;
-        return {date:day.date, netUsdM:complete ? day.totalUsdM : null,
+        return {date:day.date, funds, netUsdM:complete ? day.totalUsdM : null,
             reportedNetUsdM:reportedFunds ? Math.round(values.reduce((sum,value)=>sum+(value ?? 0),0)*1000)/1000 : null,
             reportedFunds, totalFunds:values.length, complete};
     }).filter(day=>day.date >= cutoff).sort((a,b)=>a.date.localeCompare(b.date));

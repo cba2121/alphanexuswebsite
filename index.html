@@ -40,10 +40,8 @@
 
     <link rel="stylesheet" href="/style.css?v=20261024-integrity1">
     <link rel="stylesheet" href="/dashboard.css?v=20261026-home1">
-    <link rel="stylesheet" href="/etf-flows.css?v=20261027-daily1">
+    <link rel="stylesheet" href="/etf-flows.css?v=20261027-workspace1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
@@ -64,6 +62,7 @@
                 <div class="sidebar-group-label">My workspace</div>
                 <button class="sidebar-link active" data-section="dashboard">◈ <span>My Dashboard</span></button>
                 <div class="sidebar-group-label">Markets</div>
+                <button class="sidebar-link" data-section="coin-analysis">◉ <span>BTC / ETH Overview</span></button>
                 <button class="sidebar-link" data-section="market-data">📊 <span>Market Overview</span></button>
                 <button class="sidebar-link" data-section="market-heatmap">🔥 <span>Heatmap</span></button>
                 <button class="sidebar-link" data-section="advanced-chart">📉 <span>Advanced Chart</span></button>
@@ -167,6 +166,18 @@
             </section>
             <div class="dash-bottom"><span>USD values · UTC timestamps · Layout stays on this browser</span><button type="button" class="dash-text-button" data-dash-go="market-data">Explore full market overview →</button></div>
         </section>
+        <section id="coin-analysis" class="page">
+            <div class="coin-heading"><div><p class="dash-eyebrow">ASSET OVERVIEW</p><h2 id="coin-title">Bitcoin at a glance</h2></div><div class="coin-actions"><div class="etf-ranges" role="group" aria-label="Asset"><button type="button" data-coin-asset="btc" aria-pressed="true">Bitcoin</button><button type="button" data-coin-asset="eth" aria-pressed="false">Ethereum</button></div><button id="coin-refresh" type="button" class="refresh-btn">↻ Refresh data</button></div></div>
+            <p class="section-description">Price, positioning, daily ETF flows and relevant headlines in one place. Each observation keeps its own report time.</p>
+            <div id="coin-metrics" class="coin-metrics"></div>
+            <div class="coin-links"><button type="button" data-coin-panel="advanced-analytics">Explore derivatives →</button><button type="button" data-coin-panel="institutional-dashboard">ETF fund breakdown →</button><button type="button" data-coin-panel="market-data">Market overview →</button></div>
+            <div class="coin-panels">
+                <section class="dash-panel"><div class="dash-panel-heading"><h3>Daily spot ETF flows</h3><span class="dash-label">US-listed · T+1</span></div><p id="coin-etf-summary"></p><p id="coin-etf-status" class="data-note" role="status"></p><table class="coin-table"><thead><tr><th>Date</th><th>Net flow · USD millions</th><th>Reports</th></tr></thead><tbody id="coin-etf-rows"></tbody></table><p class="data-note">Net flows across tracked funds. Incomplete daily reports remain pending.</p></section>
+                <section class="dash-panel"><h3>Related headlines</h3><p id="coin-news-status" class="data-note" role="status"></p><ul id="coin-news-list" class="coin-news"></ul></section>
+            </div>
+        </section>
+
+
         <section id="market-data" class="page">
             <h2>Market Overview</h2>
 
@@ -303,8 +314,8 @@
                 style="height: 600px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); box-shadow: 0 4px 6px rgba(0,0,0,0.3);">
                 <div class="tradingview-widget-container">
                     <div class="tradingview-widget-container__widget"></div>
-                    <script type="text/javascript"
-                        src="https://s3.tradingview.com/external-embedding/embed-widget-crypto-coins-heatmap.js" async>
+                    <script type="application/json"
+                        data-widget-src="https://s3.tradingview.com/external-embedding/embed-widget-crypto-coins-heatmap.js">
                             {
                                 "dataSource": "Crypto",
                                 "blockSize": "market_cap_calc",
@@ -2078,7 +2089,7 @@
                     <!-- TradingView Economic Calendar Widget -->
                     <div class="tradingview-widget-container" style="height: 100%; width: 100%;">
                         <div class="tradingview-widget-container__widget" style="height: 100%; width: 100%;"></div>
-                        <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-events.js" async>
+                        <script type="application/json" data-widget-src="https://s3.tradingview.com/external-embedding/embed-widget-events.js">
                         {
                             "colorTheme": "dark",
                             "isTransparent": true,
@@ -3445,9 +3456,10 @@
 
     <script src="/data-utils.js?v=20261027-labels1"></script>
     <script src="/dashboard-data.js?v=20261027-labels1"></script>
-    <script src="/script.js?v=20261027-daily1"></script>
-    <script src="/dashboard.js?v=20261027-labels1"></script>
-    <script src="/etf-flows.js?v=20261027-daily1"></script>
+    <script src="/app-loader.js?v=20261027-workspace1"></script>
+    <script src="/script.js?v=20261027-workspace1"></script>
+    <script src="/dashboard.js?v=20261027-workspace1"></script>
+    <script src="/etf-flows.js?v=20261027-workspace1"></script>
 </body>
 
 </html>

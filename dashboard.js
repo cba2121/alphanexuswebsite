@@ -44,6 +44,7 @@
             const section = document.getElementById('dashboard');
             section.addEventListener('click', event => {
                 const go = event.target.closest('[data-dash-go]');
+                if (go?.dataset.dashAsset) {NexusApp.openCoin(go.dataset.dashAsset);return;}
                 if (go) {
                     if (go.dataset.dashGo === 'advanced-analytics') document.getElementById('oi-symbol-select').value = 'BTCUSDT';
                     document.querySelector('.sidebar-link[data-section="' + go.dataset.dashGo + '"]')?.click();
@@ -223,7 +224,7 @@
                 const direction = metric.direction === null || metric.direction === undefined || metric.direction === 0 ? '' : metric.direction > 0 ? 'dash-up' : 'dash-down';
                 return '<article class="dash-card" data-dash-card-id="' + id + '"><div class="dash-card-heading"><span>' + def.title + '</span>' + this.badge(metric.feed) + '</div>' +
                     '<div class="dash-value">' + metric.value + '</div><p class="dash-detail ' + direction + '">' + metric.detail + '</p>' + (metric.extra || '') +
-                    '<div class="dash-card-bottom"><small>' + feed.timeLabel + ': ' + utc(entry?.sourceAt) + '</small><button type="button" data-dash-go="' + def.section + '" aria-label="Explore ' + def.title + '">↗</button></div></article>';
+                    '<div class="dash-card-bottom"><small>' + feed.timeLabel + ': ' + utc(entry?.sourceAt) + '</small><button type="button" data-dash-go="' + def.section + '"' + (['btc','eth'].includes(id) ? ' data-dash-asset="' + id + '"' : '') + ' aria-label="Explore ' + def.title + '">↗</button></div></article>';
             }).join('');
         }
         renderBrief() {

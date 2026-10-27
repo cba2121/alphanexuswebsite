@@ -51,3 +51,36 @@
     .etf-tooltip { font-size: .68rem; padding: 8px; }
     .etf-selection { min-height: 66px; }
 }
+
+
+/* Combined asset view */
+.coin-heading,.coin-actions,.coin-links { display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
+.coin-heading { justify-content:space-between;margin-bottom:16px; }
+.coin-heading h2 { margin:6px 0; }
+.coin-metrics { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0; }
+.coin-metric { padding:22px 18px;border:1px solid var(--border);border-radius:10px;background:var(--bg-secondary);min-width:0; }
+.coin-metric>span { font-size:.76rem;color:var(--text-secondary); }
+.coin-metric strong { display:block;margin:18px 0 10px;font:600 clamp(1.1rem,1.8vw,1.65rem) monospace;color:var(--text-primary);overflow-wrap:anywhere; }
+.coin-metric p { font-size:.74rem;line-height:1.5;min-height:44px;color:var(--text-secondary); }
+.coin-metric small { display:block;border-top:1px solid var(--border);padding-top:12px;font-size:.66rem;line-height:1.6;color:var(--text-muted); }
+.coin-links { margin-bottom:22px; }
+.coin-links button,.coin-open { color:var(--yellow);background:transparent;border:1px solid var(--border);border-radius:6px;padding:9px 12px;cursor:pointer;font:inherit;font-size:.76rem; }
+.coin-open { border:0;padding:0;text-align:left;font-size:inherit; }
+.coin-panels { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px; }
+.coin-panels h3 { margin:0 0 16px;font-size:1rem; }
+.coin-panels .data-note { margin:12px 0;line-height:1.6; }
+.coin-table { width:100%;border-collapse:collapse;font-size:.75rem; }
+.coin-table th,.coin-table td { padding:12px 4px;text-align:left;border-bottom:1px solid var(--border); }
+.coin-table th { color:var(--text-secondary);font-weight:500;font-size:.68rem; }
+.coin-news { list-style:none;margin:0;padding:0; }
+.coin-news li { padding:14px 0;border-bottom:1px solid var(--border); }
+.coin-news a { color:var(--text-primary);font-size:.82rem;text-decoration:none;line-height:1.5;display:block; }
+.coin-news a:hover { color:var(--yellow); }
+.coin-news small { color:var(--text-muted);font-size:.67rem;display:block;margin-top:8px;line-height:1.5; }
+.etf-funds { border-top:1px solid var(--border);padding-top:8px; }
+.etf-funds summary { color:var(--yellow); }
+.etf-funds td small { color:var(--text-muted);font-size:.67rem; }
+@media(max-width:1100px) {.coin-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:760px) {.coin-panels {grid-template-columns:1fr;}.coin-heading {align-items:flex-start;}.coin-metric {padding:16px 12px;}.coin-metric strong {font-size:1.25rem;}.coin-actions {width:100%;justify-content:space-between;}.coin-table {font-size:.68rem;}}
+
+@media(max-width:900px) {#coin-analysis {scroll-margin-top:90px;}}

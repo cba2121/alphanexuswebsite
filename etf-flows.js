@@ -22,7 +22,7 @@
                 });
                 plot.addEventListener('click',event=>{
                     const button=event.target.closest('[data-etf-date]');
-                    if(button)this.select(asset,button.dataset.etfDate,true);
+                    if(button){this.select(asset,button.dataset.etfDate,true);this.renderFunds(asset,button.dataset.etfDate,true);}
                 });
                 plot.addEventListener('focusin',event=>{
                     const button=event.target.closest('[data-etf-date]');
@@ -52,9 +52,8 @@
             if(entry.busy || (!force && entry.checkedAt && Date.now()-entry.checkedAt<300000))return;
             entry.busy=true;entry.checkedAt=Date.now();this.status(asset);
             try {
-                const response=await fetch('/api/etf-flows?asset='+asset,{cache:'no-store',signal:AbortSignal.timeout(20000)});
-                const data=await response.json();
-                if(!response.ok || data.asset!==asset || !Array.isArray(data.days) || !data.days.length)throw new Error('Unavailable');
+                const data=await NexusData.json('/api/etf-flows?asset='+asset,{ttl:300000,force,timeout:20000});
+                if( data.asset!==asset || !Array.isArray(data.days) || !data.days.length)throw new Error('Unavailable');
                 entry.data=data;entry.error=false;this.render(asset);
             } catch {entry.error=true;}
             finally {entry.busy=false;this.status(asset);}
@@ -95,9 +94,10 @@
             panel.querySelector('.etf-empty').hidden=true;
             panel.querySelector('.etf-chart').hidden=false;
             panel.querySelector('.etf-period-note').textContent=shortDate(days[0].date)+' – '+date(days.at(-1).date)+' · '+days.length+' reported trading dates';
-            panel.querySelector('tbody').innerHTML=[...days].reverse().map(day=>'<tr><td>'+date(day.date)+'</td><td class="etf-'+tone(day)+'">'+(day.complete?amount(day.netUsdM):'Pending')+'</td><td>'+day.reportedFunds+'/'+day.totalFunds+(day.complete?' reported':' · Incomplete')+'</td></tr>').join('');
+            panel.querySelector('.etf-data-table:not(.etf-funds) tbody').innerHTML=[...days].reverse().map(day=>'<tr><td>'+date(day.date)+'</td><td class="etf-'+tone(day)+'">'+(day.complete?amount(day.netUsdM):'Pending')+'</td><td>'+day.reportedFunds+'/'+day.totalFunds+(day.complete?' reported':' · Incomplete')+'</td></tr>').join('');
             const selected=days.find(day=>day.date===entry.selected) || [...days].reverse().find(day=>day.complete) || days.at(-1);
             this.select(asset,selected.date,false);
+            this.renderFunds(asset,days.some(day=>day.date===entry.detailDate) ? entry.detailDate : selected.date,false);
         }
         select(asset,dayDate,showTooltip) {
             const entry=this.entries[asset],panel=this.panels[asset],day=entry.shown?.find(row=>row.date===dayDate);
@@ -117,6 +117,16 @@
                 const width=panel.querySelector('.etf-plot').clientWidth,half=tooltip.offsetWidth/2;
                 tooltip.style.left=Math.max(half,Math.min(width-half,(index+.5)/entry.shown.length*width))+'px';
             } else tooltip.hidden=true;
+        }
+        renderFunds(asset,dayDate,open=false) {
+            const panel=this.panels[asset],entry=this.entries[asset],day=entry.data?.days.find(row=>row.date===dayDate);
+            if(!day)return;entry.detailDate=dayDate;
+            let details=panel.querySelector(".etf-funds");
+            if(!details){details=document.createElement("details");details.className="etf-funds etf-data-table";panel.querySelector(".etf-data-table").before(details);}
+            const wasOpen=details.open;
+            const funds=Array.isArray(day.funds)?[...day.funds].sort((a,b)=>(b.netUsdM===null?-1:Math.abs(b.netUsdM))-(a.netUsdM===null?-1:Math.abs(a.netUsdM))):[];
+            details.innerHTML="<summary>Fund breakdown · "+date(day.date)+"</summary><p class=\"data-note\">"+day.reportedFunds+"/"+day.totalFunds+" funds reported · "+(day.complete?"Daily net "+amount(day.netUsdM):"Reports incomplete; daily total pending")+". Rounded fund figures may differ from the published total.</p>"+(funds.length?"<table><thead><tr><th>Fund / issuer</th><th>Daily net flow</th></tr></thead><tbody>"+funds.map(fund=>"<tr><td><strong>"+escape(fund.ticker)+"</strong><br><small>"+escape(fund.issuer)+"</small></td><td class=\"etf-"+(fund.netUsdM===null?"pending":fund.netUsdM>0?"in":fund.netUsdM<0?"out":"flat")+"\">"+amount(fund.netUsdM)+"</td></tr>").join("")+"</tbody></table>":"<p>Fund breakdown is unavailable in this snapshot. Refresh to check again.</p>");
+            details.open=open||wasOpen;
         }
         hideTooltip(asset){this.panels[asset].querySelector('.etf-tooltip').hidden=true;}
     }

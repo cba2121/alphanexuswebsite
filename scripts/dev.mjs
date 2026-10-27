@@ -26,6 +26,10 @@ const assets = new Map([
     ['/dashboard.css', ['dashboard.css', 'text/css; charset=utf-8']],
     ['/etf-flows.js', ['etf-flows.js', 'text/javascript; charset=utf-8']],
     ['/etf-flows.css', ['etf-flows.css', 'text/css; charset=utf-8']],
+    ['/app-loader.js', ['app-loader.js', 'text/javascript; charset=utf-8']],
+    ['/advanced-tools.js', ['advanced-tools.js', 'text/javascript; charset=utf-8']],
+    ['/coin-analysis-data.js', ['coin-analysis-data.js', 'text/javascript; charset=utf-8']],
+    ['/coin-analysis.js', ['coin-analysis.js', 'text/javascript; charset=utf-8']],
     ['/data-utils.js', ['data-utils.js', 'text/javascript; charset=utf-8']]
 ]);
 

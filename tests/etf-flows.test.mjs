@@ -69,3 +69,8 @@ test('ETF upstream failure is not cached; concurrent successful requests share o
         assert.match(a.headers['Cache-Control'],/s-maxage=300/);
     }finally{globalThis.fetch=original;}
 });
+
+test('ETF normalization retains fund names, signed flows, zero and pending reports',()=>{
+ const result=normalizeFlows(payload([day('2026-10-26',1,[{ticker:'IBIT',issuer:'BlackRock',netFlowUsdM:2},fund('OUT',-1),fund('ZERO',0),fund('WAIT',null)])]),'btc',now).days[0];
+ assert.deepEqual(result.funds.map(f=>f.netUsdM),[2,-1,0,null]);assert.equal(result.funds[0].issuer,'BlackRock');assert.equal(result.netUsdM,null);
+});

@@ -117,3 +117,13 @@ Yeni arayüz `dashboard.js` ve `dashboard.css` dosyalarında, test edilebilir he
 ## Arayüzde kaynak etiketleri
 
 Sağlayıcı tanıtımları, kart altı kaynak adları ve kaynak bağlantıları sitedeki kendi bileşenlerimizden kaldırıldı. Güncellik, kapsam ve hesaplama açıklamaları korunur. Borsa seçicileri ve tablolardaki borsa/protokol adları verinin konusudur; haber yayıncıları ve işlem gezgini bağlantıları da işlevlerini korur. Ana ekrandaki ETF özeti ve TradingView iframe içeriği dış servis tarafından sunulur; içindeki markalar değişmez. Bu görsel düzenleme veri kaynaklarını teknik olarak gizlemez: istemci kodu, ağ istekleri ve herkese açık depo incelenebilir.
+
+## BTC / ETH birleşik görünümü ve isteğe bağlı yükleme
+
+Menüdeki BTC / ETH Overview; fiyat, 24 saat hacmi, son gerçekleşen fonlama oranı, açık pozisyon, son beş ETF işlem tarihi ve ilgili haberleri birleştirir. Ana ekrandaki BTC/ETH kartları ve Market Overview coin adları bu ekrana gider. `/?asset=eth#coin-analysis` ve `/?asset=btc#coin-analysis` bağlantıları paylaşılabilir; tarayıcı geri/ileri gezinmesi varlık seçimini korur. Her veri akışı bağımsız güncellenir ve hata durumunda önceki gözlemi uyarıyla korur. Yeni anahtar gerekmez.
+
+ETF günlük sütununa tıklamak/dokunmak, o güne ait fon kodunu, ihraççıyı ve net akışı açar. Eksik fon raporu Pending, gerçek sıfır $0M olarak gösterilir. Fonların yuvarlanmış tutarları yayınlanmış günlük toplamdan küçük fark gösterebilir. Kapsam, kaynağın takip ettiği ABD spot ETF'leridir.
+
+`app-loader.js` araçları ilk sekme açılışında başlatır. Chart.js/TradingView kitaplıkları, `advanced-tools.js` ve `coin-analysis*.js` gerektiğinde bir kez yüklenir; başarısız indirme Retry ile yeniden denenebilir. Kayıtlı fiyat alarmlarının arka plan kontrolü korunur. Market Overview üzerinden portföye ekleme, portföy yöneticisini gerektiğinde başlatır.
+
+Yerel Chrome ölçümünde, ana ekranın ilk 5 saniyede aldığı kendi JavaScript dosyalarının sıkıştırılmamış toplamı yaklaşık 545 KB'den 333 KB'ye indi (%39 azalma). Bu bir dosya yükü ölçümüdür; cihaz/ağ koşullarına bağlı açılış süresi garantisi değildir. Veri doğruluğu testlerine ek olarak masaüstü/mobil bölüm geçişleri, ETF fon dökümü, bağlantı geçmişi, bağımsız veri kesintileri ve tüm araçların ilk açılışı tarayıcıda kontrol edilir.
