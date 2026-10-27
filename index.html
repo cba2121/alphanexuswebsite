@@ -140,7 +140,7 @@
                 <p class="section-description">What changed, what you follow, and how fresh the data is.</p></div>
                 <div class="dash-actions"><button type="button" id="dash-customize" aria-expanded="false" aria-controls="dash-editor">Customize</button><button type="button" id="dash-refresh" class="dash-primary">↻ Refresh data</button></div>
             </div>
-            <div class="dash-meta"><span id="dash-date"></span><a href="#dash-health">● <span id="dash-health-count">Checking sources…</span></a><span id="dash-refresh-status" role="status" aria-live="polite">Loading your dashboard…</span></div>
+            <div class="dash-meta"><span id="dash-date"></span><a href="#dash-health">● <span id="dash-health-count">Checking data…</span></a><span id="dash-refresh-status" role="status" aria-live="polite">Loading your dashboard…</span></div>
             <div id="dash-editor" class="dash-editor" hidden>
                 <div class="dash-editor-heading"><div><h3>Make this view yours</h3><p>Choose cards and use the arrows to set their order. Saved on this browser.</p></div>
                     <label>Start with a preset<select id="dash-preset"><option value="">Choose a layout</option><option value="balanced">Balanced</option><option value="longterm">Long-term tracking</option><option value="derivatives">Derivatives</option><option value="defi">DeFi</option></select></label></div>
@@ -149,20 +149,20 @@
             </div>
             <div id="dash-cards" class="dash-cards" aria-label="Your selected market cards"></div>
             <div class="dash-columns">
-                <section class="dash-panel dash-brief"><div class="dash-panel-heading"><div><p class="dash-eyebrow">THE DAILY BRIEF</p><h3>What changed?</h3></div><span class="dash-label">Source-based observations</span></div>
+                <section class="dash-panel dash-brief"><div class="dash-panel-heading"><div><p class="dash-eyebrow">THE DAILY BRIEF</p><h3>What changed?</h3></div><span class="dash-label">Market observations</span></div>
                     <ul id="dash-brief-list"></ul><p class="dash-footnote">Each observation uses its stated period. These are measurements, not trading signals.</p>
                 </section>
                 <section class="dash-panel dash-etf"><div class="dash-panel-heading"><div><p class="dash-eyebrow">INSTITUTIONAL FLOWS</p><h3>Latest ETF report</h3></div><div class="dash-switch" role="group" aria-label="ETF asset"><button type="button" data-dash-etf="btc" aria-pressed="true">BTC</button><button type="button" data-dash-etf="eth" aria-pressed="false">ETH</button></div></div>
-                    <iframe id="dash-etf-frame" title="BTC spot ETF flows — CryptoETF" width="600" height="346" loading="lazy"></iframe>
-                    <p class="dash-footnote">CryptoETF · Past week · T+1. The report date is inside the chart. <a id="dash-etf-source" href="https://cryptoetf.today/en/bitcoin-etf-flows" target="_blank" rel="noopener">View source ↗</a></p>
+                    <iframe id="dash-etf-frame" title="BTC spot ETF flows" width="600" height="346" loading="lazy"></iframe>
+                    <p class="dash-footnote">Past week · T+1. The report date is inside the chart.</p>
                     <button class="dash-text-button" type="button" data-dash-go="institutional-dashboard">Open ETF / RWA / Treasury →</button>
                 </section>
             </div>
             <section id="dash-health" class="dash-panel dash-health" tabindex="-1">
-                <div class="dash-panel-heading"><div><p class="dash-eyebrow">KNOW YOUR DATA</p><h3>Data freshness</h3></div><span class="dash-label">Dashboard sources</span></div>
+                <div class="dash-panel-heading"><div><p class="dash-eyebrow">KNOW YOUR DATA</p><h3>Data freshness</h3></div><span class="dash-label">Dashboard data</span></div>
                 <p class="dash-footnote">The report time tells you how old the data is. A successful request alone does not mean the figures are current. Checks run while this dashboard is visible.</p>
                 <div id="dash-health-list"></div>
-                <div class="dash-external"><span class="dash-state" data-feed-state="unknown">External report</span><p><strong>CryptoETF / embedded charts</strong><br>Loading an embed does not verify its numbers. Read the publication date in the source widget; ETF reports follow trading days.</p></div>
+                <div class="dash-external"><span class="dash-state" data-feed-state="unknown">External report</span><p><strong>ETF reports / embedded charts</strong><br>Loading an embed does not verify its numbers. Read the publication date in the chart; ETF reports follow trading days.</p></div>
             </section>
             <div class="dash-bottom"><span>USD values · UTC timestamps · Layout stays on this browser</span><button type="button" class="dash-text-button" data-dash-go="market-data">Explore full market overview →</button></div>
         </section>
@@ -269,7 +269,7 @@
                     </div>
                     <div class="panel-body">
                         <canvas id="fear-greed-chart"></canvas>
-                        <p id="fear-history-status" class="data-note" role="status">Alternative.me · Loading daily history...</p>
+                        <p id="fear-history-status" class="data-note" role="status">Loading daily history...</p>
                     </div>
                 </div>
 
@@ -500,7 +500,7 @@
 
         <section id="advanced-analytics" class="page">
             <h2>Advanced Analytics</h2>
-            <p class="section-description">Real-time derivatives market data powered by Binance Futures API</p>
+            <p class="section-description">Real-time derivatives market data</p>
 
             <div class="analytics-panel funding-rates-panel">
                 <div class="panel-header">
@@ -519,7 +519,7 @@
                                 <tr>
                                     <th>Symbol</th>
                                     <th>Current Rate</th>
-                                    <th title="Custom capped premium + interest estimate; not a Binance funding forecast">Custom estimate</th>
+                                    <th title="Custom capped premium + interest estimate; not an exchange funding forecast">Custom estimate</th>
                                     <th>Next Funding</th>
                                     <th>Annualized</th>
                                     <th>Trend</th>
@@ -565,7 +565,7 @@
                         </div>
                     </div>
                     <div class="oi-chart-container">
-                        <canvas id="oi-chart"></canvas><p id="oi-data-status" class="data-note" role="status">Binance Futures · Waiting for data</p>
+                        <canvas id="oi-chart"></canvas><p id="oi-data-status" class="data-note" role="status">Waiting for data</p>
                     </div>
                 </div>
             </div>
@@ -951,7 +951,7 @@
 
         <section id="whale-alert" class="page">
             <h2>Whale Alert Tracker</h2>
-            <p class="section-description">Recent block scan · BTC: 3 complete blocks via Blockchain.com / mempool.space; output sums include change, not net economic transfers. ETH: 2 blocks, native transfers only; excludes tokens and internal transfers. Not a continuous all-chain feed.</p>
+            <p class="section-description">Recent block scan · BTC: 3 complete blocks; output sums include change, not net economic transfers. ETH: 2 blocks, native transfers only; excludes tokens and internal transfers. Not a continuous all-chain feed.</p>
 
             <!-- Stats Cards -->
             <div class="whale-stats">
@@ -1016,7 +1016,7 @@
 
         <section id="btc-metrics" class="page">
             <h2>BTC On-Chain Metrics</h2>
-            <p class="section-description">Real-time Bitcoin network data — powered by mempool.space &amp; blockchain.info</p>
+            <p class="section-description">Real-time Bitcoin network data</p>
 
             <!-- Network Power -->
             <h3 class="btc-section-title">⚡ Network Power</h3>
@@ -1157,7 +1157,7 @@
 
         <section id="cycle-indicators" class="page">
             <h2>Bitcoin Cycle Indicators</h2>
-            <p class="section-description">Where are we in the cycle? Pi Cycle Top, Mayer Multiple, 200-Week MA &amp; Stock-to-Flow — source and calculation details below</p>
+            <p class="section-description">Where are we in the cycle? Pi Cycle Top, Mayer Multiple, 200-Week MA &amp; Stock-to-Flow — calculation details below</p>
 
             <div class="defi-summary" style="grid-template-columns:repeat(4,1fr)">
                 <div class="defi-stat-card">
@@ -1216,7 +1216,7 @@
 
         <section id="seasonality" class="page">
             <h2>Bitcoin Seasonality</h2>
-            <p class="section-description">Monthly historical returns — which months are historically green or red (Binance data)</p>
+            <p class="section-description">Monthly historical returns — which months are historically green or red</p>
 
             <div class="defi-panel">
                 <div class="panel-header">
@@ -1243,7 +1243,7 @@
 
         <section id="defi-tracker" class="page">
             <h2>DeFi Liquidity Tracker</h2>
-            <p class="section-description">Real-time TVL data across protocols and chains — powered by DeFiLlama</p>
+            <p class="section-description">Real-time TVL data across protocols and chains</p>
 
             <!-- Summary Cards -->
             <div class="defi-summary">
@@ -1358,7 +1358,7 @@
 
         <section id="yield-tracker" class="page">
             <h2>DeFi Yield Tracker</h2>
-            <p class="section-description">Best yield farming opportunities across DeFi — powered by DeFiLlama</p>
+            <p class="section-description">Best yield farming opportunities across DeFi</p>
 
             <div class="yield-filters">
                 <div class="screener-filter">
@@ -1420,7 +1420,7 @@
 
         <section id="crypto-news" class="page">
             <h2>Crypto News</h2>
-            <p class="section-description">Latest headlines from across the crypto world — powered by CryptoCompare</p>
+            <p class="section-description">Latest headlines from across the crypto world</p>
 
             <div class="news-controls">
                 <div class="news-filter-tabs">
@@ -1624,7 +1624,7 @@
                     </div>
                     <div class="chart-container">
                         <canvas id="performanceChart"></canvas>
-                        <p id="portfolio-history-status" class="data-note" role="status">CoinPaprika · Daily USD valuations at 00:00 UTC · Last 365 days · Missing prices leave gaps. Deposits and withdrawals affect value; this is not an investment-return calculation.</p>
+                        <p id="portfolio-history-status" class="data-note" role="status">Daily USD valuations at 00:00 UTC · Last 365 days · Missing prices leave gaps. Deposits and withdrawals affect value; this is not an investment-return calculation.</p>
                     </div>
                 </div>
 
@@ -1700,12 +1700,12 @@
                         <h3>Live Gas Fee Tracker</h3>
                         <p>Real-time gas metrics for EVM and alternative networks</p>
                     </div>
-                    <div class="gas-networks-grid"><div class="gas-card ethereum"><div class="gas-card-header"><span class="network-name">Ethereum</span><span class="network-status" id="eth-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="eth-standard">--</span></div></div><div class="gas-estimate"><span>21,000 gas estimate:</span><span id="eth-transfer-cost">--</span></div><p class="data-note" id="eth-source">PublicNode RPC · Waiting for observation</p></div>
-<div class="gas-card bsc"><div class="gas-card-header"><span class="network-name">BNB Chain</span><span class="network-status" id="bsc-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="bsc-standard">--</span></div></div><div class="gas-estimate"><span>21,000 gas estimate:</span><span id="bsc-transfer-cost">--</span></div><p class="data-note" id="bsc-source">PublicNode RPC · Waiting for observation</p></div>
-<div class="gas-card polygon"><div class="gas-card-header"><span class="network-name">Polygon</span><span class="network-status" id="polygon-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="polygon-standard">--</span></div></div><div class="gas-estimate"><span>21,000 gas estimate:</span><span id="polygon-transfer-cost">--</span></div><p class="data-note" id="polygon-source">PublicNode RPC · Waiting for observation</p></div>
-<div class="gas-card arbitrum"><div class="gas-card-header"><span class="network-name">Arbitrum</span><span class="network-status" id="arbitrum-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="arbitrum-standard">--</span></div></div><div class="gas-estimate"><span>Transfer cost:</span><span id="arbitrum-transfer-cost">--</span></div><p class="data-note" id="arbitrum-source">PublicNode RPC · Waiting for observation</p></div>
-<div class="gas-card base"><div class="gas-card-header"><span class="network-name">Base</span><span class="network-status" id="base-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="base-standard">--</span></div></div><div class="gas-estimate"><span>Transfer cost:</span><span id="base-transfer-cost">--</span></div><p class="data-note" id="base-source">PublicNode RPC · Waiting for observation</p></div>
-<div class="gas-card solana"><div class="gas-card-header"><span class="network-name">Solana</span><span class="network-status" id="solana-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier"><span>Protocol base fee</span><span id="solana-base">5,000 lamports / signature</span></div><div class="gas-tier"><span>Median recent priority price</span><span id="solana-priority">--</span></div></div><div class="gas-estimate"><span>Total fee:</span><span id="solana-transfer-cost">--</span></div><p class="data-note" id="solana-source">PublicNode RPC · Waiting for observation</p></div></div>
+                    <div class="gas-networks-grid"><div class="gas-card ethereum"><div class="gas-card-header"><span class="network-name">Ethereum</span><span class="network-status" id="eth-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="eth-standard">--</span></div></div><div class="gas-estimate"><span>21,000 gas estimate:</span><span id="eth-transfer-cost">--</span></div><p class="data-note" id="eth-source">Waiting for observation</p></div>
+<div class="gas-card bsc"><div class="gas-card-header"><span class="network-name">BNB Chain</span><span class="network-status" id="bsc-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="bsc-standard">--</span></div></div><div class="gas-estimate"><span>21,000 gas estimate:</span><span id="bsc-transfer-cost">--</span></div><p class="data-note" id="bsc-source">Waiting for observation</p></div>
+<div class="gas-card polygon"><div class="gas-card-header"><span class="network-name">Polygon</span><span class="network-status" id="polygon-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="polygon-standard">--</span></div></div><div class="gas-estimate"><span>21,000 gas estimate:</span><span id="polygon-transfer-cost">--</span></div><p class="data-note" id="polygon-source">Waiting for observation</p></div>
+<div class="gas-card arbitrum"><div class="gas-card-header"><span class="network-name">Arbitrum</span><span class="network-status" id="arbitrum-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="arbitrum-standard">--</span></div></div><div class="gas-estimate"><span>Transfer cost:</span><span id="arbitrum-transfer-cost">--</span></div><p class="data-note" id="arbitrum-source">Waiting for observation</p></div>
+<div class="gas-card base"><div class="gas-card-header"><span class="network-name">Base</span><span class="network-status" id="base-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier standard"><span>RPC gas estimate</span><span id="base-standard">--</span></div></div><div class="gas-estimate"><span>Transfer cost:</span><span id="base-transfer-cost">--</span></div><p class="data-note" id="base-source">Waiting for observation</p></div>
+<div class="gas-card solana"><div class="gas-card-header"><span class="network-name">Solana</span><span class="network-status" id="solana-status">Waiting</span></div><div class="gas-prices"><div class="gas-tier"><span>Protocol base fee</span><span id="solana-base">5,000 lamports / signature</span></div><div class="gas-tier"><span>Median recent priority price</span><span id="solana-priority">--</span></div></div><div class="gas-estimate"><span>Total fee:</span><span id="solana-transfer-cost">--</span></div><p class="data-note" id="solana-source">Waiting for observation</p></div></div>
 <p class="data-note">RPC gas estimates are observations, not speed guarantees. L2 costs also include L1 data fees. Solana priority price is the median of recent minimum fees across all accounts; account-specific congestion may differ. Base fee is a protocol parameter, not a live quote. <a href="https://solana.com/docs/core/fees" target="_blank" rel="noopener">Solana fee methodology</a></p>
                     <div class="gas-refresh">
                         <span id="gas-last-update">Last updated: --</span>
@@ -1716,7 +1716,7 @@
                 <div class="tool-panel" id="security-scan-panel">
                     <div class="tool-header">
                         <h3>Smart Contract Security Scan</h3>
-                        <p>Analyze token security parameters instantly using GoPlus Security network</p>
+                        <p>Analyze reported token security parameters</p>
                     </div>
                     <div class="calculator-container">
                         <div class="calc-inputs">
@@ -2148,7 +2148,7 @@
 
         <section id="fees-revenue" class="page">
             <h2>Fees &amp; Revenue</h2>
-            <p class="section-description">Which protocols actually make money — daily fees and revenue (DeFiLlama)</p>
+            <p class="section-description">Which protocols actually make money — daily fees and revenue</p>
             <div class="screener-result-info" id="fees-info"></div>
             <div class="defi-panel">
                 <div class="panel-body defi-table-body">
@@ -2172,7 +2172,7 @@
 
         <section id="stablecoins" class="page">
             <h2>Stablecoin Dashboard</h2>
-            <p class="section-description">Stablecoin market breakdown, dominance, and peg status (DeFiLlama)</p>
+            <p class="section-description">Stablecoin market breakdown, dominance, and peg status</p>
             <div class="defi-summary" style="grid-template-columns:repeat(3,1fr)">
                 <div class="defi-stat-card">
                     <div class="defi-stat-label">Total Stablecoin Mcap</div>
@@ -2555,7 +2555,7 @@
     <h2>Smart Money Tracker</h2>
     <p class="section-description">
         Analyze EVM wallets, track token allocations, recent flows, and wallet quality signals.
-        Powered by Ethplorer-compatible APIs.
+
     </p>
 
     <div class="wallet-command-center">
@@ -2863,7 +2863,7 @@
         <div class="narrative-stat-card">
             <span>Trending Overlap</span>
             <strong id="narrative-trending-count">--</strong>
-            <small>CoinGecko 24h trending match</small>
+            <small>24h trending match</small>
         </div>
     </div>
 
@@ -3072,7 +3072,7 @@
 <section id="cex-reserves" class="page">
     <h2>CEX Reserves / Exchange Flow Dashboard</h2>
     <p class="section-description">
-        Real DeFiLlama CEX Transparency data: assets, clean assets, 24h inflows, 7d inflows, 1m inflows, spot volume and open interest.
+        Exchange reserve data: assets, clean assets, 24h inflows, 7d inflows, 1m inflows, spot volume and open interest.
     </p>
 
     <div class="cex-control-panel">
@@ -3123,7 +3123,7 @@
         </div>
 
         <div class="cex-status-row">
-            <span id="cex-status">Open this tab or click refresh to load real DeFiLlama CEX Transparency data.</span>
+            <span id="cex-status">Open this tab or click refresh to load exchange reserve data.</span>
             <small id="cex-last-update">Last Update: --</small>
         </div>
     </div>
@@ -3138,13 +3138,13 @@
         <div class="cex-stat-card">
             <span>Total Clean Assets</span>
             <strong id="cex-clean-assets">--</strong>
-            <small>Real DeFiLlama clean assets</small>
+            <small>Reported clean assets</small>
         </div>
 
         <div class="cex-stat-card">
             <span>24h Net Inflows</span>
             <strong id="cex-inflow-24h">--</strong>
-            <small>Real DeFiLlama inflow metric</small>
+            <small>Reported inflow metric</small>
         </div>
 
         <div class="cex-stat-card">
@@ -3168,7 +3168,7 @@
         <div class="defi-panel">
             <div class="panel-header">
                 <h3>🌊 Real 24h Inflows</h3>
-                <span class="cex-mini-note">Direct DeFiLlama 24h inflow column</span>
+                <span class="cex-mini-note">Reported 24h inflow</span>
             </div>
             <div class="panel-body cex-chart-body">
                 <canvas id="cex-inflow-chart"></canvas>
@@ -3252,13 +3252,13 @@
         <div class="inst-stat-card">
             <span>Tracked RWA Protocol TVL</span>
             <strong id="inst-rwa-tvl">--</strong>
-            <small>DeFiLlama RWA category only · protocol TVL, not total RWA market size</small>
+            <small>RWA category only · protocol TVL, not total RWA market size</small>
         </div>
 
         <div class="inst-stat-card">
             <span>Tracked Company BTC</span>
             <strong id="inst-treasury-btc">--</strong>
-            <small>CoinGecko public disclosures · sum of tracked companies</small>
+            <small>Public disclosures · sum of tracked companies</small>
         </div>
     </div>
 
@@ -3272,11 +3272,9 @@
                 <iframe id="inst-btc-etf-widget" class="inst-etf-widget"
                     data-src="https://cryptoetf.today/embed/widget?type=flow&amp;assets=btc&amp;period=1w&amp;theme=dark&amp;cefi=0"
                     width="600" height="346" loading="lazy"
-                    title="BTC spot ETF flows — CryptoETF"></iframe>
+                    title="BTC spot ETF flows"></iframe>
                 <p class="inst-etf-credit">
-                    ETF flows by <a href="https://cryptoetf.today/" target="_blank" rel="noopener noreferrer">CryptoETF</a>.
                     Updated next trading morning (T+1); report date shown in chart.
-                    <a href="https://cryptoetf.today/en/bitcoin-etf-flows" target="_blank" rel="noopener noreferrer">View BTC data at source ↗</a>
                 </p>
             </div>
         </div>
@@ -3290,11 +3288,9 @@
                 <iframe id="inst-eth-etf-widget" class="inst-etf-widget"
                     data-src="https://cryptoetf.today/embed/widget?type=flow&amp;assets=eth&amp;period=1w&amp;theme=dark&amp;cefi=0"
                     width="600" height="346" loading="lazy"
-                    title="ETH spot ETF flows — CryptoETF"></iframe>
+                    title="ETH spot ETF flows"></iframe>
                 <p class="inst-etf-credit">
-                    ETF flows by <a href="https://cryptoetf.today/" target="_blank" rel="noopener noreferrer">CryptoETF</a>.
                     Updated next trading morning (T+1); report date shown in chart.
-                    <a href="https://cryptoetf.today/en/ethereum-etf-flows" target="_blank" rel="noopener noreferrer">View ETH data at source ↗</a>
                 </p>
             </div>
         </div>
@@ -3304,7 +3300,7 @@
         <div class="defi-panel">
             <div class="panel-header">
                 <h3>🌐 Top RWA Protocols</h3>
-                <span class="inst-mini-note">Real DeFiLlama TVL data</span>
+                <span class="inst-mini-note">Reported TVL data</span>
             </div>
 
             <div class="panel-body defi-table-body">
@@ -3361,7 +3357,7 @@
           <section id="multiple-charts" class="page">
     <h2>Multiple Charts Workspace</h2>
     <p class="section-description">
-        Monitor multiple crypto charts side-by-side with TradingView widgets.
+        Monitor multiple crypto charts side-by-side.
     </p>
 
     <div class="mcw-control-panel">
@@ -3452,7 +3448,7 @@
     <div class="mcw-workspace-panel">
         <div class="panel-header">
             <h3>📊 Chart Workspace</h3>
-            <span class="mcw-mini-note">TradingView widgets · Binance symbols</span>
+            <span class="mcw-mini-note">Interactive charts · Selected market pairs</span>
         </div>
 
         <div id="mcw-grid" class="mcw-grid" data-layout="4">
@@ -3475,10 +3471,10 @@
         </div>
     </footer>
 
-    <script src="/data-utils.js?v=20261024-integrity1"></script>
-    <script src="/dashboard-data.js?v=20261026-home1"></script>
-    <script src="/script.js?v=20261026-home1"></script>
-    <script src="/dashboard.js?v=20261026-home1"></script>
+    <script src="/data-utils.js?v=20261027-labels1"></script>
+    <script src="/dashboard-data.js?v=20261027-labels1"></script>
+    <script src="/script.js?v=20261027-labels1"></script>
+    <script src="/dashboard.js?v=20261027-labels1"></script>
 </body>
 
 </html>

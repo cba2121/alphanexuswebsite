@@ -16,11 +16,11 @@
         defi: ['eth', 'rwa', 'btc', 'watchlist']
     };
     const feeds = {
-        quotes: { name: 'Market prices', provider: 'CoinPaprika', section: 'market-data', maxAge: 15 * 60000, timeLabel: 'Price report', source: 'https://coinpaprika.com/' },
-        sentiment: { name: 'Fear & Greed', provider: 'Alternative.me', section: 'sentiment', maxAge: 36 * 3600000, timeLabel: 'Daily report', source: 'https://alternative.me/crypto/fear-and-greed-index/' },
-        oi: { name: 'BTC open interest', provider: 'Binance Futures', section: 'advanced-analytics', maxAge: 90 * 60000, timeLabel: 'Hourly observation', source: 'https://www.binance.com/en/futures/BTCUSDT' },
-        rwa: { name: 'RWA protocol TVL', provider: 'DeFiLlama', section: 'institutional-dashboard', maxAge: 15 * 60000, timeLabel: 'Snapshot fetched', source: 'https://defillama.com/protocols/RWA' },
-        treasury: { name: 'Company BTC holdings', provider: 'CoinGecko', section: 'institutional-dashboard', maxAge: 15 * 60000, timeLabel: 'Snapshot fetched', source: 'https://www.coingecko.com/en/treasuries/bitcoin' }
+        quotes: { name: 'Market prices', section: 'market-data', maxAge: 15 * 60000, timeLabel: 'Price report' },
+        sentiment: { name: 'Fear & Greed', section: 'sentiment', maxAge: 36 * 3600000, timeLabel: 'Daily report' },
+        oi: { name: 'BTC open interest', section: 'advanced-analytics', maxAge: 90 * 60000, timeLabel: 'Hourly observation' },
+        rwa: { name: 'RWA protocol TVL', section: 'institutional-dashboard', maxAge: 15 * 60000, timeLabel: 'Snapshot fetched' },
+        treasury: { name: 'Company BTC holdings', section: 'institutional-dashboard', maxAge: 15 * 60000, timeLabel: 'Snapshot fetched' }
     };
     const number = value => value === null || value === undefined || value === '' || typeof value === 'boolean' ? null : Number.isFinite(Number(value)) ? Number(value) : null;
     function preferences(value) {

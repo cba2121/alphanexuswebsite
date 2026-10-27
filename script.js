@@ -451,7 +451,7 @@ class MarketOverview {
                 this.marketTableBody.innerHTML = `
                 <tr><td colspan="7" class="text-center">
                     <p>Error loading market data. Please try again later.</p>
-                    <p>Details: ${error.message}</p>
+                    <p>Market data is temporarily unavailable. Please retry shortly.</p>
                 </td></tr>`;
             }
         }
@@ -601,12 +601,12 @@ async loadFearGreedIndex() {
             this.fearGreedHistory = points;
             this.fearGreedHistoryChecked = Date.now();
             this.initializeFearGreedChart();
-            NexusData.status('fear-history-status', 'Alternative.me · Daily data through ' + points.at(-1).date + ' · Checked ' + NexusData.stamp(Date.now()));
+            NexusData.status('fear-history-status', 'Daily data through ' + points.at(-1).date + ' · Checked ' + NexusData.stamp(Date.now()));
         } catch {
             if (!this.fearGreedHistory.length) this.fearGreedChart?.destroy();
             NexusData.status('fear-history-status', this.fearGreedHistory.length
                 ? 'Source unavailable · Previous observations retained · Last checked ' + NexusData.stamp(this.fearGreedHistoryChecked)
-                : 'Alternative.me history unavailable. No substitute data is shown.', 'unavailable');
+                : 'Daily history unavailable. No substitute data is shown.', 'unavailable');
         }
     }
 
@@ -1086,7 +1086,7 @@ class PortfolioManager {
             this.pricesUnavailable = true;
             this.prices = {};
             this.updateUI();
-            NexusData.status('portfolio-history-status','CoinPaprika unavailable. Current prices are unknown; previous dated history is retained.','unavailable');
+            NexusData.status('portfolio-history-status','Price data unavailable. Current prices are unknown; previous dated history is retained.','unavailable');
         } finally {this.refreshingPrices=false;}
     }
 
@@ -1098,7 +1098,7 @@ class PortfolioManager {
         const ids=[...new Set(this.transactions.map(t=>t.coinId))];
         const key=today+'|'+JSON.stringify(this.transactions);
         if(this.historyKey===key)return;
-        NexusData.status('portfolio-history-status','Loading CoinPaprika daily prices...','loading');
+        NexusData.status('portfolio-history-status','Loading daily prices...','loading');
         let failed=false;
         for(const id of ids){
             try{
@@ -1117,7 +1117,7 @@ class PortfolioManager {
         this.historyKey=failed?null:key;
         this.updateCharts();
         const result=this.calculateHistoricalPerformance();
-        NexusData.status('portfolio-history-status','CoinPaprika · Daily USD valuations at 00:00 UTC · Last 365 days · '+
+        NexusData.status('portfolio-history-status','Daily USD valuations at 00:00 UTC · Last 365 days · '+
             (result.missingDays ? result.missingDays+' days have incomplete prices; gaps are intentional. ' : 'Dated source prices. ')+
             'Deposits/withdrawals affect value; this is not investment return. Checked '+NexusData.stamp(Date.now()),
             failed||result.missingDays?'unavailable':'available');
@@ -1740,7 +1740,7 @@ class CryptoTools {
         const ok = data?.status === 'available' && (network === 'solana'
             ? NexusData.number(data.priority) !== null : NexusData.number(data.standard) > 0);
         NexusData.status(prefix + '-status', ok ? 'Observed' : 'Unavailable', ok ? 'available' : 'unavailable');
-        set(prefix + '-source', ok ? 'PublicNode RPC · ' + NexusData.stamp(data.observedAt) + (data.block ? ' · Block ' + data.block : '') : 'PublicNode RPC · Source unavailable');
+        set(prefix + '-source', ok ? 'Observed ' + NexusData.stamp(data.observedAt) + (data.block ? ' · Block ' + data.block : '') : 'Gas observation unavailable');
         if (network === 'solana') {
             set('solana-priority', ok ? data.priority.toLocaleString('en-US') + ' µlamports/CU' : '--');
             set('solana-base', '5,000 lamports / signature');
@@ -2067,7 +2067,7 @@ class CryptoTools {
             if (!/^0x[a-f0-9]{40}$/.test(address)) {
                 box.textContent = 'Enter a valid EVM contract address.'; return;
             }
-            button.disabled = true; box.textContent = 'Checking GoPlus data...';
+            button.disabled = true; box.textContent = 'Checking security data...';
             try {
                 const response = await NexusData.json('https://api.gopluslabs.io/api/v1/token_security/' + chain + '?contract_addresses=' + address);
                 const data = response.code === 1 ? response.result?.[address] : null;
@@ -2075,7 +2075,7 @@ class CryptoTools {
                 const result = NexusData.security(data);
                 box.innerHTML = '<h4>Scan Findings</h4><p data-state="' + result.state + '">' + result.label + '</p>' +
                     '<p>Buy tax: ' + result.buyTax + ' · Sell tax: ' + result.sellTax + '</p><p>' + result.source + '</p>' +
-                    '<p class="data-note">GoPlus · Checked ' + NexusData.stamp(Date.now()) + '. These checks do not establish overall token safety.</p>';
+                    '<p class="data-note">Checked ' + NexusData.stamp(Date.now()) + '. These checks do not establish overall token safety.</p>';
             } catch {
                 box.textContent = 'Security data unavailable. Token safety and taxes are unknown.';
             } finally { button.disabled = false; }
@@ -2343,14 +2343,14 @@ class AdvancedAnalytics {
 
             if (request !== this.oiRequest || this.oiSymbolSelect?.value !== symbol) return;
             this.updateOIStats(currentOI, oiChange, oiValue, symbol);
-            NexusData.status('oi-data-status', 'Binance Futures · ' + symbol + ' · Observed ' + NexusData.stamp(Date.now()));
+            NexusData.status('oi-data-status', symbol + ' · Observed ' + NexusData.stamp(Date.now()));
             this.renderOIChart(historyData, symbol);
 
         } catch (error) {
             if (request !== this.oiRequest) return;
             [this.currentOiEl,this.oiChangeEl,this.oiValueEl].forEach(el => {if(el)el.textContent='--';});
             this.oiChart?.destroy(); this.oiChart = null;
-            NexusData.status('oi-data-status', 'Binance open interest unavailable for ' + symbol, 'unavailable');
+            NexusData.status('oi-data-status', 'Open interest unavailable for ' + symbol, 'unavailable');
         }
     }
 
@@ -2640,20 +2640,7 @@ async loadNews() {
     }
 }
     showSetupMessage() {
-        const grid = document.getElementById('news-grid');
-        if (!grid) return;
-        grid.innerHTML = `
-            <div class="news-empty">
-                <div style="font-size:2rem;margin-bottom:0.5rem;opacity:0.4;">📰</div>
-                <div style="font-weight:600;color:var(--text-primary);margin-bottom:0.5rem;">News feed needs a free API key</div>
-                <div style="font-size:0.82rem;max-width:420px;margin:0 auto;line-height:1.5;">
-                    Get a free CryptoCompare API key (100k requests/month) and add it to script.js.
-                </div>
-                <a href="https://www.cryptocompare.com/cryptopian/api-keys" target="_blank" rel="noopener"
-                   style="display:inline-block;margin-top:1rem;padding:0.5rem 1.25rem;background:var(--yellow-dim);color:var(--yellow);border:1px solid rgba(240,185,11,0.3);border-radius:var(--radius-sm);text-decoration:none;font-size:0.82rem;font-weight:600;">
-                    Get Free API Key →
-                </a>
-            </div>`;
+        this.showError();
     }
 
     filterNews() {
@@ -4253,7 +4240,7 @@ class CycleIndicators {
             this.renderChart(times, closes, dma111, dma350);
 
             const upd = document.getElementById('cyc-update');
-            if (upd) upd.textContent = 'Checked: ' + NexusData.stamp(Date.now()) + ' · MA: completed Binance candles · S2F: CoinPaprika supply + mempool block height';
+            if (upd) upd.textContent = 'Checked: ' + NexusData.stamp(Date.now()) + ' · MA: completed candles · S2F: reported supply + block height';
         } catch (e) {
             console.error('CycleIndicators error:', e);
             this.loaded = false;
@@ -4500,7 +4487,7 @@ class Seasonality {
         if (avgEl) avgEl.innerHTML = barsHtml;
 
         const upd = document.getElementById('seas-update');
-        if (upd) upd.textContent = `${years[0]}–${years[years.length-1]} · Binance`;
+        if (upd) upd.textContent = `${years[0]}–${years[years.length-1]}`;
     }
 }
 
@@ -6101,7 +6088,7 @@ class MultipleChartsWorkspace {
         if (!this.els.grid) return;
 
         if (typeof TradingView === 'undefined') {
-            this.renderError('TradingView library is not loaded.');
+            this.renderError('Chart library is not loaded.');
             return;
         }
 
@@ -7098,7 +7085,7 @@ async runScan(force = false) {
     try {
         const limit = Number(this.els.limit?.value || 15);
 
-        this.setStatus('Loading CoinGecko category map and trending data...');
+        this.setStatus('Loading category map and trending data...');
 
         const [categoryList, trending] = await Promise.all([
             this.fetchJson('https://api.coingecko.com/api/v3/coins/categories/list'),
@@ -7128,13 +7115,13 @@ async runScan(force = false) {
         }
         const missing=resolved.length-results.length;
         this.loaded=missing===0;
-        this.setStatus(results.length+'/'+resolved.length+' narratives available'+(missing?' · '+missing+' unavailable; excluded from totals and scores.':'.')+' · CoinGecko · Custom score, not a probability.');
+        this.setStatus(results.length+'/'+resolved.length+' narratives available'+(missing?' · '+missing+' unavailable; excluded from totals and scores.':'.')+' · Custom score, not a probability.');
         if (this.els.lastUpdate) {
             this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
         }
     } catch (error) {
         console.error('❌ [Narrative Radar] Error:', error);
-        this.renderError(error.message || 'Narrative scan failed.');
+        this.renderError('Narrative data is temporarily unavailable. Please retry shortly.');
     } finally {
         this.isScanning = false;
 
@@ -7491,7 +7478,7 @@ async fetchNarrativeData(narrative, limit) {
             {
                 icon: '🔥',
                 title: 'Trending Overlap',
-                text: `${trending.length} narratives overlap with current CoinGecko trending coins/categories.`
+                text: `${trending.length} narratives overlap with current trending coins/categories.`
             }
         ];
 
@@ -7588,7 +7575,7 @@ async fetchNarrativeData(narrative, limit) {
             this.els.tbody.innerHTML = `
                 <tr>
                     <td colspan="8" class="text-center" style="padding:2.5rem;color:var(--red)">
-                        Narrative scan failed. CoinGecko may be rate-limited.
+                        Narrative scan failed. Please retry shortly.
                     </td>
                 </tr>
             `;
@@ -7732,7 +7719,7 @@ class InstitutionalDashboard {
 
             const rwaStatus = payload.rwa?.protocols?.length ? 'RWA updated' : 'RWA unavailable';
             const treasuryStatus = payload.treasury?.companies?.length ? 'Treasury updated' : 'Treasury unavailable';
-            this.setStatus(rwaStatus + ' · ' + treasuryStatus + '. Source snapshot fetched: ' + NexusData.stamp(payload.updatedAt) + '. ETF report dates are shown in the charts.');
+            this.setStatus(rwaStatus + ' · ' + treasuryStatus + '. Snapshot fetched: ' + NexusData.stamp(payload.updatedAt) + '. ETF report dates are shown in the charts.');
         } catch (error) {
             this.loaded = false;
             console.error('❌ [Institutional Dashboard]', error);
@@ -7958,10 +7945,10 @@ async loadData(force = false, retryAttempt = 0) {
         this.render();
 
         if (this.els.lastUpdate) {
-            this.els.lastUpdate.textContent = 'DeFiLlama · Snapshot fetched ' + NexusData.stamp(payload.updatedAt);
+            this.els.lastUpdate.textContent = 'Snapshot fetched ' + NexusData.stamp(payload.updatedAt);
         }
 
-        this.setStatus(`${this.data.length} real DeFiLlama CEX Transparency rows loaded.`);
+        this.setStatus(`${this.data.length} exchange reserve rows loaded.`);
     } catch (error) {
         console.error('❌ [CEX Transparency] Error:', error);
 
@@ -7979,7 +7966,7 @@ async loadData(force = false, retryAttempt = 0) {
             return;
         }
 
-        this.renderError(error.message || 'Failed to load real CEX data.');
+        this.renderError('Exchange reserve data is temporarily unavailable. Please retry shortly.');
     } finally {
         this.isLoading = false;
 
@@ -8348,7 +8335,7 @@ async loadData(force = false, retryAttempt = 0) {
                         <div class="cex-exchange-cell">
                             <div>
                                 <strong>${this.escapeHtml(item.name)}</strong>
-                                <span>DeFiLlama CEX</span>
+                                <span>Exchange reserves</span>
                             </div>
                         </div>
                     </td>
@@ -8383,7 +8370,7 @@ async loadData(force = false, retryAttempt = 0) {
 
     setLoading() {
         if (this.els.refreshBtn) this.els.refreshBtn.disabled = true;
-        this.setStatus('Loading real DeFiLlama CEX Transparency data...');
+        this.setStatus('Loading exchange reserve data...');
 
         if (this.els.tbody) {
             this.els.tbody.innerHTML = `
@@ -8569,7 +8556,7 @@ class FundingOiHeatmap {
             this.setStatus(`${this.results.length} futures symbols scanned successfully.`);
         } catch (error) {
             console.error('❌ [Funding OI Heatmap] Error:', error);
-            this.renderError(error.message || 'Funding + OI scan failed.');
+            this.renderError('Derivatives data is temporarily unavailable. Please retry shortly.');
         } finally {
             this.isScanning = false;
 
@@ -9947,7 +9934,7 @@ class TAScreener {
             }
         } catch (error) {
             console.error('❌ [TA Screener] Error:', error);
-            this.renderError(error.message || 'Scan failed.');
+            this.renderError('Market data is temporarily unavailable. Please retry shortly.');
         }
     }
 
@@ -10472,7 +10459,7 @@ class TAScreener {
             this.els.tbody.innerHTML = `
                 <tr>
                     <td colspan="10" class="text-center" style="padding: 2rem; color: var(--red);">
-                        Scan failed. Binance API may be rate-limited or blocked by the browser/network.
+                        Scan failed. Market data may be temporarily unavailable or blocked by the browser/network.
                     </td>
                 </tr>
             `;
@@ -10670,7 +10657,7 @@ class MaxPainRadar {
             if (requestId !== this.requestId) return;
             this.loaded = false;
             console.error('❌ [Max Pain] Error:', error);
-            this.renderError(error.message || 'Could not load options data.');
+            this.renderError('Options data is temporarily unavailable. Please retry shortly.');
         } finally {
             if (requestId === this.requestId && this.els.refreshBtn) this.els.refreshBtn.disabled = false;
         }
@@ -11627,7 +11614,7 @@ this.updateSavedWalletSnapshot(address, this.currentChain, this.totalUsd);
             console.log(`✅ [Wallet] ${address} scanned on ${chain.name}`);
         } catch (error) {
             console.error('❌ [Wallet] Error:', error);
-            this.renderError(error.message || 'Wallet data could not be fetched.');
+            this.renderError('Wallet data could not be fetched. Check the address and network, then retry.');
         }
     }
 

@@ -126,7 +126,7 @@
             this.busy = true; this.lastAttempt = Date.now();
             const button = document.getElementById('dash-refresh');
             button.disabled = true; button.textContent = '↻ Checking…';
-            document.getElementById('dash-refresh-status').textContent = 'Checking sources independently…';
+            document.getElementById('dash-refresh-status').textContent = 'Checking data independently…';
             for (const id of Object.keys(D.feeds)) this.entries[id] = { ...this.entries[id], loading:true, checkedAt:this.lastAttempt };
             this.render();
             const set = (id, data, sourceAt) => {
@@ -223,7 +223,7 @@
                 const direction = metric.direction === null || metric.direction === undefined || metric.direction === 0 ? '' : metric.direction > 0 ? 'dash-up' : 'dash-down';
                 return '<article class="dash-card" data-dash-card-id="' + id + '"><div class="dash-card-heading"><span>' + def.title + '</span>' + this.badge(metric.feed) + '</div>' +
                     '<div class="dash-value">' + metric.value + '</div><p class="dash-detail ' + direction + '">' + metric.detail + '</p>' + (metric.extra || '') +
-                    '<div class="dash-card-bottom"><small>' + feed.provider + '<br>' + feed.timeLabel + ': ' + utc(entry?.sourceAt) + '</small><button type="button" data-dash-go="' + def.section + '" aria-label="Explore ' + def.title + '">↗</button></div></article>';
+                    '<div class="dash-card-bottom"><small>' + feed.timeLabel + ': ' + utc(entry?.sourceAt) + '</small><button type="button" data-dash-go="' + def.section + '" aria-label="Explore ' + def.title + '">↗</button></div></article>';
             }).join('');
         }
         renderBrief() {
@@ -243,27 +243,26 @@
             document.getElementById('dash-brief-list').innerHTML = lines.length ? lines.map(line => {
                 const status = this.status(line.feed), entry = this.entries[line.feed];
                 return '<li><div class="dash-brief-title"><strong>' + line.title + '</strong>' + (status.code !== 'fresh' ? this.badge(line.feed) : '') +
-                    '</div><p>' + esc(line.text) + '</p><small>' + D.feeds[line.feed].provider + ' · ' + utc(entry.sourceAt) + '</small></li>';
+                    '</div><p>' + esc(line.text) + '</p><small>' + utc(entry.sourceAt) + '</small></li>';
             }).join('') : '<li class="dash-empty">Waiting for source observations. No substitute values are generated.</li>';
         }
         renderHealth() {
             let healthy = 0;
             document.getElementById('dash-health-list').innerHTML = Object.entries(D.feeds).map(([id,def]) => {
                 const entry = this.entries[id], status = this.status(id); if (status.code === 'fresh') healthy++;
-                return '<div class="dash-health-row"><div><strong>' + def.name + '</strong><a href="' + def.source + '" target="_blank" rel="noopener">' + def.provider + ' ↗</a></div>' +
+                return '<div class="dash-health-row"><div><strong>' + def.name + '</strong></div>' +
                     '<div>' + this.badge(id) + '<small>' + (entry?.error || (id === 'treasury' ? 'Disclosure dates vary by company.' : id === 'rwa' ? 'Fetch time, not each protocol’s update time.' : 'Expected within ' + (def.maxAge / 3600000 >= 1 ? def.maxAge / 3600000 + 'h' : def.maxAge / 60000 + 'm') + '.')) + '</small></div>' +
                     '<div><small>' + def.timeLabel + '</small><span>' + utc(entry?.sourceAt) + '</span><small>Last successful check: ' + utc(entry?.lastSuccess) + '</small></div>' +
                     '<button type="button" data-dash-go="' + def.section + '" aria-label="Open panel for ' + def.name + '">Open panel →</button></div>';
             }).join('');
-            document.getElementById('dash-health-count').textContent = healthy + '/' + Object.keys(D.feeds).length + ' sources on schedule';
+            document.getElementById('dash-health-count').textContent = healthy + '/' + Object.keys(D.feeds).length + ' feeds on schedule';
         }
         loadEmbed() {
             const frame = document.getElementById('dash-etf-frame'), asset = this.etfAsset;
             if (frame.dataset.asset !== asset) {
                 frame.dataset.asset = asset;
-                frame.title = asset.toUpperCase() + ' spot ETF flows — CryptoETF';
+                frame.title = asset.toUpperCase() + ' spot ETF flows';
                 frame.src = 'https://cryptoetf.today/embed/widget?type=flow&assets=' + asset + '&period=1w&theme=dark&cefi=0';
-                document.getElementById('dash-etf-source').href = 'https://cryptoetf.today/en/' + (asset === 'btc' ? 'bitcoin' : 'ethereum') + '-etf-flows';
             }
             document.querySelectorAll('[data-dash-etf]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dashEtf === asset)));
         }

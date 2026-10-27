@@ -72,8 +72,8 @@ BTC ve ETH akış panelleri CryptoETF resmi ücretsiz iframe bileşenlerini kull
 <https://cryptoetf.today/en/crypto-etf-widgets>. API anahtarı gerekmez.
 Veriler sonraki işlem sabahı (T+1) güncellenir; rapor tarihi bileşende görünür.
 Büyük tutar son haftanın net akışıdır; son günün tutarı ve tarihi ayrıca gösterilir.
-Kaynak atıflarını ve bağlantılarını koruyun. Bileşen engellenirse paneldeki
-kaynak bağlantısından veriler açılabilir.
+Siteye ait kaynak etiketleri ve bağlantıları arayüzden kaldırılmıştır. Hazır
+bileşenin kendi markası ve bağlantıları dış servisin kontrolündedir.
 
 Farside istekleri canlı sunucuda HTTP 403 döndürdüğü için eski HTML kazıyıcısı
 kaldırıldı. ETF bileşenleri sekme açılınca yüklenir ve Refresh Data ile yenilenir.
@@ -92,7 +92,7 @@ ETF yüklemesi bu API yanıtına bağlı değildir.
 - **Cüzdan:** Etherscan ağlarında token fiyatı sembolle değil ağ ve kontrat adresiyle eşleşir. Fiyatı bilinmeyen varlıklar “Unpriced” görünür; toplam yalnızca fiyatlanabilen bakiyeyi kapsar. Bu ağlar için mevcut Etherscan anahtarı gereksinimi devam eder.
 - **Kesintiler:** Fear & Greed geçmişi rastgele üretilmez. Döviz kaynağı hatasında sabit kur kullanılmaz. Eksik, önceki ve hesaplanan veriler için panel açıklamalarına bakın.
 
-Panellerde **Data & methodology** açılır açıklamaları bulunur. Tarihler aksi belirtilmedikçe UTC'dir; kaynak rapor zamanı ile kontrol zamanı farklı olabilir. Menü araması ve yıldızlı favoriler tarayıcıda saklanır; bölüm bağlantıları URL'nin # bölümünü kullanır.
+Panellerde sağlayıcı adı ve bağlantısı içermeyen **Data & methodology** açılır açıklamaları bulunur. Tarihler aksi belirtilmedikçe UTC'dir; kaynak rapor zamanı ile kontrol zamanı farklı olabilir. Menü araması ve yıldızlı favoriler tarayıcıda saklanır; bölüm bağlantıları URL'nin # bölümünü kullanır.
 
 Ortak CoinPaprika istekleri kısa süre önbelleğe alınır ve eşzamanlı kopyaları birleştirilir. Gas, OI, portföy ve whale yenilemeleri görünür panelde yapılır. Narrative sonuçları sektörler geldikçe gösterilir. Kaynakların hız limitleri ve ücretsiz geçmiş kapsamı yine geçerlidir.
 
@@ -119,3 +119,7 @@ Kök adres ve `#dashboard` artık **My Dashboard** sayfasını açar. Önceki Ma
 - My Watchlist kartı mevcut takip listesinin ilk 25 coinini kapsar ve ilk 3'ünü gösterir.
 
 Yeni arayüz `dashboard.js` ve `dashboard.css` dosyalarında, test edilebilir hesaplama kuralları `dashboard-data.js` dosyasındadır. Yeni API anahtarı veya npm bağımlılığı gerekmez.
+
+## Arayüzde kaynak etiketleri
+
+Sağlayıcı tanıtımları, kart altı kaynak adları ve kaynak bağlantıları sitedeki kendi bileşenlerimizden kaldırıldı. Güncellik, kapsam ve hesaplama açıklamaları korunur. Borsa seçicileri ve tablolardaki borsa/protokol adları verinin konusudur; haber yayıncıları ve işlem gezgini bağlantıları da işlevlerini korur. ETF ve TradingView iframe içeriği dış servis tarafından sunulur; içindeki markalar değişmez. Bu görsel düzenleme veri kaynaklarını teknik olarak gizlemez: istemci kodu, ağ istekleri ve herkese açık depo incelenebilir.
