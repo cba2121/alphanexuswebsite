@@ -21,6 +21,9 @@ const assets = new Map([
     ['/index.html', ['index.html', 'text/html; charset=utf-8']],
     ['/style.css', ['style.css', 'text/css; charset=utf-8']],
     ['/script.js', ['script.js', 'text/javascript; charset=utf-8']],
+    ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
+    ['/dashboard-data.js', ['dashboard-data.js', 'text/javascript; charset=utf-8']],
+    ['/dashboard.css', ['dashboard.css', 'text/css; charset=utf-8']],
     ['/data-utils.js', ['data-utils.js', 'text/javascript; charset=utf-8']]
 ]);
 

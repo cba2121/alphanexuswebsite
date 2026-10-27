@@ -883,8 +883,14 @@ class PortfolioManager {
             return window.portfolioManagerInstance;
         }
 
-        this.portfolio = JSON.parse(localStorage.getItem('portfolio')) || {};
-        this.transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+        this.portfolio = {};
+        this.transactions = [];
+        try {
+            const holdings = JSON.parse(localStorage.getItem('portfolio'));
+            const transactions = JSON.parse(localStorage.getItem('transactions'));
+            if (holdings && typeof holdings === 'object' && !Array.isArray(holdings)) this.portfolio = holdings;
+            if (Array.isArray(transactions)) this.transactions = transactions;
+        } catch { /* Browser storage may be disabled. */ }
         this.prices = {};
         this.priceHistory = {};
         this.coinIds = {};
@@ -4716,11 +4722,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebar-overlay');
     const toggle = document.querySelector('.sidebar-toggle');
+    let restoringHistory = false;
 
     // Page switching
     function showSection(sectionId) {
         if(!Array.from(pages).some(p=>p.id===sectionId))return;
-        if(location.hash!=='#'+sectionId)history.pushState(null,'','#'+sectionId);
+        if(!restoringHistory && location.hash!=='#'+sectionId)history.pushState(null,'','#'+sectionId);
         pages.forEach(p => p.classList.toggle('active', p.id === sectionId));
         links.forEach(l => l.classList.toggle('active', l.dataset.section === sectionId));
         document.dispatchEvent(new CustomEvent('nexus:section',{detail:sectionId}));
@@ -4751,9 +4758,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const openHash=()=>{
-        const id=location.hash.slice(1);
+        const id=location.hash.slice(1)||'dashboard';
         const link=Array.from(links).find(l=>l.dataset.section===id);
-        if(link&&!document.getElementById(id)?.classList.contains('active'))link.click();
+        if(link&&!document.getElementById(id)?.classList.contains('active')) {
+            restoringHistory = true;
+            try { link.click(); } finally { restoringHistory = false; }
+        }
     };
     window.addEventListener('hashchange',openHash);
     window.addEventListener('popstate',openHash);
@@ -6691,7 +6701,11 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================
 class PriceAlertManager {
     constructor() {
-        this.alerts = JSON.parse(localStorage.getItem('nexus_alerts')) || [];
+        this.alerts = [];
+        try {
+            const savedAlerts = JSON.parse(localStorage.getItem('nexus_alerts'));
+            if (Array.isArray(savedAlerts)) this.alerts = savedAlerts;
+        } catch { /* Browser storage may be disabled. */ }
         this.ws = null;
         this.latestPrices = {}; 
         this.init();

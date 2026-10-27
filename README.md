@@ -105,3 +105,17 @@ node --test tests/*.test.mjs
 ~~~
 
 Veya Node/npm kuruluysa `npm test`. Yayın öncesinde yerel sunucuda masaüstü/mobil menü, bölüm bağlantıları, ETF iframe'leri ve API yanıtları da kontrol edilmelidir. Canlı ortamdaki kaynak erişimi yerelden farklı olabilir.
+
+## Kişisel ana ekran
+
+Kök adres ve `#dashboard` artık **My Dashboard** sayfasını açar. Önceki Market Overview `#market-data` adresinde ve menüde korunur.
+
+- **Customize:** Kartları göster/gizle, yukarı/aşağı taşı; Balanced, Long-term tracking, Derivatives ve DeFi düzenleri arasından seçim yap. Reset layout yalnızca ana ekran düzenini sıfırlar.
+- Tercihler `nexus-dashboard-layout-v1` ile bu tarayıcıda saklanır. Hesap/cihaz senkronizasyonu yapılmaz. Tarayıcı depolaması engelliyse düzen yalnızca o ziyaret boyunca çalışır.
+- **What changed?:** BTC/ETH hareketi rolling 24h, duyarlılık iki günlük rapor arasındaki puan değişimi, OI ise 24 saat aralıklı BTC kontrat gözlemleri üzerinden hesaplanır. Eşleşen eski OI gözlemi yoksa oran hesaplanmaz. Yorum/AI tahmini kullanılmaz.
+- **Data freshness:** Ana ekranın beş veri akışını takip eder. Fiyat raporu için 15 dakika, günlük duyarlılık için 36 saat, saatlik OI için 90 dakika; RWA/treasury kaynak görüntüsünün alınması için 15 dakika eşikleri kullanılır. RWA/treasury alma zamanı, protokol veya şirket açıklamasının yayın tarihi değildir.
+- Başarısız yenileme son başarılı gözlemi silmez; “Update failed · previous data” gösterir. Sayfa yeniden açıldığında kayıtlı gözlemler canlı olarak sunulmaz. Her kaynak bağımsız güncellenir; sayfa görünürken iki dakikada bir kontrol edilir. Sağlayıcı önbellekleri geçerlidir.
+- ETF bileşenindeki tarih sağlayıcı tarafından gösterilir. T+1 raporu ve haftalık toplam, anlık/24h piyasa ölçümlerinden ayrı tutulur. Bir iframe'in yüklenmesi veri doğruluğunun kontrol edildiği anlamına gelmez.
+- My Watchlist kartı mevcut takip listesinin ilk 25 coinini kapsar ve ilk 3'ünü gösterir.
+
+Yeni arayüz `dashboard.js` ve `dashboard.css` dosyalarında, test edilebilir hesaplama kuralları `dashboard-data.js` dosyasındadır. Yeni API anahtarı veya npm bağımlılığı gerekmez.

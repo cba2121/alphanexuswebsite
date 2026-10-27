@@ -39,6 +39,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
     <link rel="stylesheet" href="/style.css?v=20261024-integrity1">
+    <link rel="stylesheet" href="/dashboard.css?v=20261026-home1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -59,8 +60,10 @@
             </div>
             <div class="sidebar-discovery"><label for="sidebar-search">Find a section</label><input id="sidebar-search" type="search" placeholder="Search menu…" autocomplete="off"><details><summary>★ Favorites</summary><div id="sidebar-favorites"></div></details></div>
             <nav class="sidebar-nav">
+                <div class="sidebar-group-label">My workspace</div>
+                <button class="sidebar-link active" data-section="dashboard">◈ <span>My Dashboard</span></button>
                 <div class="sidebar-group-label">Markets</div>
-                <button class="sidebar-link active" data-section="market-data">📊 <span>Market Overview</span></button>
+                <button class="sidebar-link" data-section="market-data">📊 <span>Market Overview</span></button>
                 <button class="sidebar-link" data-section="market-heatmap">🔥 <span>Heatmap</span></button>
                 <button class="sidebar-link" data-section="advanced-chart">📉 <span>Advanced Chart</span></button>
                   <button class="sidebar-link" data-section="multiple-charts">
@@ -131,7 +134,39 @@
         <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
     <main class="main-content">
-        <section id="market-data" class="page active">
+        <section id="dashboard" class="page active">
+            <div class="dash-heading">
+                <div><p class="dash-eyebrow">YOUR DAILY VIEW</p><h2>Your market, at a glance.</h2>
+                <p class="section-description">What changed, what you follow, and how fresh the data is.</p></div>
+                <div class="dash-actions"><button type="button" id="dash-customize" aria-expanded="false" aria-controls="dash-editor">Customize</button><button type="button" id="dash-refresh" class="dash-primary">↻ Refresh data</button></div>
+            </div>
+            <div class="dash-meta"><span id="dash-date"></span><a href="#dash-health">● <span id="dash-health-count">Checking sources…</span></a><span id="dash-refresh-status" role="status" aria-live="polite">Loading your dashboard…</span></div>
+            <div id="dash-editor" class="dash-editor" hidden>
+                <div class="dash-editor-heading"><div><h3>Make this view yours</h3><p>Choose cards and use the arrows to set their order. Saved on this browser.</p></div>
+                    <label>Start with a preset<select id="dash-preset"><option value="">Choose a layout</option><option value="balanced">Balanced</option><option value="longterm">Long-term tracking</option><option value="derivatives">Derivatives</option><option value="defi">DeFi</option></select></label></div>
+                <div id="dash-card-options"></div>
+                <div class="dash-editor-footer"><button type="button" id="dash-reset">Reset layout</button><span id="dash-save-status" role="status"></span><button type="button" id="dash-done">Done</button></div>
+            </div>
+            <div id="dash-cards" class="dash-cards" aria-label="Your selected market cards"></div>
+            <div class="dash-columns">
+                <section class="dash-panel dash-brief"><div class="dash-panel-heading"><div><p class="dash-eyebrow">THE DAILY BRIEF</p><h3>What changed?</h3></div><span class="dash-label">Source-based observations</span></div>
+                    <ul id="dash-brief-list"></ul><p class="dash-footnote">Each observation uses its stated period. These are measurements, not trading signals.</p>
+                </section>
+                <section class="dash-panel dash-etf"><div class="dash-panel-heading"><div><p class="dash-eyebrow">INSTITUTIONAL FLOWS</p><h3>Latest ETF report</h3></div><div class="dash-switch" role="group" aria-label="ETF asset"><button type="button" data-dash-etf="btc" aria-pressed="true">BTC</button><button type="button" data-dash-etf="eth" aria-pressed="false">ETH</button></div></div>
+                    <iframe id="dash-etf-frame" title="BTC spot ETF flows — CryptoETF" width="600" height="346" loading="lazy"></iframe>
+                    <p class="dash-footnote">CryptoETF · Past week · T+1. The report date is inside the chart. <a id="dash-etf-source" href="https://cryptoetf.today/en/bitcoin-etf-flows" target="_blank" rel="noopener">View source ↗</a></p>
+                    <button class="dash-text-button" type="button" data-dash-go="institutional-dashboard">Open ETF / RWA / Treasury →</button>
+                </section>
+            </div>
+            <section id="dash-health" class="dash-panel dash-health" tabindex="-1">
+                <div class="dash-panel-heading"><div><p class="dash-eyebrow">KNOW YOUR DATA</p><h3>Data freshness</h3></div><span class="dash-label">Dashboard sources</span></div>
+                <p class="dash-footnote">The report time tells you how old the data is. A successful request alone does not mean the figures are current. Checks run while this dashboard is visible.</p>
+                <div id="dash-health-list"></div>
+                <div class="dash-external"><span class="dash-state" data-feed-state="unknown">External report</span><p><strong>CryptoETF / embedded charts</strong><br>Loading an embed does not verify its numbers. Read the publication date in the source widget; ETF reports follow trading days.</p></div>
+            </section>
+            <div class="dash-bottom"><span>USD values · UTC timestamps · Layout stays on this browser</span><button type="button" class="dash-text-button" data-dash-go="market-data">Explore full market overview →</button></div>
+        </section>
+        <section id="market-data" class="page">
             <h2>Market Overview</h2>
 
             <div class="market-summary">
@@ -3441,7 +3476,9 @@
     </footer>
 
     <script src="/data-utils.js?v=20261024-integrity1"></script>
-    <script src="/script.js?v=20261024-integrity1"></script>
+    <script src="/dashboard-data.js?v=20261026-home1"></script>
+    <script src="/script.js?v=20261026-home1"></script>
+    <script src="/dashboard.js?v=20261026-home1"></script>
 </body>
 
 </html>
