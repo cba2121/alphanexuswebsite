@@ -40,6 +40,7 @@
 
     <link rel="stylesheet" href="/style.css?v=20261024-integrity1">
     <link rel="stylesheet" href="/dashboard.css?v=20261026-home1">
+    <link rel="stylesheet" href="/etf-flows.css?v=20261027-daily1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -3262,38 +3263,9 @@
         </div>
     </div>
 
-    <div class="inst-grid">
-        <div class="defi-panel">
-            <div class="panel-header">
-                <h3>₿ BTC ETF Flow</h3>
-                <span class="inst-mini-note">Past week · US$ · T+1</span>
-            </div>
-            <div class="panel-body inst-etf-body">
-                <iframe id="inst-btc-etf-widget" class="inst-etf-widget"
-                    data-src="https://cryptoetf.today/embed/widget?type=flow&amp;assets=btc&amp;period=1w&amp;theme=dark&amp;cefi=0"
-                    width="600" height="346" loading="lazy"
-                    title="BTC spot ETF flows"></iframe>
-                <p class="inst-etf-credit">
-                    Updated next trading morning (T+1); report date shown in chart.
-                </p>
-            </div>
-        </div>
-
-        <div class="defi-panel">
-            <div class="panel-header">
-                <h3>Ξ ETH ETF Flow</h3>
-                <span class="inst-mini-note">Past week · US$ · T+1</span>
-            </div>
-            <div class="panel-body inst-etf-body">
-                <iframe id="inst-eth-etf-widget" class="inst-etf-widget"
-                    data-src="https://cryptoetf.today/embed/widget?type=flow&amp;assets=eth&amp;period=1w&amp;theme=dark&amp;cefi=0"
-                    width="600" height="346" loading="lazy"
-                    title="ETH spot ETF flows"></iframe>
-                <p class="inst-etf-credit">
-                    Updated next trading morning (T+1); report date shown in chart.
-                </p>
-            </div>
-        </div>
+    <div class="inst-grid etf-grid">
+<div class="defi-panel etf-panel" id="etf-btc"><div class="panel-header"><h3>₿ BTC ETF Daily Flow</h3><div class="etf-ranges" role="group" aria-label="BTC ETF history range"><button type="button" data-etf-range="5" aria-pressed="false" title="Last 5 trading dates">5D</button><button type="button" data-etf-range="10" aria-pressed="true" title="Last 10 trading dates">10D</button><button type="button" data-etf-range="30" aria-pressed="false" title="Available trading dates in the last month">1M</button></div></div><div class="panel-body inst-etf-body"><div class="etf-latest"><div><small>Latest complete day</small><strong>—</strong></div></div><div class="etf-legend"><span class="etf-in">Net inflow</span><span class="etf-out">Net outflow</span><span class="etf-pending">Incomplete</span></div><p class="etf-empty">Loading daily reports…</p><div class="etf-chart" hidden><div class="etf-axis" aria-hidden="true"></div><div class="etf-plot" role="group" aria-label="BTC daily ETF net flows. Focus a day or use arrow keys for details."><div class="etf-gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="etf-bars"></div><div class="etf-tooltip" role="tooltip" hidden></div></div></div><p class="etf-period-note"></p><div class="etf-selection" role="status" aria-live="polite">Hover, tap or focus a day to see its net flow.</div><p class="etf-status" role="status">Waiting for daily reports…</p><p class="inst-etf-credit">Daily net flows in US$ millions · T+1. Hover or tap a day for details. Incomplete reports are not shown as zero; weekends and dates absent from the report are omitted.</p><details class="etf-data-table"><summary>Daily figures</summary><table><thead><tr><th scope="col">Date</th><th scope="col">Net flow</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table></details></div></div>
+<div class="defi-panel etf-panel" id="etf-eth"><div class="panel-header"><h3>Ξ ETH ETF Daily Flow</h3><div class="etf-ranges" role="group" aria-label="ETH ETF history range"><button type="button" data-etf-range="5" aria-pressed="false" title="Last 5 trading dates">5D</button><button type="button" data-etf-range="10" aria-pressed="true" title="Last 10 trading dates">10D</button><button type="button" data-etf-range="30" aria-pressed="false" title="Available trading dates in the last month">1M</button></div></div><div class="panel-body inst-etf-body"><div class="etf-latest"><div><small>Latest complete day</small><strong>—</strong></div></div><div class="etf-legend"><span class="etf-in">Net inflow</span><span class="etf-out">Net outflow</span><span class="etf-pending">Incomplete</span></div><p class="etf-empty">Loading daily reports…</p><div class="etf-chart" hidden><div class="etf-axis" aria-hidden="true"></div><div class="etf-plot" role="group" aria-label="ETH daily ETF net flows. Focus a day or use arrow keys for details."><div class="etf-gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="etf-bars"></div><div class="etf-tooltip" role="tooltip" hidden></div></div></div><p class="etf-period-note"></p><div class="etf-selection" role="status" aria-live="polite">Hover, tap or focus a day to see its net flow.</div><p class="etf-status" role="status">Waiting for daily reports…</p><p class="inst-etf-credit">Daily net flows in US$ millions · T+1. Hover or tap a day for details. Incomplete reports are not shown as zero; weekends and dates absent from the report are omitted.</p><details class="etf-data-table"><summary>Daily figures</summary><table><thead><tr><th scope="col">Date</th><th scope="col">Net flow</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table></details></div></div>
     </div>
 
     <div class="inst-grid">
@@ -3473,8 +3445,9 @@
 
     <script src="/data-utils.js?v=20261027-labels1"></script>
     <script src="/dashboard-data.js?v=20261027-labels1"></script>
-    <script src="/script.js?v=20261027-labels1"></script>
+    <script src="/script.js?v=20261027-daily1"></script>
     <script src="/dashboard.js?v=20261027-labels1"></script>
+    <script src="/etf-flows.js?v=20261027-daily1"></script>
 </body>
 
 </html>

@@ -18,6 +18,9 @@
     },
     "api/institutional-dashboard.js": {
       "maxDuration": 30
+    },
+    "api/etf-flows.js": {
+      "maxDuration": 30
     }
   }
 }

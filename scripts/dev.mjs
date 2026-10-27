@@ -24,6 +24,8 @@ const assets = new Map([
     ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
     ['/dashboard-data.js', ['dashboard-data.js', 'text/javascript; charset=utf-8']],
     ['/dashboard.css', ['dashboard.css', 'text/css; charset=utf-8']],
+    ['/etf-flows.js', ['etf-flows.js', 'text/javascript; charset=utf-8']],
+    ['/etf-flows.css', ['etf-flows.css', 'text/css; charset=utf-8']],
     ['/data-utils.js', ['data-utils.js', 'text/javascript; charset=utf-8']]
 ]);
 

@@ -7654,7 +7654,6 @@ class InstitutionalDashboard {
             refreshBtn: document.getElementById('inst-refresh-btn'),
             status: document.getElementById('inst-status'),
 
-            etfWidgets: document.querySelectorAll('.inst-etf-widget'),
             rwaTvl: document.getElementById('inst-rwa-tvl'),
             treasuryBtc: document.getElementById('inst-treasury-btc'),
 
@@ -7685,17 +7684,7 @@ class InstitutionalDashboard {
         setTimeout(check, 300);
     }
 
-    loadEtfWidgets(force = false) {
-        // Official embeds load directly from the provider, independently of our API.
-        this.els.etfWidgets.forEach((frame) => {
-            if (force || !frame.hasAttribute('src')) {
-                frame.src = frame.dataset.src;
-            }
-        });
-    }
-
     async loadData(force = false) {
-        this.loadEtfWidgets(force);
         if (this.isLoading) return;
         if (this.loaded && !force) return;
 

@@ -66,19 +66,13 @@ Yerel sunucu geliştirme içindir. Üretimde mevcut `api/` fonksiyonları ve
 `vercel.json` kullanılır; Vercel'in bölge ve önbellek davranışları yerelde
 taklit edilmez. Yerel değişiklikler GitHub'a otomatik gönderilmez.
 
-## ETF veri kaynağı
+## ETF günlük akış grafikleri
 
-BTC ve ETH akış panelleri CryptoETF resmi ücretsiz iframe bileşenlerini kullanır:
-<https://cryptoetf.today/en/crypto-etf-widgets>. API anahtarı gerekmez.
-Veriler sonraki işlem sabahı (T+1) güncellenir; rapor tarihi bileşende görünür.
-Büyük tutar son haftanın net akışıdır; son günün tutarı ve tarihi ayrıca gösterilir.
-Siteye ait kaynak etiketleri ve bağlantıları arayüzden kaldırılmıştır. Hazır
-bileşenin kendi markası ve bağlantıları dış servisin kontrolündedir.
+ETF / RWA / Treasury bölümünde BTC ve ETH için kendi günlük sütun grafiklerimiz kullanılır. /api/etf-flows?asset=btc|eth sunucuda CryptoETF’nin herkese açık, anahtarsız MCP get_fund_flows aracını çağırır (https://cryptoetf.today/en/mcp). Başarılı sonuçlar 5 dakika önbelleğe alınır; iki varlık birbirinden bağımsız yüklenir. Yeni API anahtarı gerekmez. Sağlayıcı erişimi ve ücretsiz hizmet koşulları değişebilir.
 
-Farside istekleri canlı sunucuda HTTP 403 döndürdüğü için eski HTML kazıyıcısı
-kaldırıldı. ETF bileşenleri sekme açılınca yüklenir ve Refresh Data ile yenilenir.
-`/api/institutional-dashboard` artık yalnızca RWA ve treasury verisi döndürür;
-ETF yüklemesi bu API yanıtına bağlı değildir.
+5D/10D son 5/10 raporlanmış işlem tarihini, 1M son 30 takvim gününde sunulan işlem tarihlerini gösterir. Pozitif net akış yeşil, negatif kırmızı; eksik fon raporları sarı soru işareti ve “Incomplete” olarak görünür. Kaynağın eksik fonları sıfır toplayan toplamı, tamamlanmış günlük akış diye gösterilmez. Fare, dokunma ve klavye ile tarih/tutar seçilir; Daily figures tablosu da aynı gözlemleri içerir. Veri ve birim nettir: milyon USD, brüt giriş/çıkış değildir.
+
+Raporlar T+1 gelir; işlem tarihi ile kontrol zamanı ayrı gösterilir. Bölüm görünürken 5 dakikada bir kontrol edilir ve Refresh Data ile yeniden istenir. Yenileme başarısızsa mevcut gözlemler hata uyarısıyla korunur. My Dashboard üzerindeki küçük ETF özeti mevcut resmi iframe olmaya devam eder.
 
 ## Veri doğruluğu ve kapsam
 
@@ -122,4 +116,4 @@ Yeni arayüz `dashboard.js` ve `dashboard.css` dosyalarında, test edilebilir he
 
 ## Arayüzde kaynak etiketleri
 
-Sağlayıcı tanıtımları, kart altı kaynak adları ve kaynak bağlantıları sitedeki kendi bileşenlerimizden kaldırıldı. Güncellik, kapsam ve hesaplama açıklamaları korunur. Borsa seçicileri ve tablolardaki borsa/protokol adları verinin konusudur; haber yayıncıları ve işlem gezgini bağlantıları da işlevlerini korur. ETF ve TradingView iframe içeriği dış servis tarafından sunulur; içindeki markalar değişmez. Bu görsel düzenleme veri kaynaklarını teknik olarak gizlemez: istemci kodu, ağ istekleri ve herkese açık depo incelenebilir.
+Sağlayıcı tanıtımları, kart altı kaynak adları ve kaynak bağlantıları sitedeki kendi bileşenlerimizden kaldırıldı. Güncellik, kapsam ve hesaplama açıklamaları korunur. Borsa seçicileri ve tablolardaki borsa/protokol adları verinin konusudur; haber yayıncıları ve işlem gezgini bağlantıları da işlevlerini korur. Ana ekrandaki ETF özeti ve TradingView iframe içeriği dış servis tarafından sunulur; içindeki markalar değişmez. Bu görsel düzenleme veri kaynaklarını teknik olarak gizlemez: istemci kodu, ağ istekleri ve herkese açık depo incelenebilir.
