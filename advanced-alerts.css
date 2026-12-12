@@ -1,0 +1,56 @@
+#advanced-alerts {max-width:1500px;margin:auto;scroll-margin-top:80px;}
+#advanced-alerts [hidden],#aa-toast[hidden] {display:none!important;}
+.aa-heading,.aa-buttons,.aa-sound,.aa-meta {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.aa-heading {justify-content:space-between;gap:16px;}
+#advanced-alerts h2,#advanced-alerts h3 {margin:0;}
+#advanced-alerts h2 {font-size:clamp(1.65rem,2.5vw,2.5rem);letter-spacing:-.035em;}
+#advanced-alerts h3 {font-size:1rem;}
+#advanced-alerts .section-description {margin:14px 0 24px;line-height:1.7;}
+.aa-card,#aa-toast {min-width:0;padding:22px;border-radius:12px;background:var(--bg-surface);border:1px solid var(--border);}
+.aa-columns {display:grid;grid-template-columns:1.2fr 1fr;align-items:start;gap:18px;margin-top:18px;}
+#aa-form {display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr auto;gap:12px;align-items:end;margin:20px 0 14px;}
+#advanced-alerts label {display:block;min-width:0;text-transform:none;font-size:.75rem;letter-spacing:0;color:#b9c4d3;margin:0;}
+#advanced-alerts label.aa-sound {display:flex;gap:7px;cursor:pointer;margin-right:4px;}
+#advanced-alerts #aa-sound {width:16px;height:16px;accent-color:var(--yellow);margin:0;}
+#aa-form :is(input,select),#advanced-alerts button,#aa-toast button {
+    font:inherit;font-size:.8rem;line-height:1.35;border:1px solid #36404c;border-radius:7px;
+    background:var(--bg-panel);color:var(--text-primary);padding:10px 12px;min-height:39px;
+}
+#aa-form :is(input,select) {display:block;width:100%;min-width:0;height:44px;margin:8px 0 0;}
+#alert-symbol {text-transform:uppercase;}
+#advanced-alerts button,#aa-toast button {cursor:pointer;}
+#advanced-alerts :is(button,select,input):hover,#aa-toast button:hover {border-color:var(--yellow);}
+#advanced-alerts :focus-visible,#aa-toast button:focus-visible {outline:2px solid var(--yellow);outline-offset:3px;}
+#advanced-alerts button:disabled {cursor:default;opacity:.55;}
+#advanced-alerts #add-alert-btn {height:44px;font-weight:700;color:#11161b;background:var(--yellow);border-color:var(--yellow);}
+#advanced-alerts :is(small,details,.aa-empty,.aa-meta),#aa-hint,#aa-message,#aa-storage {font-size:.76rem;color:#aab7c6;line-height:1.6;}
+#advanced-alerts small {display:block;margin-top:5px;}
+#aa-hint {margin:0;}
+#advanced-alerts details {border-top:1px solid var(--border);margin-top:15px;padding-top:12px;}
+#advanced-alerts summary {color:#d3dbe4;width:fit-content;cursor:pointer;}
+#advanced-alerts details[open] summary {margin-bottom:8px;}
+#aa-message,#aa-storage,#advanced-alerts #aa-watch-link {color:var(--yellow);margin:10px 0;overflow-wrap:anywhere;}
+#aa-message:empty {display:none;}
+.aa-card ul {display:grid;gap:0;list-style:none;padding:0;margin:14px 0 0;max-height:580px;overflow:auto;}
+.aa-card li {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px 0;border-top:1px solid var(--border);font-size:.84rem;line-height:1.6;overflow-wrap:anywhere;}
+.aa-card .aa-empty {padding:30px 0 16px;justify-content:center;}
+.aa-card li:last-child {padding-bottom:0;}
+.aa-meta {margin-top:7px;}
+.aa-state {background:#343c48;color:#dbe2ed;border-radius:5px;font-size:.7rem;padding:2px 8px;}
+.aa-on {background:#163e34;color:#7ee4c5;}
+#advanced-alerts [data-action="remove"] {color:#ff98a6;}
+#aa-toast {position:fixed;z-index:2000;right:18px;bottom:18px;width:min(380px,calc(100% - 36px));box-shadow:0 12px 48px #0009;border-left:3px solid var(--yellow);font-size:.86rem;overflow-wrap:anywhere;}
+#aa-toast p {margin:14px 0;line-height:1.6;}
+#aa-toast #aa-dismiss {position:absolute;right:9px;top:9px;font-size:1.15rem;border:0;background:transparent;line-height:1;}
+@media(max-width:1400px) {#aa-form {grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:1050px) {.aa-columns {grid-template-columns:1fr;}}
+@media(max-width:680px) {
+    #aa-form {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;}
+    #aa-form label:first-child,#advanced-alerts #add-alert-btn {grid-column:1/-1;}
+    .aa-card {padding:16px;}
+    #aa-form :is(input,select) {padding:8px 5px;font-size:.84rem;}
+    #advanced-alerts button {padding:10px;font-size:.75rem;}
+    .aa-buttons {gap:7px;}
+    .aa-card ul {max-height:none;}
+}
+@media(max-width:370px) {#aa-form {grid-template-columns:minmax(0,1fr);}}

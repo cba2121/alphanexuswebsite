@@ -17,6 +17,9 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 // Serve browser assets only; keep API source, .env files and .git private.
 const assets = new Map([
+    ['/alert-rules.js', ['alert-rules.js', 'text/javascript; charset=utf-8']],
+    ['/advanced-alerts.js', ['advanced-alerts.js', 'text/javascript; charset=utf-8']],
+    ['/advanced-alerts.css', ['advanced-alerts.css', 'text/css; charset=utf-8']],
     ['/market-insights.js', ['market-insights.js', 'text/javascript; charset=utf-8']],
     ['/market-views.js', ['market-views.js', 'text/javascript; charset=utf-8']],
     ['/market-insights.css', ['market-insights.css', 'text/css; charset=utf-8']],

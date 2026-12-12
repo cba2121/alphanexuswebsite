@@ -134,3 +134,13 @@ Ekim 2026 sürümünde yerel Chrome ölçümünde, ana ekranın ilk 5 saniyede a
 - Alt Season ve ana sayfa aynı /api/alt-season çıktısını kullanır. Sabit 40 paritenin bugünkü UTC açılışı ile 90 gün önceki UTC açılışı karşılaştırılır. BTC ve en az 20 geçerli parite gerekir. Sunucu beş eşzamanlı istekle sınırlıdır, başarılı sonuçlar bir saat veya sonraki UTC gününe kadar saklanır.
 - ETF Analytics Pro iki varlığın ortak zaman eksenini rapor tarihlerinin birleşiminden kurar. 5 ve 10 günlük net toplamlar yalnızca tam raporlarla hesaplanır. Kümülatif çizgi seçilen dönemin ilk eksik gününde kesilir. Fonlar kendi raporlarına göre sıralanır. Fiyat değişimi rapor günü UTC gece yarısı ile ertesi UTC gece yarısı arasında ölçülür. CSV günlük ve fon satırlarını ayrı içerir.
 - Sector Rotation sekiz sabit beşli sepet kullanır. Seçim ve kimlikler market-insights.js içindedir. Sepetler örtüşebilir. En az üç geçerli getiri gerekir. Her dönem eşit ağırlıklıdır, BTC farkı yüzde puandır. Hacim mevcut USD hacimlerinin toplamıdır. Eksik kapsam hücrelerde belirtilir. Bu tablo, alttaki kategori taramasının veri limitlerinden bağımsızdır.
+
+## Advanced Alerts
+
+Sol menüdeki Advanced Alerts veya Crypto Tools kısayolu ile açılır. Fiyat, fonlama, açık pozisyonun 24 saatlik değişimi, günlük ETF net akışı, Fear & Greed, BTC dominansı, Alt Season, takip listesindeki bir coin ve sektör sepetlerinin 24 saatlik değişimi için eşik kurulabilir. Hedefler yüzde, puan, USDT veya milyon USD cinsindendir. Fiyat, fonlama ve açık pozisyon USDT vadeli pariteyi izler.
+
+Kurallar site açıkken tüm bölümlerde çalışır. Fiyat akışı etkin fiyat kuralı varsa açılır. Akış kesilirse 30 saniyelik kontrol devreye girer. Diğer veriler için aralık 2–10 dakikadır. Uyutulmuş sekmelerde gecikme yaşanabilir. Tarayıcı kapalıyken kontrol yapılmaz. Verinin kendi yayın ve önbellek süresi ayrıca geçerlidir.
+
+İlk geçerli gözlem eşik dahil koşulu sağlıyorsa alarm hemen çalışır. Tek seferlik alarm yeniden kurulabilir. Tekrarlı alarm ancak koşul bozulup tekrar sağlanınca çalışır. Eksik, gecikmiş veya tamamlanmamış gözlem alarmı tetiklemez ve sıfırlamaz. Yeni bir ETF raporu eksikse önceki güne geri dönülmez. Takip listesinden çıkarılan coin için kontrol askıya alınır.
+
+Geçerli eski fiyat kuralları nexus_alerts kaydından okunur. Yeni kurallar, ses tercihi ve son 100 olay nexus-advanced-alerts-v1 altında bu tarayıcıda tutulur. Web Locks destekleyen tarayıcılarda sekmeler olay yazımını sıraya alır. Depolama engellenirse ayarlar yalnızca o ziyaret için geçerlidir. Bildirim izni kullanıcı tarafından etkinleştirilir. Tarayıcının ses politikası gereği sayfa yenilendiğinde Test alert ile sesi etkinleştirmek gerekebilir.

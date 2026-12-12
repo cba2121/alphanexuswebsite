@@ -41,6 +41,7 @@
     <link rel="stylesheet" href="/style.css?v=20261024-integrity1">
     <link rel="stylesheet" href="/dashboard.css?v=20261026-home1">
     <link rel="stylesheet" href="/etf-flows.css?v=20261027-workspace1">
+    <link rel="stylesheet" href="/advanced-alerts.css?v=20261212-alerts1">
     <link rel="stylesheet" href="/market-insights.css?v=20261212-1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -62,6 +63,7 @@
             <nav class="sidebar-nav">
                 <div class="sidebar-group-label">My workspace</div>
                 <button class="sidebar-link active" data-section="dashboard">◈ <span>My Dashboard</span></button>
+                <button class="sidebar-link" data-section="advanced-alerts">🔔 <span>Advanced Alerts</span></button>
                 <div class="sidebar-group-label">Markets</div>
                 <button class="sidebar-link" data-section="coin-analysis">◉ <span>BTC / ETH Overview</span></button>
                 <button class="sidebar-link" data-section="market-data">📊 <span>Market Overview</span></button>
@@ -171,6 +173,43 @@
                 <p class="dash-footnote">The status count covers the five feeds above. Market Pulse and ETF reports have separate reporting periods.</p>
             </section>
             <div class="dash-bottom"><span>USD values · UTC timestamps · Layout stays on this browser</span><button type="button" class="dash-text-button" data-dash-go="market-data">Explore full market overview →</button></div>
+        </section>
+        <section id="advanced-alerts" class="page">
+            <div class="aa-heading">
+                <div><p class="dash-eyebrow">MY WORKSPACE</p><h2>Advanced Alerts</h2></div>
+                <div class="aa-buttons"><label class="aa-sound"><input type="checkbox" id="aa-sound"> Sound</label>
+                    <button id="aa-permission" type="button">Enable notifications</button>
+                    <button id="aa-test" type="button">Test alert</button></div>
+            </div>
+            <p class="section-description">Keep this site open to monitor your rules. Background tabs may update less often. Alerts and history stay in this browser.</p>
+            <p id="aa-storage" role="status" hidden>Storage unavailable. Changes will only last for this visit.</p>
+            <section class="aa-card">
+                <h3>New alert</h3>
+                <form id="aa-form">
+                    <label>Metric<select id="aa-type"></select></label>
+                    <label id="aa-pair-wrap">Trading pair<input id="alert-symbol" type="text" placeholder="BTCUSDT" value="BTCUSDT" maxlength="24" autocomplete="off" required></label>
+                    <label id="aa-choice-wrap" hidden><span id="aa-field-name">Asset</span><select id="aa-asset" required></select></label>
+                    <label>Condition<select id="alert-condition"><option value="above">At or above ≥</option><option value="below">At or below ≤</option></select></label>
+                    <label>Threshold · <span id="aa-unit"></span><input type="number" step="any" id="alert-target" required></label>
+                    <label>Frequency<select id="aa-frequency"><option value="once">Once</option><option value="repeat">Every crossing</option></select></label>
+                    <button id="add-alert-btn" type="submit">+ Create alert</button>
+                </form>
+                <button type="button" id="aa-watch-link" hidden>Add a coin to Watchlist →</button>
+                <p id="aa-hint"></p>
+                <p id="aa-message" role="status"></p>
+                <details><summary>How alerts work</summary>
+                    A new or resumed rule fires on its first valid reading if the threshold is already met. Recurring rules reset only after the value moves back across the threshold. Missing or delayed data cannot fire or reset an alert.
+                    Price streams live with a backup check every 30 seconds. Other metrics check every 2–10 minutes and depend on publication times. Browser notifications are optional. Use Test alert to enable audio after reopening the site.
+                </details>
+            </section>
+            <div class="aa-columns">
+                <section class="aa-card"><div class="aa-heading"><div><h3>My alerts</h3><small id="aa-count"></small></div><button id="aa-check" type="button">Check now</button></div>
+                    <ul id="aa-list"></ul>
+                </section>
+                <section class="aa-card"><div class="aa-heading"><div><h3>Alert history</h3><small id="aa-total"></small></div><button id="aa-clear" type="button">Clear history</button></div>
+                    <ul id="aa-history"></ul>
+                </section>
+            </div>
         </section>
         <section id="coin-analysis" class="page">
             <div class="coin-heading"><div><p class="dash-eyebrow">ASSET OVERVIEW</p><h2 id="coin-title">Bitcoin at a glance</h2></div><div class="coin-actions"><div class="etf-ranges" role="group" aria-label="Asset"><button type="button" data-coin-asset="btc" aria-pressed="true">Bitcoin</button><button type="button" data-coin-asset="eth" aria-pressed="false">Ethereum</button></div><button id="coin-refresh" type="button" class="refresh-btn">↻ Refresh data</button></div></div>
@@ -1706,9 +1745,7 @@
                 <button class="tool-tab" data-tool="converter">
                     <span class="tool-icon">🔄</span> Converter
                 </button>
-                  <button class="tool-tab" data-tool="price-alert-panel">
-                    <span class="tool-icon">🔔</span> Price Alerts
-                </button>
+                  <button type="button" class="tool-tab" data-open-alerts><span class="tool-icon">🔔</span> Advanced Alerts ↗</button>
             </div>
 
             <div class="tools-content">
@@ -1993,41 +2030,6 @@
                         <h4>📚 Trading Tips</h4>
                         <p>Always factor in trading fees when calculating profits. Most exchanges charge 0.1-0.5% per trade. Remember that you pay fees both when buying AND selling. Set clear profit targets and stop-losses before entering a trade.</p>
                     </div>    
-                </div>
-                  <div class="tool-panel" id="price-alert-panel">
-                    <div class="tool-header">
-                        <h3>Live Price Alerts</h3>
-                        <p>Get browser notifications and sound alerts when targets are hit</p>
-                    </div>
-                    <div class="calculator-container">
-                        <div class="calc-inputs">
-                            <div class="input-group">
-                                <label for="alert-symbol">Trading Pair (e.g. BTC, ETHUSDT)</label>
-                                <input type="text" id="alert-symbol" placeholder="BTCUSDT" style="text-transform: uppercase;">
-                            </div>
-                            <div class="input-group">
-                                <label for="alert-target">Target Price ($)</label>
-                                <input type="number" id="alert-target" placeholder="e.g. 70000" step="any">
-                            </div>
-                            <div class="input-group">
-                                <label for="alert-condition">Condition</label>
-                                <select id="alert-condition">
-                                    <option value="above">Crosses Above 📈</option>
-                                    <option value="below">Crosses Below 📉</option>
-                                </select>
-                            </div>
-                            <button id="add-alert-btn" class="calc-btn">🔔 Set Alert</button>
-                        </div>
-                        <div class="calc-results" style="padding: 0; background: var(--bg-surface);">
-                            <h4 style="padding: 1.25rem; border-bottom: 1px solid var(--border-light); margin: 0; color: var(--text-primary); font-size: 0.85rem;">Active Alerts</h4>
-                            <div id="active-alerts-list" style="max-height: 250px; overflow-y: auto;">
-                                </div>
-                        </div>
-                    </div>
-                    <div class="tool-info" style="margin-top: 1.5rem;">
-                        <h4>📚 Note on Notifications</h4>
-                        <p>You must grant your browser permission to send notifications. Alerts are processed locally and run as long as this terminal tab remains open in the background.</p>
-                    </div>
                 </div>
             </div>
         </section>
@@ -3493,12 +3495,15 @@
     <script src="/data-utils.js?v=20261027-labels1"></script>
     <script src="/dashboard-data.js?v=20261027-labels1"></script>
     <script src="/app-loader.js?v=20261212-1"></script>
-    <script src="/script.js?v=20261212-1"></script>
+    <script src="/script.js?v=20261212-alerts1"></script>
     <script src="/coin-analysis-data.js?v=20261027-workspace1"></script>
     <script src="/market-insights.js?v=20261212-1"></script>
     <script src="/market-views.js?v=20261212-1"></script>
     <script src="/dashboard.js?v=20261212-1"></script>
     <script src="/etf-flows.js?v=20261212-1"></script>
+    <aside id="aa-toast" hidden aria-live="polite" aria-atomic="true"><strong>Alpha Nexus · Alerts</strong><p id="aa-toast-text"></p><button type="button" data-open-alerts>View alerts →</button><button type="button" id="aa-dismiss" aria-label="Dismiss notification">×</button></aside>
+    <script src="/alert-rules.js?v=20261212-alerts1"></script>
+    <script src="/advanced-alerts.js?v=20261212-alerts1"></script>
 </body>
 
 </html>
