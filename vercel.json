@@ -1,5 +1,6 @@
 {
   "functions": {
+    "api/alt-season.js": { "regions": ["fra1"], "maxDuration": 25 },
     "api/binance-futures.js": {
       "regions": [
         "fra1"

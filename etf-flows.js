@@ -56,7 +56,7 @@
                 if( data.asset!==asset || !Array.isArray(data.days) || !data.days.length)throw new Error('Unavailable');
                 entry.data=data;entry.error=false;this.render(asset);
             } catch {entry.error=true;}
-            finally {entry.busy=false;this.status(asset);}
+            finally {entry.busy=false;this.status(asset);marketViews.flows.render();}
         }
         status(asset) {
             const entry=this.entries[asset],panel=this.panels[asset],el=panel.querySelector('.etf-status');

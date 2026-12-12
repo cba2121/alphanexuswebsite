@@ -41,6 +41,7 @@
     <link rel="stylesheet" href="/style.css?v=20261024-integrity1">
     <link rel="stylesheet" href="/dashboard.css?v=20261026-home1">
     <link rel="stylesheet" href="/etf-flows.css?v=20261027-workspace1">
+    <link rel="stylesheet" href="/market-insights.css?v=20261212-1">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 
@@ -111,7 +112,7 @@
                 <button class="sidebar-link" data-section="max-pain">🎯 <span>Options Max Pain</span></button>
                 <button class="sidebar-link" data-section="wallet-tracker">🕵️‍♂️ <span>Smart Money Tracker</span></button>
             <button class="sidebar-link" data-section="narrative-radar">
-    🧭 <span>Narrative Radar</span>
+    🧭 <span>Narrative Radar / Sector Rotation</span>
 </button>
 <button class="sidebar-link" data-section="funding-oi-heatmap">
     🔥 <span>Funding + OI Heatmap</span>
@@ -147,14 +148,19 @@
                 <div id="dash-card-options"></div>
                 <div class="dash-editor-footer"><button type="button" id="dash-reset">Reset layout</button><span id="dash-save-status" role="status"></span><button type="button" id="dash-done">Done</button></div>
             </div>
+            <section id="market-pulse" class="mi-panel">
+                <div class="mi-between"><h3>Market Pulse</h3><button type="button" data-dash-go="narrative-radar">Sector Rotation ↗</button></div>
+                <div class="mi-pulse"><div id="mi-breadth">Checking the top 100…</div><div id="mi-metrics"></div></div>
+                <details><summary>How to read this</summary>24h breadth counts assets ranked 1–100, including stablecoins, with quotes from the last 30 minutes. At least 80 quotes are required. Bullish or bearish means 60% or more rose or fell. Otherwise the reading is mixed. Alt Season is the share of eligible assets in a 40-coin basket beating BTC over 90 days. Funding is the latest settled BTCUSDT rate. US spot ETF flows are daily net amounts, reported T+1.</details>
+            </section>
             <div id="dash-cards" class="dash-cards" aria-label="Your selected market cards"></div>
             <div class="dash-columns">
                 <section class="dash-panel dash-brief"><div class="dash-panel-heading"><div><p class="dash-eyebrow">THE DAILY BRIEF</p><h3>What changed?</h3></div><span class="dash-label">Market observations</span></div>
                     <ul id="dash-brief-list"></ul><p class="dash-footnote">Each observation uses its stated period. These are measurements, not trading signals.</p>
                 </section>
                 <section class="dash-panel dash-etf"><div class="dash-panel-heading"><div><p class="dash-eyebrow">INSTITUTIONAL FLOWS</p><h3>Latest ETF report</h3></div><div class="dash-switch" role="group" aria-label="ETF asset"><button type="button" data-dash-etf="btc" aria-pressed="true">BTC</button><button type="button" data-dash-etf="eth" aria-pressed="false">ETH</button></div></div>
-                    <iframe id="dash-etf-frame" title="BTC spot ETF flows" width="600" height="346" loading="lazy"></iframe>
-                    <p class="dash-footnote">Past week · T+1. The report date is inside the chart.</p>
+                    <div id="dash-etf-snapshot">Checking ETF reports…</div>
+                    <p class="dash-footnote">Last five report dates · US spot ETFs · T+1 · USD millions</p>
                     <button class="dash-text-button" type="button" data-dash-go="institutional-dashboard">Open ETF / RWA / Treasury →</button>
                 </section>
             </div>
@@ -162,7 +168,7 @@
                 <div class="dash-panel-heading"><div><p class="dash-eyebrow">KNOW YOUR DATA</p><h3>Data freshness</h3></div><span class="dash-label">Dashboard data</span></div>
                 <p class="dash-footnote">The report time tells you how old the data is. A successful request alone does not mean the figures are current. Checks run while this dashboard is visible.</p>
                 <div id="dash-health-list"></div>
-                <div class="dash-external"><span class="dash-state" data-feed-state="unknown">External report</span><p><strong>ETF reports / embedded charts</strong><br>Loading an embed does not verify its numbers. Read the publication date in the chart; ETF reports follow trading days.</p></div>
+                <p class="dash-footnote">The status count covers the five feeds above. Market Pulse and ETF reports have separate reporting periods.</p>
             </section>
             <div class="dash-bottom"><span>USD values · UTC timestamps · Layout stays on this browser</span><button type="button" class="dash-text-button" data-dash-go="market-data">Explore full market overview →</button></div>
         </section>
@@ -431,7 +437,7 @@
 
         <section id="altcoin-season" class="page">
             <h2>Altcoin Season Index</h2>
-            <p class="section-description">Are we in Altcoin Season or Bitcoin Season? Based on top coins' 90-day performance vs BTC</p>
+            <p class="section-description">Are we in Altcoin Season or Bitcoin Season? Based on a fixed 40-coin basket vs BTC over 90 complete UTC days</p>
 
             <div class="alt-season-card">
                 <div class="alt-season-main">
@@ -2809,6 +2815,19 @@
         Track crypto narratives by sector performance, market cap, volume intensity, trending overlap and momentum score.
     </p>
 
+    <section class="mi-panel" id="sector-rotation">
+        <div class="mi-between"><h3>Sector Rotation</h3>
+            <div class="mi-actions">
+                <label>Period <select id="mi-period"><option>24h</option><option>7d</option><option>30d</option></select></label>
+                <label>Rank by <select id="mi-sort"><option value="avg">Return</option><option value="relative">vs BTC</option><option value="volume">24h volume</option></select></label>
+                <button type="button" id="mi-reload">Refresh</button>
+            </div>
+        </div>
+        <p id="mi-sector-note" role="status">Checking sector baskets…</p>
+        <div class="mi-scroll"><table><thead><tr><th>Sector</th><th>24h</th><th>7d</th><th>30d</th><th id="mi-relative">vs BTC · 24h</th><th>24h volume</th></tr></thead><tbody id="mi-sectors"></tbody></table></div>
+        <details><summary>Basket and comparison rules</summary>Each fixed basket has five assets. Returns use an equal-weight mean of at least three available USD changes. BTC comparison is the difference in percentage points for the selected period. Volume sums reported 24h USD trading volume. Partial cells show coverage. Quotes older than 30 minutes are omitted. Baskets can overlap. These measures describe price and volume, not capital flows. The narrative scan below uses separate category rankings.</details>
+    </section>
+    <h3 class="mi-scan-title">Narrative category scan</h3>
     <div class="narrative-control-panel">
         <div class="narrative-control-grid">
             <div class="screener-filter">
@@ -2848,7 +2867,7 @@
         </div>
 
         <div class="narrative-status-row">
-            <span id="narrative-status">Open this tab or click scan to analyze market narratives.</span>
+            <span id="narrative-status">Scroll to the category scan or select Scan Narratives to start.</span>
             <small id="narrative-last-update">Last Update: --</small>
         </div>
     </div>
@@ -3274,6 +3293,23 @@
         </div>
     </div>
 
+    <section id="etf-analytics" class="mi-panel">
+        <div class="mi-between"><h3>ETF Analytics Pro</h3><div class="mi-actions">
+            <label>Chart &amp; tables <select id="mi-duration"><option value="5">5D</option><option value="10" selected>10D</option><option value="30">1M</option></select></label>
+            <button id="mi-export" type="button" disabled>Download CSV ↓</button></div></div>
+        <p id="mi-etf-note" role="status">Checking daily reports…</p>
+        <div id="mi-totals"></div>
+        <div class="mi-between"><h4>Cumulative net flows · USD millions</h4><div id="mi-readout"></div></div>
+        <div id="mi-line"></div>
+        <p>Hover, tap or use the arrow keys to inspect dates. Each line stops at its first incomplete report.</p>
+        <div class="mi-columns">
+            <div><div class="mi-between"><h4>Daily flow vs price</h4><small>UTC · USD</small></div>
+            <div class="mi-scroll"><table><thead><tr><th>Date</th><th>BTC flow</th><th>BTC Δ</th><th>ETH flow</th><th>ETH Δ</th></tr></thead><tbody id="mi-compare"></tbody></table></div></div>
+            <div><div class="mi-between"><h4>Fund ranking</h4><select id="mi-fund-asset" aria-label="Rank funds by asset"><option value="btc">BTC</option><option value="eth">ETH</option></select></div>
+            <div class="mi-scroll"><table><thead><tr><th>Fund</th><th>Reports</th><th>Net flow</th></tr></thead><tbody id="mi-funds"></tbody></table></div></div>
+        </div>
+        <details><summary>Dates and coverage</summary>US spot ETFs, net USD millions. 5D and 10D use the latest reported dates across both assets. 1M uses all dates available in the 30-day feed. Streaks count consecutive reports within that feed. Incomplete dates block totals and break streaks. Fund rankings require all dates for that fund. Price Δ compares 00:00 UTC on the report date with 00:00 UTC the next day, including hours outside US trading. Missing values are blank in the CSV.</details>
+    </section>
     <div class="inst-grid etf-grid">
 <div class="defi-panel etf-panel" id="etf-btc"><div class="panel-header"><h3>₿ BTC ETF Daily Flow</h3><div class="etf-ranges" role="group" aria-label="BTC ETF history range"><button type="button" data-etf-range="5" aria-pressed="false" title="Last 5 trading dates">5D</button><button type="button" data-etf-range="10" aria-pressed="true" title="Last 10 trading dates">10D</button><button type="button" data-etf-range="30" aria-pressed="false" title="Available trading dates in the last month">1M</button></div></div><div class="panel-body inst-etf-body"><div class="etf-latest"><div><small>Latest complete day</small><strong>—</strong></div></div><div class="etf-legend"><span class="etf-in">Net inflow</span><span class="etf-out">Net outflow</span><span class="etf-pending">Incomplete</span></div><p class="etf-empty">Loading daily reports…</p><div class="etf-chart" hidden><div class="etf-axis" aria-hidden="true"></div><div class="etf-plot" role="group" aria-label="BTC daily ETF net flows. Focus a day or use arrow keys for details."><div class="etf-gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="etf-bars"></div><div class="etf-tooltip" role="tooltip" hidden></div></div></div><p class="etf-period-note"></p><div class="etf-selection" role="status" aria-live="polite">Hover, tap or focus a day to see its net flow.</div><p class="etf-status" role="status">Waiting for daily reports…</p><p class="inst-etf-credit">Daily net flows in US$ millions · T+1. Hover or tap a day for details. Incomplete reports are not shown as zero; weekends and dates absent from the report are omitted.</p><details class="etf-data-table"><summary>Daily figures</summary><table><thead><tr><th scope="col">Date</th><th scope="col">Net flow</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table></details></div></div>
 <div class="defi-panel etf-panel" id="etf-eth"><div class="panel-header"><h3>Ξ ETH ETF Daily Flow</h3><div class="etf-ranges" role="group" aria-label="ETH ETF history range"><button type="button" data-etf-range="5" aria-pressed="false" title="Last 5 trading dates">5D</button><button type="button" data-etf-range="10" aria-pressed="true" title="Last 10 trading dates">10D</button><button type="button" data-etf-range="30" aria-pressed="false" title="Available trading dates in the last month">1M</button></div></div><div class="panel-body inst-etf-body"><div class="etf-latest"><div><small>Latest complete day</small><strong>—</strong></div></div><div class="etf-legend"><span class="etf-in">Net inflow</span><span class="etf-out">Net outflow</span><span class="etf-pending">Incomplete</span></div><p class="etf-empty">Loading daily reports…</p><div class="etf-chart" hidden><div class="etf-axis" aria-hidden="true"></div><div class="etf-plot" role="group" aria-label="ETH daily ETF net flows. Focus a day or use arrow keys for details."><div class="etf-gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="etf-bars"></div><div class="etf-tooltip" role="tooltip" hidden></div></div></div><p class="etf-period-note"></p><div class="etf-selection" role="status" aria-live="polite">Hover, tap or focus a day to see its net flow.</div><p class="etf-status" role="status">Waiting for daily reports…</p><p class="inst-etf-credit">Daily net flows in US$ millions · T+1. Hover or tap a day for details. Incomplete reports are not shown as zero; weekends and dates absent from the report are omitted.</p><details class="etf-data-table"><summary>Daily figures</summary><table><thead><tr><th scope="col">Date</th><th scope="col">Net flow</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table></details></div></div>
@@ -3456,10 +3492,13 @@
 
     <script src="/data-utils.js?v=20261027-labels1"></script>
     <script src="/dashboard-data.js?v=20261027-labels1"></script>
-    <script src="/app-loader.js?v=20261027-workspace1"></script>
-    <script src="/script.js?v=20261027-workspace1"></script>
-    <script src="/dashboard.js?v=20261027-workspace1"></script>
-    <script src="/etf-flows.js?v=20261027-workspace1"></script>
+    <script src="/app-loader.js?v=20261212-1"></script>
+    <script src="/script.js?v=20261212-1"></script>
+    <script src="/coin-analysis-data.js?v=20261027-workspace1"></script>
+    <script src="/market-insights.js?v=20261212-1"></script>
+    <script src="/market-views.js?v=20261212-1"></script>
+    <script src="/dashboard.js?v=20261212-1"></script>
+    <script src="/etf-flows.js?v=20261212-1"></script>
 </body>
 
 </html>

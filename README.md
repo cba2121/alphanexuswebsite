@@ -72,7 +72,7 @@ ETF / RWA / Treasury bölümünde BTC ve ETH için kendi günlük sütun grafikl
 
 5D/10D son 5/10 raporlanmış işlem tarihini, 1M son 30 takvim gününde sunulan işlem tarihlerini gösterir. Pozitif net akış yeşil, negatif kırmızı; eksik fon raporları sarı soru işareti ve “Incomplete” olarak görünür. Kaynağın eksik fonları sıfır toplayan toplamı, tamamlanmış günlük akış diye gösterilmez. Fare, dokunma ve klavye ile tarih/tutar seçilir; Daily figures tablosu da aynı gözlemleri içerir. Veri ve birim nettir: milyon USD, brüt giriş/çıkış değildir.
 
-Raporlar T+1 gelir; işlem tarihi ile kontrol zamanı ayrı gösterilir. Bölüm görünürken 5 dakikada bir kontrol edilir ve Refresh Data ile yeniden istenir. Yenileme başarısızsa mevcut gözlemler hata uyarısıyla korunur. My Dashboard üzerindeki küçük ETF özeti mevcut resmi iframe olmaya devam eder.
+Raporlar T+1 gelir; işlem tarihi ile kontrol zamanı ayrı gösterilir. Bölüm görünürken 5 dakikada bir kontrol edilir ve Refresh Data ile yeniden istenir. Yenileme başarısızsa mevcut gözlemler hata uyarısıyla korunur. My Dashboard üzerindeki ETF özeti de aynı günlük raporlardan üretilir.
 
 ## Veri doğruluğu ve kapsam
 
@@ -98,7 +98,7 @@ Ek bağımlılık olmadan hesaplama, eksik veri, kaynak kesintisi ve veri kapsam
 node --test tests/*.test.mjs
 ~~~
 
-Veya Node/npm kuruluysa `npm test`. Yayın öncesinde yerel sunucuda masaüstü/mobil menü, bölüm bağlantıları, ETF iframe'leri ve API yanıtları da kontrol edilmelidir. Canlı ortamdaki kaynak erişimi yerelden farklı olabilir.
+Veya Node/npm kuruluysa `npm test`. Yayın öncesinde yerel sunucuda masaüstü/mobil menü, bölüm bağlantıları, ETF karşılaştırmaları ve API yanıtları da kontrol edilmelidir. Canlı ortamdaki kaynak erişimi yerelden farklı olabilir.
 
 ## Kişisel ana ekran
 
@@ -109,14 +109,14 @@ Kök adres ve `#dashboard` artık **My Dashboard** sayfasını açar. Önceki Ma
 - **What changed?:** BTC/ETH hareketi rolling 24h, duyarlılık iki günlük rapor arasındaki puan değişimi, OI ise 24 saat aralıklı BTC kontrat gözlemleri üzerinden hesaplanır. Eşleşen eski OI gözlemi yoksa oran hesaplanmaz. Yorum/AI tahmini kullanılmaz.
 - **Data freshness:** Ana ekranın beş veri akışını takip eder. Fiyat raporu için 15 dakika, günlük duyarlılık için 36 saat, saatlik OI için 90 dakika; RWA/treasury kaynak görüntüsünün alınması için 15 dakika eşikleri kullanılır. RWA/treasury alma zamanı, protokol veya şirket açıklamasının yayın tarihi değildir.
 - Başarısız yenileme son başarılı gözlemi silmez; “Update failed · previous data” gösterir. Sayfa yeniden açıldığında kayıtlı gözlemler canlı olarak sunulmaz. Her kaynak bağımsız güncellenir; sayfa görünürken iki dakikada bir kontrol edilir. Sağlayıcı önbellekleri geçerlidir.
-- ETF bileşenindeki tarih sağlayıcı tarafından gösterilir. T+1 raporu ve haftalık toplam, anlık/24h piyasa ölçümlerinden ayrı tutulur. Bir iframe'in yüklenmesi veri doğruluğunun kontrol edildiği anlamına gelmez.
+- ETF kartı son beş rapor tarihini ve fon kapsamını gösterir. T+1 akışlar 24 saatlik fiyat değişiminden ayrı tutulur.
 - My Watchlist kartı mevcut takip listesinin ilk 25 coinini kapsar ve ilk 3'ünü gösterir.
 
 Yeni arayüz `dashboard.js` ve `dashboard.css` dosyalarında, test edilebilir hesaplama kuralları `dashboard-data.js` dosyasındadır. Yeni API anahtarı veya npm bağımlılığı gerekmez.
 
 ## Arayüzde kaynak etiketleri
 
-Sağlayıcı tanıtımları, kart altı kaynak adları ve kaynak bağlantıları sitedeki kendi bileşenlerimizden kaldırıldı. Güncellik, kapsam ve hesaplama açıklamaları korunur. Borsa seçicileri ve tablolardaki borsa/protokol adları verinin konusudur; haber yayıncıları ve işlem gezgini bağlantıları da işlevlerini korur. Ana ekrandaki ETF özeti ve TradingView iframe içeriği dış servis tarafından sunulur; içindeki markalar değişmez. Bu görsel düzenleme veri kaynaklarını teknik olarak gizlemez: istemci kodu, ağ istekleri ve herkese açık depo incelenebilir.
+Sağlayıcı tanıtımları, kart altı kaynak adları ve kaynak bağlantıları sitedeki kendi bileşenlerimizden kaldırıldı. Güncellik, kapsam ve hesaplama açıklamaları korunur. Borsa seçicileri ve tablolardaki borsa/protokol adları verinin konusudur; haber yayıncıları ve işlem gezgini bağlantıları da işlevlerini korur. TradingView iframe içeriği dış servis tarafından sunulur; içindeki markalar değişmez. Bu görsel düzenleme veri kaynaklarını teknik olarak gizlemez: istemci kodu, ağ istekleri ve herkese açık depo incelenebilir.
 
 ## BTC / ETH birleşik görünümü ve isteğe bağlı yükleme
 
@@ -124,6 +124,13 @@ Menüdeki BTC / ETH Overview; fiyat, 24 saat hacmi, son gerçekleşen fonlama or
 
 ETF günlük sütununa tıklamak/dokunmak, o güne ait fon kodunu, ihraççıyı ve net akışı açar. Eksik fon raporu Pending, gerçek sıfır $0M olarak gösterilir. Fonların yuvarlanmış tutarları yayınlanmış günlük toplamdan küçük fark gösterebilir. Kapsam, kaynağın takip ettiği ABD spot ETF'leridir.
 
-`app-loader.js` araçları ilk sekme açılışında başlatır. Chart.js/TradingView kitaplıkları, `advanced-tools.js` ve `coin-analysis*.js` gerektiğinde bir kez yüklenir; başarısız indirme Retry ile yeniden denenebilir. Kayıtlı fiyat alarmlarının arka plan kontrolü korunur. Market Overview üzerinden portföye ekleme, portföy yöneticisini gerektiğinde başlatır.
+`app-loader.js` araçları ilk sekme açılışında başlatır. Chart.js/TradingView kitaplıkları, `advanced-tools.js` ve `coin-analysis.js` gerektiğinde bir kez yüklenir; başarısız indirme Retry ile yeniden denenebilir. Kayıtlı fiyat alarmlarının arka plan kontrolü korunur. Market Overview üzerinden portföye ekleme, portföy yöneticisini gerektiğinde başlatır.
 
-Yerel Chrome ölçümünde, ana ekranın ilk 5 saniyede aldığı kendi JavaScript dosyalarının sıkıştırılmamış toplamı yaklaşık 545 KB'den 333 KB'ye indi (%39 azalma). Bu bir dosya yükü ölçümüdür; cihaz/ağ koşullarına bağlı açılış süresi garantisi değildir. Veri doğruluğu testlerine ek olarak masaüstü/mobil bölüm geçişleri, ETF fon dökümü, bağlantı geçmişi, bağımsız veri kesintileri ve tüm araçların ilk açılışı tarayıcıda kontrol edilir.
+Ekim 2026 sürümünde yerel Chrome ölçümünde, ana ekranın ilk 5 saniyede aldığı kendi JavaScript dosyalarının sıkıştırılmamış toplamı yaklaşık 545 KB'den 333 KB'ye indi (%39 azalma). Bu bir dosya yükü ölçümüdür; cihaz/ağ koşullarına bağlı açılış süresi garantisi değildir. Veri doğruluğu testlerine ek olarak masaüstü/mobil bölüm geçişleri, ETF fon dökümü, bağlantı geçmişi, bağımsız veri kesintileri ve tüm araçların ilk açılışı tarayıcıda kontrol edilir.
+
+## Market Pulse, ETF Analytics Pro ve Sector Rotation
+
+- Market Pulse ilk 100 sıradaki varlıklar için son 30 dakikada güncellenmiş 24 saatlik fiyat değişimlerini sayar. En az 80 gözlem gerekir. Aynı yönde hareket edenlerin oranı %60'a ulaştığında Bullish veya Bearish gösterilir. Diğer durumlarda Mixed görünür. Stablecoinler dahildir. Bu, piyasa genişliğinin basit bir sınıflandırmasıdır.
+- Alt Season ve ana sayfa aynı /api/alt-season çıktısını kullanır. Sabit 40 paritenin bugünkü UTC açılışı ile 90 gün önceki UTC açılışı karşılaştırılır. BTC ve en az 20 geçerli parite gerekir. Sunucu beş eşzamanlı istekle sınırlıdır, başarılı sonuçlar bir saat veya sonraki UTC gününe kadar saklanır.
+- ETF Analytics Pro iki varlığın ortak zaman eksenini rapor tarihlerinin birleşiminden kurar. 5 ve 10 günlük net toplamlar yalnızca tam raporlarla hesaplanır. Kümülatif çizgi seçilen dönemin ilk eksik gününde kesilir. Fonlar kendi raporlarına göre sıralanır. Fiyat değişimi rapor günü UTC gece yarısı ile ertesi UTC gece yarısı arasında ölçülür. CSV günlük ve fon satırlarını ayrı içerir.
+- Sector Rotation sekiz sabit beşli sepet kullanır. Seçim ve kimlikler market-insights.js içindedir. Sepetler örtüşebilir. En az üç geçerli getiri gerekir. Her dönem eşit ağırlıklıdır, BTC farkı yüzde puandır. Hacim mevcut USD hacimlerinin toplamıdır. Eksik kapsam hücrelerde belirtilir. Bu tablo, alttaki kategori taramasının veri limitlerinden bağımsızdır.

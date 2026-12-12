@@ -54,6 +54,5 @@ NexusApp.openCoin=asset=>{
 };
 document.addEventListener("click",event=>{const button=event.target.closest("[data-open-coin]");if(button)NexusApp.openCoin(button.dataset.openCoin);});
 NexusApp.mount("coin-analysis","coin-bundle",async()=>{
- await NexusApp.loadScript("/coin-analysis-data.js?v=20261027-workspace1");
  await NexusApp.loadScript("/coin-analysis.js?v=20261027-workspace1");
 });

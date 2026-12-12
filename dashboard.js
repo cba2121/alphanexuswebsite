@@ -26,7 +26,7 @@
             this.bind();
             this.renderOptions();
             this.render();
-            NexusData.activate('dashboard', () => { this.loadEmbed(); this.refresh(); });
+            NexusData.activate('dashboard', () => { this.refresh(); });
             document.addEventListener('visibilitychange', () => {
                 if (this.visible()) { this.render(); if (Date.now() - (this.lastAttempt || 0) >= 120000) this.refresh(); }
             });
@@ -59,7 +59,7 @@
                 }
                 const asset = event.target.closest('[data-dash-etf]');
                 if (asset && asset.dataset.dashEtf !== this.etfAsset) {
-                    this.etfAsset = asset.dataset.dashEtf; this.loadEmbed();
+                    this.etfAsset = asset.dataset.dashEtf; this.updateEtf();
                 }
             });
             document.getElementById('dash-customize').addEventListener('click', () => this.toggleEditor());
@@ -181,7 +181,7 @@
                     fail('treasury', 'Institutional source update failed.');
                 }
             })();
-            await Promise.allSettled([quotes,sentiment,oi,institutional]);
+            await Promise.allSettled([quotes,sentiment,oi,institutional,marketViews.pulse.update(force)]);
             this.busy = false; button.disabled = false; button.textContent = '↻ Refresh data';
             const issue = Object.values(this.entries).some(entry => entry.error);
             document.getElementById('dash-refresh-status').textContent = (issue ? 'Some updates failed · ' : 'Last check · ') + utc(Date.now());
@@ -258,18 +258,14 @@
             }).join('');
             document.getElementById('dash-health-count').textContent = healthy + '/' + Object.keys(D.feeds).length + ' feeds on schedule';
         }
-        loadEmbed() {
-            const frame = document.getElementById('dash-etf-frame'), asset = this.etfAsset;
-            if (frame.dataset.asset !== asset) {
-                frame.dataset.asset = asset;
-                frame.title = asset.toUpperCase() + ' spot ETF flows';
-                frame.src = 'https://cryptoetf.today/embed/widget?type=flow&assets=' + asset + '&period=1w&theme=dark&cefi=0';
-            }
+        updateEtf() {
+            const asset=this.etfAsset;
+            marketViews.pulse.renderEtf();
             document.querySelectorAll('[data-dash-etf]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dashEtf === asset)));
         }
         render() {
             document.getElementById('dash-date').textContent = new Intl.DateTimeFormat('en-US', {weekday:'long', month:'short', day:'numeric', timeZone:'UTC'}).format(new Date()) + ' · UTC';
-            this.renderCards(); this.renderBrief(); this.renderHealth();
+            this.renderCards(); this.renderBrief(); this.renderHealth(); marketViews.pulse.render();
         }
     }
     document.addEventListener('DOMContentLoaded', () => {

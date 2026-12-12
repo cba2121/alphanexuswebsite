@@ -106,21 +106,18 @@ class NarrativeRadar {
     }
 
     observeSection() {
+        // The category scan is independent of the lightweight sector table.
+        const panel = document.querySelector('#narrative-radar .narrative-control-panel');
         const check = () => {
-            const sec = document.getElementById('narrative-radar');
-
-            if (sec && sec.classList.contains('active') && !this.loaded) {
+            if (!this.loaded && panel?.closest('.page.active') && panel.getBoundingClientRect().top < innerHeight)
                 this.runScan();
-            }
         };
-
-        document.querySelectorAll('.sidebar-link').forEach((link) => {
-            if (link.dataset.section === 'narrative-radar') {
-                link.addEventListener('click', () => setTimeout(check, 120));
-            }
-        });
-
-        setTimeout(check, 300);
+        if ('IntersectionObserver' in window && panel) {
+            this.observer = new IntersectionObserver(entries => {
+                if (entries.some(entry=>entry.isIntersecting && entry.intersectionRatio>=0.5)) check();
+            }, {threshold:0.5});
+            this.observer.observe(panel);
+        } else NexusData.activate('narrative-radar',check);
     }
 
 async runScan(force = false) {
@@ -137,7 +134,7 @@ async runScan(force = false) {
         this.setStatus('Loading category map and trending data...');
 
         const [categoryList, trending] = await Promise.all([
-            this.fetchJson('https://api.coingecko.com/api/v3/coins/categories/list'),
+            this.fetchJson('https://api.coingecko.com/api/v3/coins/categories/list').catch(() => []),
             this.fetchJson('https://api.coingecko.com/api/v3/search/trending').catch(() => ({ coins: [], categories: [] }))
         ]);
 
@@ -152,6 +149,7 @@ async runScan(force = false) {
 
         const results = [];
         for (const [index,narrative] of resolved.entries()) {
+            if (!document.getElementById('narrative-radar').classList.contains('active')) {this.loaded=false;return;}
             this.setStatus('Scanning '+(index+1)+'/'+resolved.length+' · '+narrative.name+' · available results appear below');
             const data = await this.fetchNarrativeData(narrative, limit);
             if (data?.coins?.length) results.push(data);
@@ -169,8 +167,12 @@ async runScan(force = false) {
             this.els.lastUpdate.textContent = `Last Update: ${new Date().toLocaleTimeString('en-GB', {timeZone:'UTC'}) + ' UTC'}`;
         }
     } catch (error) {
-        console.error('❌ [Narrative Radar] Error:', error);
-        this.renderError('Narrative data is temporarily unavailable. Please retry shortly.');
+        this.loaded=false;
+        if (error.message?.includes('HTTP 429')) {
+            const message='Category scan paused due to rate limits. Retry later. Sector Rotation updates independently.';
+            if(this.results.length){this.render();this.setStatus(message);}else this.renderError(message);
+        }
+        else this.renderError('Narrative data is temporarily unavailable. Please retry shortly.');
     } finally {
         this.isScanning = false;
 
@@ -211,6 +213,7 @@ async fetchNarrativeData(narrative, limit) {
                 break;
             }
         } catch (error) {
+            if (error.message?.includes('HTTP 429')) throw error;
             console.warn(`[Narrative Radar] ${narrative.name} category failed: ${categoryId}`, error);
             await this.sleep(3000);
         }
@@ -633,7 +636,7 @@ async fetchNarrativeData(narrative, limit) {
 
     setStatus(message) {
         if (this.els.status) this.els.status.textContent = message;
-        if (this.els.refreshBtn) this.els.refreshBtn.disabled = false;
+        if (this.els.refreshBtn) this.els.refreshBtn.disabled = this.isScanning;
     }
 
 async fetchJson(url) {

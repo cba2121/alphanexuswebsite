@@ -2469,66 +2469,23 @@ class AdvancedAnalytics {
 
 // ============================================
 // ALTCOIN SEASON INDEX
-// Binance klines — free, no key, CORS open
-// ============================================
 class AltcoinSeasonIndex {
     constructor() {
-        // Top coins (Binance USDT pairs), stablecoins excluded
-        this.coins = [
-            'ETH', 'BNB', 'SOL', 'XRP', 'ADA', 'AVAX', 'DOGE', 'DOT', 'LINK', 'TRX',
-            'LTC', 'BCH', 'ATOM', 'UNI', 'XLM', 'NEAR', 'ICP', 'FIL', 'APT', 'ARB',
-            'OP', 'INJ', 'SUI', 'SEI', 'TIA', 'AAVE', 'RUNE', 'ALGO', 'VET', 'GRT',
-            'FTM', 'SAND', 'MANA', 'AXS', 'EGLD', 'FLOW', 'XTZ', 'CHZ', 'ENA', 'ONDO'
-        ];
-        this.refreshInterval = null;
-        this.init();
+        NexusData.activate('altcoin-season',()=>this.calculate());
+        setInterval(()=>{if(!document.hidden && document.getElementById('altcoin-season').classList.contains('active'))this.calculate();},3600000);
     }
-
-    async init() {
-        await this.calculate();
-        // 1 saatte bir yenile (90 günlük veri sık değişmez)
-        this.refreshInterval = setInterval(() => this.calculate(), 60 * 60 * 1000);
-    }
-
-    async getPerformance(symbol) {
-        try {
-            const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}USDT&interval=1d&limit=90`;
-            const data = await fetch(url).then(r => r.json());
-            if (!Array.isArray(data) || data.length < 2) return null;
-            const firstOpen = parseFloat(data[0][1]);   // 90 gün önceki open
-            const lastClose = parseFloat(data[data.length - 1][4]); // bugünkü close
-            if (!firstOpen || !lastClose) return null;
-            return ((lastClose - firstOpen) / firstOpen) * 100;
-        } catch (e) {
-            return null;
-        }
-    }
-
     async calculate() {
         try {
-            // BTC performansı
-            const btcPerf = await this.getPerformance('BTC');
-            if (btcPerf === null) { this.showError(); return; }
-
-            // Tüm altcoin'lerin performansı (paralel, gruplar halinde)
-            const results = await Promise.all(
-                this.coins.map(sym => this.getPerformance(sym))
-            );
-
-            const valid = results.filter(p => p !== null);
-            const outperformed = valid.filter(p => p > btcPerf).length;
-            const total = valid.length;
-
-            // Index = altcoin'lerin yüzde kaçı BTC'yi geçti
-            const index = total > 0 ? Math.round((outperformed / total) * 100) : 50;
-
-            this.render(index, outperformed, total, btcPerf);
-        } catch (e) {
-            console.error('AltcoinSeasonIndex error:', e);
+            const data=await NexusData.json('/api/alt-season',{ttl:600000,timeout:22000});
+            this.render(data.index,data.outperformed,data.total,data.btcPerf);
+            document.getElementById('alt-season-update').textContent='Through '+NexusData.stamp(data.timestamp)+' · '+data.total+'/'+data.basket+' pairs available';
+            document.getElementById('alt-gauge-marker').hidden=false;
+        } catch {
+            for(const id of ['alt-season-score','alt-outperform','alt-btc-perf','alt-season-update']) document.getElementById(id).textContent='—';
+            document.getElementById('alt-gauge-marker').hidden=true;
             this.showError();
         }
     }
-
     render(index, outperformed, total, btcPerf) {
         const scoreEl = document.getElementById('alt-season-score');
         const statusEl = document.getElementById('alt-season-status');
@@ -6881,4 +6838,4 @@ document.addEventListener('DOMContentLoaded', () => {
 // ============================================
 
 NexusApp.mount("multiple-charts","MultipleChartsWorkspace",()=>{window.multipleChartsWorkspace=new MultipleChartsWorkspace();},["trading"]);
-["narrative-radar","funding-oi-heatmap","portfolio","cex-reserves","institutional-dashboard","ta-screener","max-pain","wallet-tracker"].forEach(section=>NexusApp.mount(section,"advanced-bundle-"+section,()=>{},["/advanced-tools.js?v=20261027-workspace1"]));
+["narrative-radar","funding-oi-heatmap","portfolio","cex-reserves","institutional-dashboard","ta-screener","max-pain","wallet-tracker"].forEach(section=>NexusApp.mount(section,"advanced-bundle-"+section,()=>{},["/advanced-tools.js?v=20261212-1"]));
